@@ -56,10 +56,12 @@ import {
   upsertEntryDraft,
 } from '../../utils/entryDraft';
 import { compressImage } from '../../utils/image';
+import { MAX_EXTRA_PHOTOS, type ExtraPhoto, removeExtraPhotos, uploadExtraPhotos } from '../../utils/entryExtraPhotos';
 import { preparePhotoForCrop } from '../../utils/photoFile';
 import { getPhotoTakenDateTime } from '../../utils/photoMetadata';
 import { lockBodyScroll } from '../../utils/scrollLock';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { ExtraPhotoImage, LocalExtraPhotoImage } from '../common/ExtraPhotoImage';
 import '../../styles/shared.css';
 import 'react-image-crop/dist/ReactCrop.css';
 import './AddEntryModal.css';
@@ -125,6 +127,7 @@ type AddEntryModalProps = {
     burgerName?: string | null;
     meatType?: MeatType | null;
     photoUrl?: string | null;
+    extraPhotoPaths?: string[];
     burgerOrigin?: BurgerSource | null;
     ingredients?: string | null;
   };
@@ -308,6 +311,11 @@ export function AddEntryModal({
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [extraPhotos, setExtraPhotos] = useState<ExtraPhoto[]>([]);
+  const [extraCropBatch, setExtraCropBatch] = useState<{ files: File[]; index: number } | null>(null);
+  const cropDialogRef = useRef<HTMLDivElement>(null);
+  const draftExtraPaths = useRef<string[]>([]);
+  const canEditExtraPhotos = mode === 'create' || entry?.extraPhotoPaths !== undefined;
   const [photoCropSrc, setPhotoCropSrc] = useState<string | null>(null);
   const [photoCropFile, setPhotoCropFile] = useState<File | null>(null);
   const [pendingPhotoDateTime, setPendingPhotoDateTime] = useState<
@@ -371,6 +379,7 @@ export function AddEntryModal({
         currency: overrides?.currency ?? priceCurrency,
         rating: overrides?.rating ?? ratingInput,
         notes: overrides?.notes ?? additionalNotes,
+        extraPhotoPaths: extraPhotos.map(({ path }) => path),
         photo:
           overrides?.photo !== undefined ? overrides.photo : photoPreview,
         photoFileSignature:
@@ -387,6 +396,7 @@ export function AddEntryModal({
       burgerInput,
       burgerSource,
       datetimeInput,
+      extraPhotos,
       ingredientsInput,
       photoCropFile,
       photoFile,
@@ -403,7 +413,13 @@ export function AddEntryModal({
   const hasProgress =
     makeSnapshot() !== initialSnapshotRef.current ||
     (mode === 'create' && hasAdvanced);
-  const isBusy = formLoading || photoCompressing || draftSaving;
+  const isBusy = formLoading || photoCompressing || draftSaving || Boolean(photoCropSrc || extraCropBatch);
+  const showCropDialog = photoCompressing || Boolean(photoCropSrc);
+  const isCropImageLoading = showCropDialog && (!photoCropSrc || !photoNaturalSize);
+
+  useEffect(() => {
+    if (showCropDialog) cropDialogRef.current?.focus();
+  }, [showCropDialog]);
 
   useEffect(() => {
     if (!open) return;
@@ -436,6 +452,7 @@ export function AddEntryModal({
     setRestaurantApprovedName(null);
     setPhotoCropSrc(null);
     setPhotoCropFile(null);
+    setExtraCropBatch(null);
     setPendingPhotoDateTime(null);
     setPhotoCropArea(null);
     setPhotoCrop(undefined);
@@ -444,6 +461,8 @@ export function AddEntryModal({
     setPhotoNaturalSize(null);
     draftPhotoUrlRef.current = null;
     draftPhotoPathRef.current = null;
+    draftExtraPaths.current = [];
+    setExtraPhotos((mode === 'edit' ? entry?.extraPhotoPaths ?? [] : []).map((path) => ({ path })));
     draftUploadedPhotoSignatureRef.current = null;
     draftSaveQueueRef.current = Promise.resolve();
     suppressDraftAutosaveRef.current = false;
@@ -506,6 +525,7 @@ export function AddEntryModal({
         currency,
         rating,
         notes,
+        extraPhotoPaths: entry.extraPhotoPaths ?? [],
         photo,
         photoFileSignature: null,
       });
@@ -542,6 +562,7 @@ export function AddEntryModal({
       currency: defaultCurrency,
       rating: '',
       notes: '',
+      extraPhotoPaths: [],
       photo: null,
       photoFileSignature: null,
     });
@@ -586,12 +607,22 @@ export function AddEntryModal({
 
   useEffect(
     () => () => {
-      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
       if (isObjectUrl(photoPreview)) URL.revokeObjectURL(photoPreview!);
-      if (isObjectUrl(photoCropSrc)) URL.revokeObjectURL(photoCropSrc!);
     },
-    [photoCropSrc, photoPreview],
+    [photoPreview],
   );
+
+  useEffect(() => {
+    if (!photoCropSrc) return;
+    cropDialogRef.current?.focus();
+    return () => {
+      if (isObjectUrl(photoCropSrc)) URL.revokeObjectURL(photoCropSrc);
+    };
+  }, [extraCropBatch?.index, photoCropSrc]);
+
+  useEffect(() => () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+  }, []);
 
   const resumeEntryDraft = () => {
     if (!draftToResume) return;
@@ -631,6 +662,8 @@ export function AddEntryModal({
     setAdditionalNotes(draft.additional_notes);
     setPhotoFile(null);
     setPhotoPreview(draft.photo_url);
+    draftExtraPaths.current = draft.extra_photo_paths ?? [];
+    setExtraPhotos(draftExtraPaths.current.map((path) => ({ path })));
     setStepErrors({});
     setFormError(null);
     draftPhotoUrlRef.current = draft.photo_url;
@@ -641,6 +674,9 @@ export function AddEntryModal({
   };
 
   const persistCurrentDraft = useCallback(async () => {
+    const previousExtraPaths = draftExtraPaths.current;
+    const nextExtraPaths = extraPhotos.map(({ path }) => path);
+    const uploaded: string[] = [];
     const previousPhotoUrl = draftPhotoUrlRef.current;
     const previousPhotoPath = draftPhotoPathRef.current;
     let nextPhotoUrl = previousPhotoUrl;
@@ -670,6 +706,7 @@ export function AddEntryModal({
     }
 
     try {
+      await uploadExtraPhotos(extraPhotos, previousExtraPaths, uploaded);
       const savedDraft = await upsertEntryDraft({
         user_id: session.user.id,
         current_step: currentStep,
@@ -689,11 +726,14 @@ export function AddEntryModal({
         additional_notes: additionalNotes,
         photo_url: nextPhotoUrl,
         photo_path: nextPhotoPath,
+        extra_photo_paths: nextExtraPaths,
       });
 
       draftPhotoUrlRef.current = savedDraft.photo_url;
       draftPhotoPathRef.current = savedDraft.photo_path;
       draftUploadedPhotoSignatureRef.current = uploadedPhotoSignature;
+      draftExtraPaths.current = nextExtraPaths;
+      await removeExtraPhotos(previousExtraPaths.filter((path) => !nextExtraPaths.includes(path)));
 
       if (
         previousPhotoPath &&
@@ -707,6 +747,7 @@ export function AddEntryModal({
       if (newPhotoPath) {
         void deleteEntryDraftPhoto(newPhotoPath).catch(() => undefined);
       }
+      await removeExtraPhotos(uploaded);
       throw error;
     }
   }, [
@@ -717,6 +758,7 @@ export function AddEntryModal({
     currentStep,
     datetimeInput,
     datetimeManuallyEdited,
+    extraPhotos,
     ingredientsInput,
     photoFile,
     photoPreview,
@@ -760,8 +802,10 @@ export function AddEntryModal({
   }, [onClose, photoCropSrc, photoPreview]);
 
   const clearStoredDraft = useCallback(
-    async (photoPath: string | null) => {
+    async (photoPath: string | null, extraPaths = draftExtraPaths.current) => {
       await deleteEntryDraft(session.user.id);
+      await removeExtraPhotos(extraPaths);
+      draftExtraPaths.current = [];
       if (photoPath) await deleteEntryDraftPhoto(photoPath);
       draftPhotoUrlRef.current = null;
       draftPhotoPathRef.current = null;
@@ -811,7 +855,7 @@ export function AddEntryModal({
     setDraftSaving(true);
     setFormError(null);
     try {
-      await clearStoredDraft(draftToResume.photo_path);
+      await clearStoredDraft(draftToResume.photo_path, draftToResume.extra_photo_paths ?? []);
       setDraftToResume(null);
       suppressDraftAutosaveRef.current = false;
     } catch (error) {
@@ -909,6 +953,47 @@ export function AddEntryModal({
     forceClose();
   }, [forceClose, hasProgress, isBusy]);
 
+  const resetCropState = useCallback(() => {
+    setPhotoCropSrc(null);
+    setPhotoCropFile(null);
+    setPendingPhotoDateTime(null);
+    setPhotoCropArea(null);
+    setPhotoCrop(undefined);
+    setCropIsPortrait(false);
+    setPhotoStageHeight(360);
+    setPhotoNaturalSize(null);
+  }, []);
+
+  const openExtraCrop = useCallback(async (files: File[], start: number) => {
+    resetCropState();
+    setPhotoCompressing(true);
+    try {
+      for (let index = start; index < files.length; index += 1) {
+        try {
+          const prepared = await preparePhotoForCrop(files[index]);
+          setPhotoCropSrc(URL.createObjectURL(prepared));
+          setPhotoCropFile(prepared);
+          setExtraCropBatch({ files, index });
+          return;
+        } catch {
+          setFormError(t('addEntry.extraPhotoError'));
+        }
+      }
+      setExtraCropBatch(null);
+    } finally {
+      setPhotoCompressing(false);
+    }
+  }, [resetCropState, t]);
+
+  const cancelPhotoCrop = useCallback(() => {
+    if (photoCompressing) return;
+    if (extraCropBatch) {
+      void openExtraCrop(extraCropBatch.files, extraCropBatch.index + 1);
+    } else {
+      resetCropState();
+    }
+  }, [extraCropBatch, openExtraCrop, photoCompressing, resetCropState]);
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -924,10 +1009,17 @@ export function AddEntryModal({
             'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
           ) ?? [],
         ).filter((element) => !element.hasAttribute('hidden'));
+        if (container === cropDialogRef.current && !focusable.length) {
+          event.preventDefault();
+          return;
+        }
         if (focusable.length) {
           const first = focusable[0];
           const last = focusable[focusable.length - 1];
-          if (event.shiftKey && document.activeElement === first) {
+          if (!container?.contains(document.activeElement)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+          } else if (event.shiftKey && (document.activeElement === first || document.activeElement === container)) {
             event.preventDefault();
             last.focus();
           } else if (
@@ -943,10 +1035,7 @@ export function AddEntryModal({
       if (event.key !== 'Escape') return;
       event.preventDefault();
       if (photoCropSrc) {
-        if (isObjectUrl(photoCropSrc)) URL.revokeObjectURL(photoCropSrc);
-        setPhotoCropSrc(null);
-        setPhotoCropFile(null);
-        setPendingPhotoDateTime(null);
+        cancelPhotoCrop();
         return;
       }
       if (draftToResume) return;
@@ -963,6 +1052,7 @@ export function AddEntryModal({
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [
+    cancelPhotoCrop,
     draftToResume,
     exitConfirmOpen,
     open,
@@ -1119,18 +1209,6 @@ export function AddEntryModal({
     }
   };
 
-  const resetCropState = () => {
-    if (isObjectUrl(photoCropSrc)) URL.revokeObjectURL(photoCropSrc!);
-    setPhotoCropSrc(null);
-    setPhotoCropFile(null);
-    setPendingPhotoDateTime(null);
-    setPhotoCropArea(null);
-    setPhotoCrop(undefined);
-    setCropIsPortrait(false);
-    setPhotoStageHeight(360);
-    setPhotoNaturalSize(null);
-  };
-
   const handlePhotoChange = async (file?: File | null) => {
     if (!file) {
       if (isObjectUrl(photoPreview)) URL.revokeObjectURL(photoPreview!);
@@ -1175,6 +1253,7 @@ export function AddEntryModal({
   const handlePhotoInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
     event.target.value = '';
+    if (!file || isBusy) return;
     void handlePhotoChange(file);
   };
 
@@ -1212,12 +1291,13 @@ export function AddEntryModal({
   };
 
   const handleCropImageError = () => {
-    resetCropState();
-    setFormError(t('addEntry.errors.photoProcess'));
+    setFormError(t(extraCropBatch ? 'addEntry.extraPhotoError' : 'addEntry.errors.photoProcess'));
+    cancelPhotoCrop();
   };
 
   const handlePhotoCropConfirm = async () => {
     if (
+      photoCompressing ||
       !photoCropFile ||
       !photoCropArea ||
       photoCropArea.width <= 0 ||
@@ -1225,13 +1305,22 @@ export function AddEntryModal({
     ) {
       return;
     }
+    setFormError(null);
     setPhotoCompressing(true);
     try {
       const croppedFile = await cropImageFile(
         photoCropFile,
         photoCropArea,
       );
-      const compressed = await compressImage(croppedFile);
+      const compressed = await compressImage(croppedFile, extraCropBatch
+        ? { maxWidth: 1200, maxHeight: 1200, quality: 0.8 }
+        : undefined);
+      if (extraCropBatch) {
+        const photo = { path: `${session.user.id}/${crypto.randomUUID()}.jpg`, file: compressed };
+        setExtraPhotos((current) => [...current, photo]);
+        await openExtraCrop(extraCropBatch.files, extraCropBatch.index + 1);
+        return;
+      }
       if (isObjectUrl(photoPreview)) URL.revokeObjectURL(photoPreview!);
       setPhotoFile(compressed);
       setPhotoPreview(URL.createObjectURL(compressed));
@@ -1244,7 +1333,7 @@ export function AddEntryModal({
       resetCropState();
     } catch (error) {
       console.error(error);
-      setFormError(t('addEntry.errors.photoProcess'));
+      setFormError(t(extraCropBatch ? 'addEntry.extraPhotoError' : 'addEntry.errors.photoProcess'));
     } finally {
       setPhotoCompressing(false);
     }
@@ -1499,6 +1588,8 @@ export function AddEntryModal({
     const approvedRestaurantName =
       approvedRestaurantNameOverride ?? restaurantApprovedName;
 
+    const uploadedExtraPaths: string[] = [];
+    let entrySaved = false;
     setFormLoading(true);
     try {
       if (
@@ -1568,6 +1659,11 @@ export function AddEntryModal({
         }
       }
 
+      if (mode === 'create') await draftSaveQueueRef.current;
+      const previousExtraPaths = mode === 'edit' ? entry?.extraPhotoPaths ?? [] : draftExtraPaths.current;
+      const extraPaths = extraPhotos.map(({ path }) => path);
+      if (canEditExtraPhotos) await uploadExtraPhotos(extraPhotos, previousExtraPaths, uploadedExtraPaths);
+
       const payload = {
         restaurant_id: restaurantId,
         burger_id: burgerId,
@@ -1579,6 +1675,7 @@ export function AddEntryModal({
         price,
         currency: priceCurrency,
         photo_url: photoUrl,
+        ...(canEditExtraPhotos && { extra_photo_paths: extraPaths }),
         additional_notes: additionalNotesValue,
         homemade_ingredients: ingredientsValue,
       };
@@ -1594,6 +1691,10 @@ export function AddEntryModal({
           .from('entries')
           .insert({ ...payload, user_id: session.user.id });
         if (insertError) throw insertError;
+      }
+      entrySaved = true;
+      if (canEditExtraPhotos) {
+        await removeExtraPhotos(previousExtraPaths.filter((path) => !extraPaths.includes(path)));
       }
 
       if (burgerSource === 'restaurant' && restaurantId && burgerId) {
@@ -1632,6 +1733,7 @@ export function AddEntryModal({
           }
           draftPhotoUrlRef.current = null;
           draftPhotoPathRef.current = null;
+          draftExtraPaths.current = [];
           draftUploadedPhotoSignatureRef.current = null;
         } catch (error) {
           console.error('Error clearing published entry draft', error);
@@ -1641,6 +1743,7 @@ export function AddEntryModal({
       await onSaved();
       forceClose();
     } catch (error: unknown) {
+      if (!entrySaved) await removeExtraPhotos(uploadedExtraPaths);
       console.error(error);
       if (mode === 'create') {
         suppressDraftAutosaveRef.current = false;
@@ -1657,7 +1760,7 @@ export function AddEntryModal({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (currentStep !== 5 || formLoading) return;
+    if (currentStep !== 5 || isBusy) return;
     setFormError(null);
     if (!(await validateStep(5))) return;
 
@@ -1692,7 +1795,7 @@ export function AddEntryModal({
 
   const handleEditSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (mode !== 'edit' || formLoading) return;
+    if (mode !== 'edit' || isBusy) return;
 
     setFormError(null);
     const validation = validateEntryForm();
@@ -1867,6 +1970,47 @@ export function AddEntryModal({
     (burgerSource === 'restaurant' &&
       (!restaurantInput.trim() || !burgerInput.trim()));
 
+  const handleExtraPhotosChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const available = MAX_EXTRA_PHOTOS - extraPhotos.length;
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (!files.length || isBusy || available < 1) return;
+    if (files.length > available) {
+      setFormError(t('addEntry.extraPhotoLimit'));
+      return;
+    }
+
+    setFormError(null);
+    void openExtraCrop(files, 0);
+  };
+
+  const renderExtraPhotos = () => canEditExtraPhotos && (
+    <div className="bw-field">
+      {!!extraPhotos.length && (
+        <ul className="bw-extra-photo-list">
+          {extraPhotos.map(({ path, file }, index) => (
+            <li key={path}>
+              {file ? <LocalExtraPhotoImage file={file} alt={t('addEntry.extraPhotoAlt', { number: index + 1 })} />
+                : <ExtraPhotoImage path={path} alt={t('addEntry.extraPhotoAlt', { number: index + 1 })} />}
+              <button type="button" className="bw-icon-button"
+                aria-label={t('addEntry.removeExtraPhoto', { number: index + 1 })}
+                disabled={isBusy}
+                onClick={() => setExtraPhotos((current) => current.filter((item) => item.path !== path))}>
+                <CloseRounded fontSize="small" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button variant="outlined" component="label" disabled={isBusy || extraPhotos.length >= MAX_EXTRA_PHOTOS}>
+        {t('addEntry.addExtraPhotos')}
+        <input type="file" accept="image/*,.heic,.heif" hidden multiple
+          disabled={isBusy || extraPhotos.length >= MAX_EXTRA_PHOTOS}
+          onChange={handleExtraPhotosChange} />
+      </Button>
+    </div>
+  );
+
   const renderEditFields = () => (
     <>
       <div className="bw-field">
@@ -1899,6 +2043,7 @@ export function AddEntryModal({
                     type="file"
                     accept="image/*"
                     hidden
+                    disabled={isBusy}
                     onChange={handlePhotoInputChange}
                   />
                 </Button>
@@ -1916,6 +2061,7 @@ export function AddEntryModal({
                 type="file"
                 accept="image/*"
                 hidden
+                disabled={isBusy}
                 onChange={handlePhotoInputChange}
               />
             </Button>
@@ -1923,6 +2069,7 @@ export function AddEntryModal({
         </div>
       </div>
 
+      {renderExtraPhotos()}
       <div className="bw-field">
         <TextField
           id="bw-datetime"
@@ -2196,6 +2343,7 @@ export function AddEntryModal({
                       type="file"
                       accept="image/*"
                       hidden
+                      disabled={isBusy}
                       onChange={handlePhotoInputChange}
                     />
                   </Button>
@@ -2213,11 +2361,7 @@ export function AddEntryModal({
               >
                 <div className="bw-photo-empty">
                   <PhotoLibraryRounded aria-hidden="true" />
-                  <span aria-live="polite">
-                    {photoCompressing
-                      ? <LoadingSpinner inline label={t('addEntry.processingPhoto')} />
-                      : t('addEntry.photoEmpty')}
-                  </span>
+                  <span>{t('addEntry.photoEmpty')}</span>
                 </div>
               </button>
               <input
@@ -2245,6 +2389,7 @@ export function AddEntryModal({
                   accept="image/*"
                   capture="environment"
                   hidden
+                  disabled={isBusy}
                   onChange={handlePhotoInputChange}
                 />
               </Button>
@@ -2259,11 +2404,13 @@ export function AddEntryModal({
                   type="file"
                   accept="image/*"
                   hidden
+                  disabled={isBusy}
                   onChange={handlePhotoInputChange}
                 />
               </Button>
             </div>
           ) : null}
+          {renderExtraPhotos()}
           <div className="bw-field">
             <TextField
               id="bw-datetime"
@@ -2819,7 +2966,7 @@ export function AddEntryModal({
                     }}
                     disabled={isBusy}
                   >
-                    {currentStep === 2 && !photoPreview
+                    {currentStep === 2 && !photoPreview && !extraPhotos.length
                       ? t('addEntry.continueWithoutPhoto')
                       : t('addEntry.continue')}
                   </Button>
@@ -2963,24 +3110,37 @@ export function AddEntryModal({
         }
       />
 
-      {photoCropSrc ? (
+      {showCropDialog ? (
         <div
           className="bw-photo-viewer-backdrop"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) resetCropState();
+            if (event.target === event.currentTarget) cancelPhotoCrop();
           }}
         >
           <div
+            ref={cropDialogRef}
             className="bw-cropper"
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
-            aria-label={t('addEntry.cropAlt')}
+            aria-label={t(photoCropSrc ? 'addEntry.cropAlt' : 'addEntry.processingPhoto')}
           >
+            {extraCropBatch && (
+              <p className="bw-cropper-progress" aria-live="polite">
+                {t('addEntry.extraCropProgress', { number: extraCropBatch.index + 1, total: extraCropBatch.files.length })}
+              </p>
+            )}
+            {formError && <p className="bw-error" role="alert">{formError}</p>}
             <div
               className={`bw-cropper-stage ${cropIsPortrait ? 'is-portrait' : ''}`}
               style={{ height: photoStageHeight }}
             >
-              <div className="bw-react-crop">
+              {isCropImageLoading && (
+                <div className="bw-cropper-stage-loader">
+                  <LoadingSpinner large label={t('addEntry.processingPhoto')} />
+                </div>
+              )}
+              {photoCropSrc && <div className="bw-react-crop">
                 <ReactCrop
                   crop={photoCrop}
                   onChange={(_nextCrop, percentCrop) => {
@@ -3011,21 +3171,22 @@ export function AddEntryModal({
                   keepSelection
                 >
                   <img
+                    key={extraCropBatch?.index ?? 'cover'}
                     src={photoCropSrc}
                     alt={t('addEntry.cropAlt')}
                     onLoad={handleCropImageLoad}
                     onError={handleCropImageError}
                   />
                 </ReactCrop>
-              </div>
+              </div>}
             </div>
-            <div className="bw-cropper-actions">
+            {photoCropSrc && <div className="bw-cropper-actions">
               <Button
                 variant="outlined"
-                onClick={resetCropState}
+                onClick={cancelPhotoCrop}
                 disabled={photoCompressing}
               >
-                {t('common.cancel')}
+                {t(extraCropBatch ? 'addEntry.skipExtraPhoto' : 'common.cancel')}
               </Button>
               <Button
                 variant="contained"
@@ -3036,7 +3197,7 @@ export function AddEntryModal({
                   ? <LoadingSpinner inline label={t('addEntry.processingPhoto')} />
                   : t('addEntry.crop')}
               </Button>
-            </div>
+            </div>}
           </div>
         </div>
       ) : null}

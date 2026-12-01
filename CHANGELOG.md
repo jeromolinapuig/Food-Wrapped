@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.14.0
+
+- Posts can include up to three extra photos for sides, drinks or other details. The photo picker shows a loader and prevents duplicate selections while preparing a photo. Crop or skip each photo individually when adding a batch. Extra photos start loading as the post approaches the viewport. Swipe or use the arrows to browse photos in the feed and post detail. After inactivity, the arrows shrink and the photo count fades while the dots stay visible.
+
 ## 1.13.3
 
 - Added continuous integration for pull requests and `main`, using Node.js 22 to install from the lockfile, run the non-watch test suite and block the build on failures without storing runtime credentials.

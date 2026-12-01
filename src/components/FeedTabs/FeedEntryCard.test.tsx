@@ -55,6 +55,10 @@ vi.mock('../../utils/downloadEntryPostImage', () => ({
   downloadEntryPostImage: (...args: unknown[]) => downloadMock(...args),
 }));
 
+vi.mock('../../utils/entryExtraPhotos', () => ({
+  signExtraPhoto: vi.fn(),
+}));
+
 vi.mock('../Comments/EntryComments', () => ({
   EntryComments: ({ variant }: { variant: string }) => <div>comments-{variant}</div>,
 }));

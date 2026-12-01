@@ -504,6 +504,53 @@ describe('AddEntryModal wizard', () => {
     expect(inputClickSpy).toHaveBeenCalledOnce();
   });
 
+  it('recorta las extras una a una y guarda en el borrador solo las que se conservan', async () => {
+    const { container } = renderModal();
+    selectOrigin('homemade');
+    clickContinue();
+    await screen.findByText('addEntry.steps.2.title');
+
+    const choose = container.ownerDocument.querySelector<HTMLInputElement>('input[type="file"][multiple]')!;
+    const datetime = document.querySelector<HTMLInputElement>('#bw-datetime')!.value;
+    const files = ['fries.jpg', 'drink.jpg', 'dessert.jpg']
+      .map((name) => new File(['photo'], name, { type: 'image/jpeg' }));
+    const cropCurrentPhoto = async () => {
+      const image = await screen.findByAltText('addEntry.cropAlt');
+      Object.defineProperty(image, 'naturalWidth', { value: 800 });
+      Object.defineProperty(image, 'naturalHeight', { value: 600 });
+      fireEvent.load(image);
+      fireEvent.click(screen.getByRole('button', { name: 'addEntry.crop' }));
+    };
+
+    fireEvent.change(choose, { target: { files } });
+    await cropCurrentPhoto();
+    const skip = await screen.findByRole('button', { name: 'addEntry.skipExtraPhoto' });
+    await waitFor(() => expect(preparePhotoForCropMock).toHaveBeenLastCalledWith(files[1]));
+    await waitFor(() => expect(skip).toBeEnabled());
+    fireEvent.click(skip);
+    await waitFor(() => expect(preparePhotoForCropMock).toHaveBeenLastCalledWith(files[2]));
+    await cropCurrentPhoto();
+    await waitFor(() => expect(screen.queryByAltText('addEntry.cropAlt')).not.toBeInTheDocument());
+    expect(cropImageMock.mock.calls.map(([file]) => (file as File).name)).toEqual([
+      'fries.jpg',
+      'dessert.jpg',
+    ]);
+    expect(document.getElementById('bw-datetime')).toHaveValue(datetime);
+
+    const removals = await screen.findAllByRole('button', { name: 'addEntry.removeExtraPhoto' });
+    expect(removals).toHaveLength(2);
+    fireEvent.click(removals[0]);
+    expect(screen.getAllByRole('button', { name: 'addEntry.removeExtraPhoto' })).toHaveLength(1);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: 'addEntry.draft.save' }));
+    await waitFor(() => expect(entryDraftMock.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      photo_url: null,
+      extra_photo_paths: [expect.stringMatching(/^u1\/[-0-9a-f]+\.jpg$/)],
+    })));
+    expect(supabaseMock.state.storageUpload).toHaveBeenCalledTimes(1);
+  });
+
   it('publica el flujo de restaurante sin control de visibilidad', async () => {
     const onSaved = vi.fn();
     renderModal({ onSaved });
@@ -628,6 +675,37 @@ describe('AddEntryModal wizard', () => {
     expect(supabaseMock.state.storageUpload).not.toHaveBeenCalled();
   });
 
+  it('muestra un loader desde la seleccion hasta que la foto carga y bloquea otra seleccion', async () => {
+    let finishPreparation: (file: File) => void = () => undefined;
+    preparePhotoForCropMock.mockImplementationOnce(() => new Promise<File>((resolve) => {
+      finishPreparation = resolve;
+    }));
+    renderModal();
+    selectOrigin('homemade');
+    clickContinue();
+    await screen.findByText('addEntry.steps.2.title');
+
+    const picker = document.querySelector<HTMLInputElement>('#bw-photo-card-input')!;
+    const photo = new File(['photo'], 'burger.jpg', { type: 'image/jpeg' });
+    const loading = () => screen.queryByRole('status', { name: 'addEntry.processingPhoto' });
+    fireEvent.change(picker, { target: { files: [photo] } });
+    expect(loading()).toBeInTheDocument();
+    expect(picker).toBeDisabled();
+    const prepareCalls = preparePhotoForCropMock.mock.calls.length;
+    fireEvent.change(picker, { target: { files: [new File(['extra'], 'duplicate.jpg')] } });
+    expect(preparePhotoForCropMock).toHaveBeenCalledTimes(prepareCalls);
+
+    await act(async () => finishPreparation(photo));
+    const image = await screen.findByAltText('addEntry.cropAlt');
+    expect(loading()).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'addEntry.crop' })).toBeDisabled();
+    Object.defineProperty(image, 'naturalWidth', { value: 800 });
+    Object.defineProperty(image, 'naturalHeight', { value: 600 });
+    fireEvent.load(image);
+    expect(loading()).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'addEntry.crop' })).toBeEnabled();
+  });
+
   it('cierra el recortador y muestra un error si la foto no carga', async () => {
     renderModal();
     selectOrigin('homemade');
@@ -654,6 +732,7 @@ describe('AddEntryModal wizard', () => {
     expect(
       screen.queryByAltText('addEntry.cropAlt'),
     ).not.toBeInTheDocument();
+    expect(galleryLabel?.querySelector('input')).toBeEnabled();
   });
 
   it('actualiza una fecha modificada al añadir una foto con EXIF en creación', async () => {

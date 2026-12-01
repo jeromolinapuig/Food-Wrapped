@@ -23,6 +23,7 @@ export type EntryDraft = {
   additional_notes: string;
   photo_url: string | null;
   photo_path: string | null;
+  extra_photo_paths?: string[];
   created_at: string;
   updated_at: string;
 };
@@ -52,6 +53,7 @@ const DRAFT_SELECT = `
   additional_notes,
   photo_url,
   photo_path,
+  extra_photo_paths,
   created_at,
   updated_at
 `;

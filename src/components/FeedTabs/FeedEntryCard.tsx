@@ -26,6 +26,7 @@ import { UserAvatar } from '../common/UserAvatar';
 import { EntryComments } from '../Comments/EntryComments';
 import type { CommentMode, EntryComment } from '../Comments/types';
 import type { FeedEntry } from './types';
+import { PostPhotoGallery } from './PostPhotoGallery';
 import type { BurgerWishlistStatus } from './useBurgerWishlist';
 import { usePreferences } from '../../context/PreferencesContext';
 import { downloadEntryPostImage } from '../../utils/downloadEntryPostImage';
@@ -136,6 +137,17 @@ export function FeedEntryCard({
   const actionLockLabel = isReadOnly ? t('feed.lockAction') : undefined;
   const canOpenRestaurant = !isHomemade && Boolean(entry.restaurantId && entry.restaurantName);
   const hasPhoto = Boolean(entry.photoUrl);
+  const photoUrl = entry.photoUrl;
+  const photoAlt = entry.burgerName ?? entry.restaurantName ?? t('common.viewPhoto');
+  const cover = photoUrl && (
+    <button type="button" className="bw-feed-photo" onClick={() => onPreviewPhoto(photoUrl)}
+      aria-label={t('common.viewPhoto')}>
+      <img src={photoUrl} alt={photoAlt} draggable={false} loading="lazy" />
+      <span className="bw-feed-photo-affordance" aria-hidden="true">
+        <OpenInFull fontSize="small" />
+      </span>
+    </button>
+  );
   const canSharePost = !adminMode;
   const canSharePhoto = hasPhoto && isSelf;
   const canReport = Boolean(viewerId && !isSelf && !adminMode && onReportEntry);
@@ -344,23 +356,15 @@ export function FeedEntryCard({
             )}
           </div>
 
-          {entry.photoUrl && (
-            <button
-              type="button"
-              className="bw-feed-photo"
-              onClick={() => entry.photoUrl && onPreviewPhoto(entry.photoUrl)}
-              aria-label={t('common.viewPhoto')}
-            >
-              <img
-                src={entry.photoUrl}
-                alt={entry.burgerName ?? entry.restaurantName ?? t('common.viewPhoto')}
-                loading="lazy"
-              />
-              <span className="bw-feed-photo-affordance" aria-hidden="true">
-                <OpenInFull fontSize="small" />
-              </span>
-            </button>
-          )}
+          {entry.extraPhotoPaths?.length ? (
+            <PostPhotoGallery
+              key={JSON.stringify([entry.id, viewerId, entry.photoUrl, entry.extraPhotoPaths])}
+              cover={cover}
+              paths={entry.extraPhotoPaths}
+              alt={photoAlt}
+              onOpen={onPreviewPhoto}
+            />
+          ) : cover}
 
           {entry.additionalNotes && (
             <p className="bw-feed-notes">{entry.additionalNotes}</p>

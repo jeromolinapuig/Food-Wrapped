@@ -289,12 +289,15 @@ Responsabilidades:
 - Comprimir/cropear imagenes.
 - Subir foto a Supabase Storage.
 - Insertar registro en `entries`.
+- Anadir o quitar hasta tres fotos extra en el paso de foto o al editar un post propio. Si se seleccionan varias, se usa el mismo recortador para revisar cada foto en orden y decidir si se guarda o se omite. Las fotos extra se conservan al guardar un borrador y se pueden recorrer en el feed y en el detalle.
 
 Storage:
 
 - Bucket `food-photos`.
 - Se usa `supabase.storage.from('food-photos').upload(...)`.
 - Se obtiene URL con `getPublicUrl(...)`.
+- Las fotos extra se guardan en el bucket privado `entry-extra-photos`. La aplicacion solicita URLs firmadas de cinco minutos para precargar las fotos cuando el post se acerca a la zona visible. La foto principal conserva su almacenamiento actual.
+- Antes de desplegar el frontend, aplicar `supabase/migrations/20261201000100_add_entry_extra_photos.sql` al proyecto Supabase. La migracion agrega columnas a `entries` y `entry_drafts`, y crea el bucket y sus policies. Las entradas existentes siguen funcionando con sus fotos actuales.
 
 Seguridad recomendada:
 
@@ -660,6 +663,7 @@ Seguridad:
 Buckets usados:
 
 - `food-photos`: fotos de entradas publicadas y fotos temporales de borradores.
+- `entry-extra-photos`: fotos adicionales de entradas y borradores con acceso mediante URL firmada.
 - `avatars`: avatares de usuario.
 
 Operaciones:

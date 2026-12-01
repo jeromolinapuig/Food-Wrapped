@@ -91,6 +91,7 @@ type EditEntry = {
   burgerName?: string | null;
   meatType?: MeatType | null;
   photoUrl?: string | null;
+  extraPhotoPaths?: string[];
   burgerOrigin?: 'restaurant' | 'homemade' | null;
   ingredients?: string | null;
 };
@@ -971,6 +972,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
                   burgerName: entry.burgerName,
                   meatType: entry.meatType,
                   photoUrl: entry.photoUrl,
+                  extraPhotoPaths: entry.extraPhotoPaths ?? [],
                   burgerOrigin: entry.burgerOrigin,
                   ingredients: entry.ingredients,
                 })
