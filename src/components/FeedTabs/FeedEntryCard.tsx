@@ -321,7 +321,7 @@ export function FeedEntryCard({
             <div className="bw-history-restaurant">
               {isHomemade ? (
                 <span className="bw-feed-homemade">
-                  <img src="/homemade.png" alt="Casera" className="bw-feed-homemade-icon" />
+                  <img src="/homemade-96.png" alt="Casera" className="bw-feed-homemade-icon" />
                   <span>{restaurantLabel}</span>
                 </span>
               ) : canOpenRestaurant ? (

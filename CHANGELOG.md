@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.13.3
+
+- Added continuous integration for pull requests and `main`, using Node.js 22 to install from the lockfile, run the non-watch test suite and block the build on failures without storing runtime credentials.
+- Reduced the active homemade and restaurant-origin artwork from 3,235,342 bytes to 23,976 bytes by serving transparent 96 px variants sized for their UI usage, a 3,211,366-byte reduction.
+- Corrected the technical documentation for burger detail routes, reproducible installation, one-shot tests and the multilingual landing generation performed during builds.
+
 ## 1.13.2
 
 - Burger search finds burgers by their own name or their restaurant's name, tolerating accents, apostrophes and spacing while preserving Japanese and Thai text, sorting and detail navigation.

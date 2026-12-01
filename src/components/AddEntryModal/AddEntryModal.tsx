@@ -1946,8 +1946,8 @@ export function AddEntryModal({
           <div className="bw-meat-grid bw-source-grid" role="radiogroup">
             {(
               [
-                ['homemade', 'homemade.png'],
-                ['restaurant', 'dollar.png'],
+                ['homemade', 'homemade-96.png'],
+                ['restaurant', 'dollar-96.png'],
               ] as const
             ).map(([value, image]) => (
               <button

@@ -20,6 +20,7 @@ Este README esta escrito como documentacion tecnica del proyecto. No incluye cre
 ## Scripts
 
 ```bash
+npm ci
 npm install
 npm run dev
 npm run build
@@ -31,9 +32,17 @@ npm run lint
 
 Notas:
 
-- `npm run build` ejecuta `tsc -b` y despues `vite build`.
-- `npm run test` ejecuta Vitest con `--maxWorkers 1`.
+- `npm ci` instala exactamente las versiones de `package-lock.json` y es el comando usado en integracion continua; `npm install` queda para actualizar dependencias durante desarrollo.
+- `npm run build` ejecuta `tsc -b`, `vite build` y despues genera las landings publicas localizadas.
+- `npm run test` ejecuta Vitest una sola vez con `vitest run --maxWorkers 1`; no entra en modo watch y devuelve un codigo de error si falla un test.
+- `npm run test:watch` mantiene Vitest abierto para desarrollo local.
 - `npm run lint` analiza todo el repo salvo `dist`.
+
+## Integracion Continua
+
+El workflow `.github/workflows/ci.yml` se ejecuta en cada pull request y en los cambios de `main` con Node.js 22. Instala desde el lockfile mediante `npm ci`, ejecuta la suite completa con `npm run test` y solo construye la aplicacion con `npm run build` si los tests terminan correctamente.
+
+El build no necesita credenciales para compilar. Una suite importa el cliente Supabase durante su inicializacion, por lo que el paso de tests usa `https://example.invalid` y una clave ficticia como placeholders no enrutables; no permiten acceder a ningun proyecto. Las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` reales solo son necesarias al ejecutar la aplicacion contra Supabase, mientras que `VITE_HEART_AVATAR` y `VITE_VAPID_PUBLIC_KEY` son opcionales para sus funciones correspondientes. No se guardan credenciales ni secretos en el workflow.
 
 ## Variables De Entorno
 
@@ -96,7 +105,8 @@ Definidas en `src/App.tsx`.
 | `/`                | Dashboard si hay sesion, landing si no | Mixto                            |
 | `/home`            | Alias/navegacion hacia inicio          | Mixto                            |
 | `/feed`            | Feed social                            | Mixto                            |
-| `/search`          | Busqueda de usuarios y restaurantes    | Mixto                            |
+| `/search`          | Busqueda de usuarios, restaurantes y burgers | Mixto                       |
+| `/burgers/:restaurantId/:burgerId` | Detalle publico accesible de una burger | Mixto con privacidad          |
 | `/more`            | Hub de herramientas secundarias        | Autenticado                      |
 | `/profile`         | Perfil propio                          | Autenticado                      |
 | `/profile/settings`| Ajustes del perfil y de la cuenta      | Autenticado                      |
@@ -120,6 +130,12 @@ Definidas en `src/App.tsx`.
 | `/admin/reports`   | Reportes                               | Admin                            |
 | `/admin/notifications` | Campanas push administrativas      | Admin                            |
 | `*`                | Redireccion a `/`                      | Publico                          |
+
+### Landings Publicas Localizadas
+
+La aplicacion sirve la landing en espanol desde `/` y las variantes `/en`, `/fr`, `/de`, `/it`, `/th` y `/ja` cuando no hay sesion. Estas rutas de un solo segmento se validan como idiomas soportados; cualquier otro segmento desconocido redirige a `/` y no sustituye las rutas funcionales como `/burgers/:restaurantId/:burgerId`.
+
+Durante `npm run build`, Vite crea primero `dist/index.html` y `scripts/generate-localized-landing.mjs` lo completa con contenido HTML rastreable, metadatos localizados, canonical, `hreflang` y JSON-LD. El espanol conserva `dist/index.html`; los otros seis idiomas se escriben en `dist/<idioma>/index.html`. El mismo script regenera `dist/sitemap.xml` con las siete URLs publicas. La rewrite de `vercel.json` permite que React Router resuelva el resto de rutas profundas.
 
 Buscar recuerda la ultima categoria seleccionada (usuarios, restaurantes o burgers) durante la sesion del navegador, tambien al volver con Back desde un detalle. Se guarda unicamente la categoria en `sessionStorage`, sin consultas ni resultados, y se actualiza la entrada actual del historial sin anadir pasos al boton Back. Los accesos que indican `activeSearchTab` tienen prioridad; si no hay una seleccion valida, se abre Usuarios. Los fallos al leer o guardar esta preferencia no bloquean el cambio de categoria.
 
