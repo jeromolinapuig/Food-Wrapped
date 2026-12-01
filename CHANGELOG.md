@@ -2,12 +2,208 @@
 
 ## Unreleased
 
-- Added a Wrapped preview with three animated story slides for burgers eaten, money spent and burger types eaten.
-- Changed Wrapped slide copy to use real user stats for counts, spending and dominant burger types.
-- Added a Wrapped favorite-burger slide showing the user's highest-rated burger post.
-- Changed the Wrapped opening slide to highlight the burger count and tease the favorite burger reveal.
-- Added a paused final Wrapped summary slide with a homemade burger-photo collage and share-ready annual stats.
-- Expanded Wrapped with slides for most visited restaurant, burger-heavy month, most expensive burger, worst burger, restaurants discovered, homemade vs restaurant burgers and Hall of Fame.
+- Added Annual Wrapped Stories under More, with animated highlights from your own burger posts and a final annual summary.
+
+## 1.14.0
+
+- Posts can include up to three extra photos for sides, drinks or other details. The photo picker shows a loader and prevents duplicate selections while preparing a photo. Crop or skip each photo individually when adding a batch. Extra photos start loading as the post approaches the viewport. Swipe or use the arrows to browse photos in the feed and post detail. After inactivity, the arrows shrink and the photo count fades while the dots stay visible.
+
+## 1.13.3
+
+- Added continuous integration for pull requests and `main`, using Node.js 22 to install from the lockfile, run the non-watch test suite and block the build on failures without storing runtime credentials.
+- Reduced the active homemade and restaurant-origin artwork from 3,235,342 bytes to 23,976 bytes by serving transparent 96 px variants sized for their UI usage, a 3,211,366-byte reduction.
+- Corrected the technical documentation for burger detail routes, reproducible installation, one-shot tests and the multilingual landing generation performed during builds.
+
+## 1.13.2
+
+- Burger search finds burgers by their own name or their restaurant's name, tolerating accents, apostrophes and spacing while preserving Japanese and Thai text, sorting and detail navigation.
+- Burger detail post lists highlight the viewer's own publications with a pink outline, soft background and translated Your post label, including accessible private posts while preserving their privacy badge.
+- Replaced loading, searching and busy-action text throughout the app with the existing rotating loader, shared across pages, modals, buttons and overlays with translated screen-reader labels, theme-aware colours and reduced-motion support.
+- Search remembers the selected Users, Restaurants or Burgers category during the browser session, restoring it when returning from a detail page while respecting explicit category links.
+- Connected burger details to the private Burgers to try list: save from an accessible post, show pending/tried/own-post states, confirm removal, recover from errors, and prevent duplicate saves or stale state after changing viewer or burger. Guests can view accessible details and sign in to save; saving never creates a post.
+- Added wishlist links to burger details and a return path to the private list, preserving photos and existing wishlist actions. Save and View my list now sit together below the burger summary with distinct filled and outlined buttons in both themes. Catalogue, collection and detail load errors now offer an in-place retry that preserves search and sorting and reapplies privacy checks.
+- Burger catalogue, collection and detail covers now select the most-liked available public photo, breaking ties by newest post and then post ID. Results wait for all posts and likes, with retryable failures and protection against stale viewer or burger responses; detail wishlist buttons stay hidden during loading and new saves use the featured photo.
+- Rating distributions show exact scores, including half stars, on a horizontal numeric axis with vertical columns. A labelled dashed vertical line marks the unrounded average at its precise position between scores; bars and marker share the same scale, with scrolling for crowded mobile labels and the existing privacy exclusions. Compact title and legend spacing removes excess blank space above the chart while keeping bar counts visible.
+
+## 1.13.1
+
+- Fixed the application startup failure and preserved the language selected by localized landing URLs, including when loading saved profile preferences.
+- Translated the burger catalogue and details in all seven languages, restored access to owners' private burger posts, and marked private posts and private-profile posts with a lock. Other viewers see anonymous placeholders without photos, ratings or post links; hidden content is excluded from covers and featured photos.
+
+## 1.13.0
+
+- Added prerendered multilingual public landing pages for Spanish, English, French, German, Italian, Thai and Japanese with canonical URLs, hreflang, localized social metadata and sitemap entries.
+- Updated the build to generate locale-specific SEO pages without changing authenticated application routes.
+
+- Replaced numbered burger catalogue pages with infinite scroll, automatically revealing the next 24 results while preserving search and sorting.
+
+- Paginated the community burger catalogue into 24 burgers per page, with previous/next navigation, search and sort resets, and the popularity rating tie-break retained.
+
+- Positioned the sticky search toolbar below the existing page header at all viewport sizes, measuring header height for desktop scrolling.
+
+- Kept all three search category chips permanently visible in a sticky search header, compacting chips on downward scroll and expanding them on upward scroll.
+
+- Reworked Search into a single field with focus-activated horizontally scrolling user, restaurant and burger filters; unified the category query and tie-broke equally reviewed burgers by highest average rating.
+
+- Added personal and public burger collections, community burger discovery, and burger detail pages with independent post ratings, rating distributions, and most-liked photo.
+
+## 1.12.1
+
+- Fixed the annual Dashboard total so each entry is converted from its stored currency to the viewer's selected currency before all prices are summed.
+- Added regression coverage for annual totals containing prices in both EUR and JPY.
+
+## 1.12.0
+
+- Made the annual Dashboard summary use the current year, show year navigation only when the user has entries from earlier years (starting in 2026), and keep each year's cache and loading states separate.
+- Made interactive statistic cards work with mouse and keyboard while keeping noninteractive cards out of the tab order and preserving spacing in profile grids.
+- Translated Dashboard controls, invitation errors, the entry deletion dialog and related public profile labels across all seven supported languages.
+- Optimized the three burger type icons for their display size, reducing their combined weight from 4,680,221 to 17,464 bytes.
+
+## 1.11.4
+
+- Fixed the new restaurant review modal so long suggestion lists scroll while its actions remain visible.
+
+## 1.11.3
+
+- Added a consistent theme-aware scrollbar across the page canvas, modals, menus and other scrollable app surfaces.
+- Made post-card interactions visually explicit with a restaurant affordance, a photo expansion control, clearer focus states and dedicated comment deletion buttons.
+- Changed the Burger Calendar back action to return to the More tools page.
+- Removed the temporary New badge from the Burgers to try card on the More page.
+- Reordered the More page Social section to show Ranking before Groups.
+
+## 1.11.2
+
+- Fixed saving an edited post so the editor closes directly without briefly reopening the add-post flow.
+
+## 1.11.1
+
+- Restored post editing as a single-form modal while keeping the five-step creation flow unchanged.
+- Fixed new-post photo selection so the date and time are always refreshed from available image metadata, including embedded EXIF/TIFF data in HEIC photos, even if the field was edited beforehand.
+- Changed the own profile followers and following modals to use lists preloaded when entering the profile, avoiding a fresh fetch on each tap.
+- Fixed the profile followers and following lists so they ignore stale reloads and no longer fall back to zero when follow relationships are already loaded.
+
+## 1.11.0
+
+- Fixed mobile photo cropping by converting HEIC and HEIF files to JPEG on demand before opening the cropper, with a recoverable error when an image cannot be decoded.
+- Moved the date and time field into the optional photo step, where it is now validated before continuing while remaining visible in the final summary.
+- Added database-backed burger drafts with an explicit save prompt on exit, automatic persistence after the photo step, recovery on the next creation, and cleanup when publishing or discarding.
+
+## 1.10.0
+
+- Redesigned the burger entry form as a five-step wizard with adaptive restaurant and homemade flows for creating and editing posts.
+- Improved optional photo handling with a fully clickable upload area, camera and gallery actions, plus automatic dates from image metadata, falling back to the current date.
+- Added unsaved-progress protection when closing the burger wizard and confirmation before discarding incompatible data after changing the burger type.
+- Fixed the transition to the final review step so the post waits for an explicit publish action instead of submitting automatically.
+- Refined the mobile wizard layout with precisely centered rating stars, unobstructed floating input labels, and complete scrolling through the final review above the fixed action bar.
+
+## 1.9.1
+
+- Fixed the profile followers and following lists so opening them loads the users once instead of showing zero while reloading indefinitely.
+
+## 1.9.0
+
+- Redesigned the More navigation as a dedicated discovery page for BurgerWrapped tools, including personal activity and social sections.
+- Improved feature discoverability with contextual shortcuts and support for highlighting newly added tools, while removing the duplicated My Top Burgers shortcut from Home.
+
+## 1.8.7
+
+- Added a continuously rotating cyan, pink and violet border beam with a progressively fading inner glow to the compact 2026 summary card on mobile, with theme and reduced-motion support.
+
+## 1.8.6
+
+- Refined the profile into a full-page personal view with a larger identity area, follower and following lists, burger preferences, and direct access to saved posts and burgers to try.
+- Changed the profile settings action to an edit-style control and restored the restaurant add-post button to the centered mobile position while preserving its desktop placement.
+
+## 1.8.5
+
+- Redesigned the authenticated profile route as a dedicated user profile with identity, biography, burger preferences, email, and visibility details, without activity statistics or posts.
+- Added a separate profile settings route for editing account information, privacy, language, currency, avatar, and burger preferences, including unsaved-change protection when returning to the profile.
+- Changed incomplete-profile reminders to open the new profile settings route directly.
+- Fixed the add-post button in restaurant views so it remains fixed above the bottom navigation on mobile and in the lower-right corner on desktop, matching the dashboard behavior.
+
+## 1.8.4
+
+- Fixed Web Push permission activation in Safari by starting the push subscription directly from the user's tap instead of requesting notification permission separately.
+- Improved the Spanish recovery guidance for notification permissions previously blocked on iPhone or iPad.
+
+## 1.8.3
+
+- Fixed new restaurant confirmation so saving resumes automatically without losing the burger name or requiring the user to submit the post again.
+- Changed the new restaurant review modal to feature the closest existing restaurant as the primary selectable card while keeping the entered name as the create-new alternative.
+
+## 1.8.2
+
+- Fixed Web Push activation on iPhone and iPad by starting the subscription directly from the user action and showing the iOS 16.4 requirement when the platform APIs are unavailable.
+
+## 1.8.1
+
+- Added an immediate-send option for admin Web Push campaigns, with explicit confirmation, delivery tracking and scheduled retry support.
+- Added a separate user preference for enabling or disabling administrative app announcements.
+
+## 1.8.0
+
+- Added admin-created Web Push campaigns with device-local scheduling, future campaign editing and cancellation, delivery tracking, and single-device previews.
+
+## 1.7.0
+
+- Added opt-in Web Push notifications for likes, comments, follows and group invitations, including iOS Home Screen guidance, per-device subscriptions and user preferences.
+- Added a persistent Supabase notification inbox with database triggers, RLS policies, Realtime updates and an Edge Function delivery pipeline.
+
+## 1.6.1
+
+- Changed feed post sharing to appear as a footer action with separate link and photo sharing options.
+- Changed link sharing to copy the post URL before opening the native share dialog.
+
+## 1.6.0
+
+- Added a unified search page for users and restaurants.
+- Changed the bottom navigation to replace Groups with Search and move Groups into the More menu.
+- Changed the legacy restaurants route to redirect into the unified search page.
+- Fixed unified search page translations across supported languages.
+
+## 1.5.1
+
+- Fixed the Burger Calendar week layout so weeks start on Monday.
+- Changed Burger Calendar post days to use color intensity instead of visible count badges.
+- Changed public user profiles to show all months by default.
+
+## 1.5.0
+
+- Added Burger Calendar page to visualize burger entries by month, including monthly stats and day-level entry details.
+- Added a Burger Calendar access card to the dashboard.
+- Improved mobile dashboard layout with a collapsible annual summary.
+- Changed the expanded mobile annual summary to hide the compact card and show a separate collapse action.
+- Added a bouncy animation to the mobile annual summary expand and collapse states.
+
+## 1.4.1
+
+- Added a feature announcement modal for the Burgers to try feed workflow.
+- Changed the feature announcement dismissal to persist per user in Supabase.
+- Fixed Thai translations in My Top Burgers and the feed title.
+
+## 1.4.0
+
+- Added "Burgers para probar", a private list for restaurant burgers discovered from other users' posts.
+- Added feed actions to save burgers as pending or mark them as privately tried without creating public posts.
+- Added private tried burger ratings with the selected post photo, including editing and deletion.
+- Added private tried burgers to restaurant views and My Top Burgers without affecting post statistics.
+- Kept feed burger actions hidden when the viewer already has a post for the same burger.
+- Removed burgers from "Burgers para probar" automatically when the user saves a post for the same burger.
+
+## 1.3.2
+
+- Added an in-sheet restaurant review step before creating new restaurants from the add entry flow.
+- Improved restaurant autocomplete matching so searches with generic words can still find shorter restaurant names.
+- Changed the restaurant review confirmation to create and select the restaurant immediately.
+- Prevented saving entries with restaurant text that has not been selected or created in the database.
+- Loaded saved profile language and currency preferences when starting a session on a new device.
+- Added a back button to the My Top Burgers page that returns to the previous route.
+
+## 1.3.1
+
+- Changed the incomplete profile reminder from a home modal to a dismissible profile suggestion anchored to the navigation bar.
+- Fixed the profile suggestion layering so it appears above the add post button.
+- Changed the profile suggestion border to match the home filter gradient style.
 
 ## 1.3.0
 

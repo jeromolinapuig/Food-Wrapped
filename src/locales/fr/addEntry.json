@@ -4,6 +4,15 @@
   "subtitle": "Enregistre ce que tu viens de goûter.",
   "photoLabel": "Photo (facultative)",
   "photoAlt": "Photo de l'entrée",
+  "addExtraPhotos": "Ajouter des photos (3 maximum)",
+  "extraCropProgress": "Photo {{number}} sur {{total}}",
+  "skipExtraPhoto": "Passer cette photo",
+  "extraPhotoAlt": "Photo supplémentaire {{number}}",
+  "removeExtraPhoto": "Retirer la photo supplémentaire {{number}}",
+  "extraPhotoLimit": "Vous pouvez ajouter jusqu’à 3 photos supplémentaires.",
+  "extraPhotoError": "Impossible de préparer les photos. Réessayez.",
+  "previousPhoto": "Photo précédente",
+  "nextPhoto": "Photo suivante",
   "removePhoto": "Retirer",
   "changePhoto": "Changer",
   "addPhoto": "Ajouter une photo",
@@ -20,6 +29,17 @@
   "ingredientsPlaceholder": "Viande, pain, fromage, sauces...",
   "restaurantLabel": "Restaurant",
   "restaurantPlaceholder": "Jenkin's, Goiko, McDonalds...",
+  "addRestaurantOption": "Ajouter \"{{name}}\" comme restaurant",
+  "reviewRestaurantTitle": "Nouveau restaurant ?",
+  "reviewRestaurantSubtitle": "Confirme le nom ou choisis un restaurant similaire.",
+  "reviewRestaurantRequested": "Restaurant",
+  "reviewRestaurantClosest": "Est-ce ce restaurant ?",
+  "reviewRestaurantExisting": "Il existe déjà. Sélectionne-le pour cette publication.",
+  "reviewRestaurantPendingCreate": "Il sera créé maintenant et sélectionné pour cette entrée.",
+  "reviewRestaurantMatches": "Restaurants similaires",
+  "reviewRestaurantNoMatches": "Aucune correspondance claire trouvée.",
+  "reviewRestaurantBack": "Modifier",
+  "reviewRestaurantCreate": "Utiliser ce nom",
   "burgerLabel": "Burger",
   "burgerPlaceholder": "Emmy B, Valhalla...",
   "nameHelp": "Tape le nom. Si tu choisis un resto tu verras des suggestions.",
@@ -32,5 +52,98 @@
   "save": "Enregistrer",
   "cancel": "Annuler",
   "crop": "Rogner",
-  "cropAlt": "Photo à rogner"
+  "cropAlt": "Photo à rogner",
+  "homemadeDescription": "Préparé à la maison",
+  "restaurantDescription": "Commandé dans un restaurant ou un établissement",
+  "restaurantIdentityTitle": "Où et quel burger as-tu mangé ?",
+  "homemadeIdentityTitle": "Qu'est-ce qu'il contenait ?",
+  "photoEmpty": "Ta photo peut être au premier plan, mais elle reste facultative.",
+  "takePhoto": "Prendre une photo",
+  "choosePhoto": "Choisir dans la galerie",
+  "processingPhoto": "Traitement de la photo...",
+  "restaurantPriceLabel": "Prix par personne",
+  "homemadePriceLabel": "Coût approximatif par personne",
+  "ratingValue": "{{value}} sur 5",
+  "ratingEmpty": "Choisis une note",
+  "datetimeHelp": "Cette date est utilisée pour ton calendrier et ton Wrapped.",
+  "summaryLabel": "Ton burger",
+  "priceSummary": "Prix",
+  "dateSummary": "Date",
+  "progress": "Étape {{current}} sur {{total}}",
+  "progressLabel": "Progression du formulaire",
+  "continue": "Continuer",
+  "continueWithoutPhoto": "Continuer sans photo",
+  "back": "Retour",
+  "publish": "Publier le burger",
+  "saveChanges": "Enregistrer les modifications",
+  "steps": {
+    "1": {
+      "title": "Quel type de burger est-ce ?",
+      "support": "Choisis l'option qui convient le mieux."
+    },
+    "2": {
+      "title": "Ajoute une photo",
+      "support": "Ajoute une photo si tu le souhaites et vérifie la date et l'heure."
+    },
+    "3": {
+      "title": "Identifie ton burger",
+      "support": "Indique où tu l'as mangé ou ce qu'il contenait."
+    },
+    "4": {
+      "title": "Il était comment ?",
+      "support": "Ajoute ta note et le prix par personne."
+    },
+    "5": {
+      "title": "Derniers détails",
+      "support": "Vérifie le récapitulatif avant de publier."
+    }
+  },
+  "exitConfirm": {
+    "title": "Quitter sans enregistrer ?",
+    "message": "Si tu quittes, ta progression sera perdue.",
+    "keepEditing": "Continuer à modifier",
+    "exit": "Quitter"
+  },
+  "draft": {
+    "resumeTitle": "Continuer à ajouter ton burger ?",
+    "resumeMessage": "Nous avons trouvé un brouillon enregistré. Tu peux reprendre où tu en étais ou recommencer.",
+    "continue": "Continuer le brouillon",
+    "startNew": "Recommencer",
+    "exitTitle": "L'enregistrer comme brouillon ?",
+    "exitMessage": "Tu pourras continuer à ajouter ton burger la prochaine fois.",
+    "discard": "Quitter sans enregistrer",
+    "save": "Enregistrer le brouillon",
+    "saving": "Enregistrement du brouillon...",
+    "errors": {
+      "load": "Impossible de récupérer ton brouillon.",
+      "save": "Impossible d'enregistrer le brouillon. Réessaie.",
+      "discard": "Impossible de supprimer le brouillon. Réessaie.",
+      "autosave": "Impossible d'enregistrer automatiquement le brouillon."
+    }
+  },
+  "changeTypeConfirm": {
+    "title": "Changer le type de burger ?",
+    "message": "Les données incompatibles avec le nouveau type seront supprimées.",
+    "confirm": "Changer le type"
+  },
+  "errors": {
+    "originRequired": "Choisis s'il est fait maison ou vient d'un restaurant.",
+    "ingredientsRequired": "Indique les ingrédients.",
+    "ingredientsLength": "Utilise au maximum {{count}} caractères.",
+    "restaurantRequired": "Saisis ou choisis un restaurant.",
+    "burgerRequired": "Saisis le nom du burger.",
+    "ratingRequired": "Choisis une note entre 0,5 et 5.",
+    "priceRequired": "Indique un prix supérieur ou égal à zéro.",
+    "currencyRequired": "Choisis une devise.",
+    "datetimeRequired": "Choisis une date et une heure valides.",
+    "datetimeMinimum": "La date minimale est le 1er janvier 2026.",
+    "datetimeFuture": "Tu ne peux pas ajouter une date future.",
+    "notesLength": "Utilise au maximum {{count}} caractères.",
+    "restaurantCreate": "Impossible de créer le restaurant.",
+    "restaurantSelection": "Choisis ou crée un restaurant avant d'enregistrer.",
+    "burgerCreate": "Impossible de créer le burger.",
+    "photoProcess": "Impossible de traiter la photo. Essaie une autre image.",
+    "save": "Impossible d'enregistrer le burger. Réessaie.",
+    "reviewFields": "Vérifie les informations avant de publier."
+  }
 }

@@ -506,6 +506,7 @@ export function useFeedEntries({
           meat_type,
           burger_origin,
           photo_url,
+          extra_photo_paths,
           homemade_ingredients,
           restaurants ( name ),
           burgers ( name, meat_type )
@@ -631,6 +632,7 @@ export function useFeedEntries({
         restaurantName: entry.restaurants?.name ?? null,
         burgerName: entry.burgers?.name ?? null,
         photoUrl: entry.photo_url ?? null,
+        extraPhotoPaths: entry.extra_photo_paths,
         burgerOrigin: entry.burger_origin ?? null,
         ingredients: entry.homemade_ingredients ?? null,
       };

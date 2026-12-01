@@ -21,15 +21,15 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-.bw-bottom-nav.is-more-open {
-  z-index: 63;
+.bw-bottom-nav.is-profile-suggestion-open {
+  z-index: 68;
 }
 
 .bw-bottom-nav.is-admin {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-.bw-bottom-nav-more {
+.bw-bottom-nav-profile {
   position: relative;
   width: 100%;
   min-width: 0;
@@ -52,7 +52,7 @@
   font-size: 22px; /* controls icon size */
 }
 
-.bw-bottom-nav-more > .bw-bottom-nav-item {
+.bw-bottom-nav-profile > .bw-bottom-nav-item {
   width: 100%;
 }
 
@@ -66,16 +66,6 @@
   align-items: center;
   justify-content: center;
   font-size: 22px;
-}
-
-.bw-bottom-nav-dot {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #ff3b3b;
-  top: -2px;
-  right: -2px;
 }
 
 .bw-bottom-nav-avatar {
@@ -147,83 +137,113 @@
   color: var(--bw-accent);
 }
 
-.bw-bottom-nav-menu-backdrop {
-  position: fixed;
-  inset: 0;
-  background: transparent;
-  border: none;
-  padding: 0;
-  margin: 0;
-  z-index: 63;
-}
-
-:root[data-theme="dark"] .bw-bottom-nav-menu-backdrop {
-  background: rgba(0, 0, 0, 0.5);
-}
-
-.bw-bottom-nav-menu {
-  position: fixed;
-  bottom: 84px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(var(--bw-mobile-shell-max), calc(100% - 32px));
-  background: var(--bw-card-bg);
+.bw-profile-suggestion {
+  position: absolute;
+  right: 4px;
+  bottom: calc(100% + 14px);
+  width: min(292px, calc(100vw - 32px));
+  padding: 12px 40px 12px 14px;
   border-radius: 18px;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.25);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  z-index: 64;
-  min-width: 180px;
+  background:
+    linear-gradient(var(--bw-surface), var(--bw-surface)) padding-box,
+    linear-gradient(135deg, rgba(92, 213, 255, 0.78), var(--bw-accent), rgba(120, 108, 255, 0.72)) border-box;
+  border: 1px solid transparent;
+  color: var(--bw-text);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.22);
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  z-index: 66;
+  animation: bw-profile-suggestion-pop 220ms ease-out;
 }
 
-:root[data-theme="dark"] .bw-bottom-nav-menu {
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+.bw-profile-suggestion::after {
+  content: "";
+  position: absolute;
+  right: 24px;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  background:
+    linear-gradient(var(--bw-surface), var(--bw-surface)) padding-box,
+    linear-gradient(135deg, var(--bw-accent), rgba(120, 108, 255, 0.72)) border-box;
+  border: 1px solid transparent;
+  border-top: 0;
+  border-left: 0;
+  transform: rotate(45deg);
 }
 
-.bw-bottom-nav-menu-item {
+.bw-profile-suggestion-title {
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 800;
+}
+
+.bw-profile-suggestion-text {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--bw-text-muted);
+}
+
+.bw-profile-suggestion-action {
+  width: fit-content;
   border: none;
   background: transparent;
-  color: var(--bw-text);
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 14px;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 14px;
-  transition: background 0.2s ease, color 0.2s ease;
-}
-
-.bw-bottom-nav-menu-item:hover {
-  background: rgba(0, 0, 0, 0.06);
   color: var(--bw-accent);
-  transform: translateX(2px);
+  padding: 2px 0;
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
 }
 
-:root[data-theme="dark"] .bw-bottom-nav-menu-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.bw-bottom-nav-menu-icon {
+.bw-profile-suggestion-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bw-text-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 10px;
-  background: var(--bw-surface);
-  color: var(--bw-text);
+  padding: 0;
+  cursor: pointer;
+  z-index: 1;
 }
 
-.bw-bottom-nav-menu-label {
-  flex: 1;
-  text-align: left;
+.bw-profile-suggestion-close:hover,
+.bw-profile-suggestion-action:hover {
+  color: var(--bw-accent);
+}
+
+:root[data-theme="dark"] .bw-profile-suggestion {
+  background:
+    linear-gradient(var(--bw-surface), var(--bw-surface)) padding-box,
+    linear-gradient(135deg, rgba(92, 213, 255, 0.7), rgba(255, 59, 141, 0.82), rgba(120, 108, 255, 0.72)) border-box;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.56);
+}
+
+:root[data-theme="dark"] .bw-profile-suggestion::after {
+  background:
+    linear-gradient(var(--bw-surface), var(--bw-surface)) padding-box,
+    linear-gradient(135deg, rgba(255, 59, 141, 0.82), rgba(120, 108, 255, 0.72)) border-box;
+}
+
+@keyframes bw-profile-suggestion-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @media (min-width: 900px) {
@@ -247,7 +267,7 @@
     grid-template-columns: 1fr;
   }
 
-  .bw-bottom-nav-more {
+  .bw-bottom-nav-profile {
     justify-content: stretch;
   }
 
@@ -277,11 +297,36 @@
     flex: 0 0 28px;
   }
 
-  .bw-bottom-nav-menu {
-    top: 208px;
+  .bw-profile-suggestion {
+    left: calc(100% + 14px);
+    right: auto;
+    top: 50%;
     bottom: auto;
-    left: max(260px, calc((100vw - var(--bw-desktop-shell-max)) / 2 + var(--bw-desktop-nav-width) + 36px));
-    width: 240px;
-    transform: none;
+    width: 280px;
+    transform: translateY(-50%);
+    animation-name: bw-profile-suggestion-slide;
+  }
+
+  .bw-profile-suggestion::after {
+    left: -8px;
+    right: auto;
+    top: 50%;
+    bottom: auto;
+    border: 1px solid transparent;
+    border-top: 0;
+    border-right: 0;
+    transform: translateY(-50%) rotate(45deg);
+  }
+}
+
+@keyframes bw-profile-suggestion-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) translateX(-8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0) scale(1);
   }
 }

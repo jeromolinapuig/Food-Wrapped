@@ -81,17 +81,70 @@
   margin-top: 6px;
 }
 
+.bw-restaurant-tried-list {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.bw-restaurant-tried-card {
+  border: 1px solid var(--bw-accent);
+  background: var(--bw-accent-soft);
+}
+
+.bw-restaurant-tried-kicker {
+  align-self: flex-start;
+  border-radius: 999px;
+  padding: 4px 8px;
+  background: var(--bw-card-bg);
+  color: var(--bw-accent);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.bw-restaurant-tried-photo {
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--bw-card-bg);
+}
+
+.bw-restaurant-tried-photo img {
+  display: block;
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+}
+
+.bw-restaurant-tried-rating {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--bw-text);
+}
+
 .bw-restaurant-error {
   font-size: 12px;
   color: #d7264d;
 }
 
-.bw-fab-wrapper {
-  position: sticky;
-  bottom: 85px;
+.bw-restaurant-fab-wrapper {
+  position: fixed;
+  left: 50%;
+  bottom: 90px;
+  z-index: 62;
   display: flex;
-  justify-content: center;
-  margin-top: auto;
+  justify-content: flex-end;
+  width: auto;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.bw-restaurant-fab-wrapper.is-hidden {
+  display: none;
+}
+
+.bw-restaurant-fab-wrapper .bw-fab {
+  pointer-events: auto;
 }
 
 .bw-fab {
@@ -135,6 +188,17 @@
 }
 
 @media (min-width: 900px) {
+  .bw-restaurant-tried-photo img {
+    height: 320px;
+  }
+
+  .bw-restaurant-fab-wrapper {
+    left: auto;
+    right: 32px;
+    bottom: 32px;
+    transform: none;
+  }
+
   .bw-fab {
     width: 56px;
     height: 56px;

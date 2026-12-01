@@ -1,20 +1,25 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LoadingSpinner } from '../common/LoadingSpinner';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Cropper, { type Area } from 'react-easy-crop';
-import { Block, BookmarksOutlined, Check, Close } from '@mui/icons-material';
+import { Block, BookmarksOutlined, Check, Close, PlaylistAdd } from '@mui/icons-material';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabaseClient';
 import { useTranslation } from 'react-i18next';
 import { TopMenu } from '../TopMenu/TopMenu';
 import { AppShell } from '../common/AppShell';
 import { PageHeader } from '../common/PageHeader';
-import { FollowListModal, type FollowListMode } from '../FollowListModal/FollowListModal';
+import { BackButton } from '../common/BackButton';
+import { FollowListModal } from '../FollowListModal/FollowListModal';
+import type { FollowListMode } from '../FollowListModal/followListData';
 import { ModalBase } from '../common/ModalBase';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { PushNotificationSettings } from '../PushNotifications/PushNotificationSettings';
 import { cropImageFile } from '../../utils/cropImage';
 import { compressImage } from '../../utils/image';
 import { useRevalidateOnFocus } from '../../utils/useRevalidateOnFocus';
 import { lockBodyScroll } from '../../utils/scrollLock';
+import { unregisterCurrentPushSubscription } from '../../lib/pushNotifications';
 import { usePreferences } from '../../context/PreferencesContext';
 import {
   BURGER_BREAD_OPTIONS,
@@ -616,6 +621,14 @@ export function ProfilePage({
     navigate(nextPath);
   };
 
+  const handleBackToProfile = () => {
+    if (hasChanges && !saving) {
+      setPendingNavPath('/profile');
+      return;
+    }
+    navigate('/profile');
+  };
+
   const getStoragePathFromUrl = (url: string | null | undefined) => {
     if (!url) return null;
     const marker = '/storage/v1/object/public/avatars/';
@@ -761,6 +774,7 @@ export function ProfilePage({
   };
   const handleSignOut = async () => {
     try {
+      await unregisterCurrentPushSubscription();
       await supabase.auth.signOut();
       sessionStorage.clear();
     } catch (err) {
@@ -817,9 +831,10 @@ export function ProfilePage({
   return (
     <AppShell>
         <PageHeader
-          title={t('profile.title')}
-          subtitle={t('profile.subtitle')}
+          title={t('profile.settingsTitle', { defaultValue: 'Ajustes del perfil' })}
+          subtitle={t('profile.settingsSubtitle', { defaultValue: 'Gestiona tu perfil, preferencias y cuenta.' })}
           logoAlt="Burger Wrapped"
+          leading={<BackButton onClick={handleBackToProfile} ariaLabel={t('profile.backToProfile', { defaultValue: 'Volver al perfil' })} />}
           actions={<TopMenu theme={theme} onToggleTheme={onToggleTheme} />}
         />
 
@@ -834,6 +849,16 @@ export function ProfilePage({
               aria-label={t('profile.savedPosts')}
             >
               <BookmarksOutlined fontSize="small" />
+            </button>
+            <button
+              type="button"
+              className="bw-icon-button bw-profile-wishlist-button"
+              onClick={() => {
+                navigate('/burger-wishlist');
+              }}
+              aria-label={t('profile.burgerWishlist')}
+            >
+              <PlaylistAdd fontSize="small" />
             </button>
             <div className="bw-profile-header">
               <button
@@ -880,7 +905,7 @@ export function ProfilePage({
                 </div>
               </div>
             </div>
-            {loading && <p style={{ fontSize: 13 }}>{t('profile.loading')}</p>}
+            {loading && <LoadingSpinner label={t('profile.loading')} />}
             {error && <p style={{ fontSize: 12, color: 'red' }}>{error}</p>}
 
             {!profileCompletion.isComplete ? (
@@ -1097,6 +1122,8 @@ export function ProfilePage({
                 <p className="bw-helper" style={{ marginTop: 6 }}>{t('profile.preferencesNote')}</p>
               </div>
 
+              <PushNotificationSettings userId={session.user.id} />
+
               {profile?.is_admin ? (
                 <div className="bw-privacy-toggle">
                   <div>
@@ -1137,13 +1164,13 @@ export function ProfilePage({
             onClick={handleSave}
             disabled={saving || !hasChanges}
           >
-            {saving ? t('profile.saving') : t('profile.saveChanges')}
+            {saving ? <LoadingSpinner inline label={t('profile.saving')} /> : t('profile.saveChanges')}
           </button>
         </div>
 
       {saving && (
         <div className="bw-loader-overlay">
-          <div className="bw-loader-spinner" aria-label={t('profile.saving')}></div>
+          <LoadingSpinner large label={t('profile.saving')} />
         </div>
       )}
 

@@ -49,6 +49,14 @@ import itFeedPage from '../locales/it/feedPage.json';
 import deFeedPage from '../locales/de/feedPage.json';
 import jaFeedPage from '../locales/ja/feedPage.json';
 
+import enSearchPage from '../locales/en/searchPage.json';
+import esSearchPage from '../locales/es/searchPage.json';
+import thSearchPage from '../locales/th/searchPage.json';
+import frSearchPage from '../locales/fr/searchPage.json';
+import itSearchPage from '../locales/it/searchPage.json';
+import deSearchPage from '../locales/de/searchPage.json';
+import jaSearchPage from '../locales/ja/searchPage.json';
+
 import enFeedTabs from '../locales/en/feedTabs.json';
 import esFeedTabs from '../locales/es/feedTabs.json';
 import thFeedTabs from '../locales/th/feedTabs.json';
@@ -190,6 +198,43 @@ import frWrapped from '../locales/fr/wrapped.json';
 import itWrapped from '../locales/it/wrapped.json';
 import deWrapped from '../locales/de/wrapped.json';
 import jaWrapped from '../locales/ja/wrapped.json';
+import enBurgerWishlist from '../locales/en/burgerWishlist.json';
+import esBurgerWishlist from '../locales/es/burgerWishlist.json';
+import thBurgerWishlist from '../locales/th/burgerWishlist.json';
+import frBurgerWishlist from '../locales/fr/burgerWishlist.json';
+import itBurgerWishlist from '../locales/it/burgerWishlist.json';
+import deBurgerWishlist from '../locales/de/burgerWishlist.json';
+import jaBurgerWishlist from '../locales/ja/burgerWishlist.json';
+import enBurgerCalendar from '../locales/en/burgerCalendar.json';
+import esBurgerCalendar from '../locales/es/burgerCalendar.json';
+import thBurgerCalendar from '../locales/th/burgerCalendar.json';
+import frBurgerCalendar from '../locales/fr/burgerCalendar.json';
+import itBurgerCalendar from '../locales/it/burgerCalendar.json';
+import deBurgerCalendar from '../locales/de/burgerCalendar.json';
+import jaBurgerCalendar from '../locales/ja/burgerCalendar.json';
+import enFeatureAnnouncement from '../locales/en/featureAnnouncement.json';
+import esFeatureAnnouncement from '../locales/es/featureAnnouncement.json';
+import thFeatureAnnouncement from '../locales/th/featureAnnouncement.json';
+import frFeatureAnnouncement from '../locales/fr/featureAnnouncement.json';
+import itFeatureAnnouncement from '../locales/it/featureAnnouncement.json';
+import deFeatureAnnouncement from '../locales/de/featureAnnouncement.json';
+import jaFeatureAnnouncement from '../locales/ja/featureAnnouncement.json';
+import enMore from '../locales/en/more.json';
+import esMore from '../locales/es/more.json';
+import thMore from '../locales/th/more.json';
+import frMore from '../locales/fr/more.json';
+import itMore from '../locales/it/more.json';
+import deMore from '../locales/de/more.json';
+import jaMore from '../locales/ja/more.json';
+
+import jaBurgerCatalog from '../locales/ja/burgerCatalog.json';
+import thBurgerCatalog from '../locales/th/burgerCatalog.json';
+import itBurgerCatalog from '../locales/it/burgerCatalog.json';
+import deBurgerCatalog from '../locales/de/burgerCatalog.json';
+import frBurgerCatalog from '../locales/fr/burgerCatalog.json';
+import enBurgerCatalog from '../locales/en/burgerCatalog.json';
+import esBurgerCatalog from '../locales/es/burgerCatalog.json';
+import { detectLanguage } from './language';
 
 const resources = {
   en: {
@@ -199,6 +244,7 @@ const resources = {
     locked: enLocked,
     feed: enFeed,
     feedPage: enFeedPage,
+    searchPage: enSearchPage,
     feedTabs: enFeedTabs,
     addEntry: enAddEntry,
     auth: enAuth,
@@ -216,7 +262,12 @@ const resources = {
     comments: enComments,
     restaurantSearch: enRestaurantSearch,
     myTopBurgers: enMyTopBurgers,
-    wrapped: enWrapped
+    wrapped: enWrapped,
+    burgerWishlist: enBurgerWishlist,
+    burgerCalendar: enBurgerCalendar,
+    featureAnnouncement: enFeatureAnnouncement,
+    burgerCatalog: enBurgerCatalog,
+    more: enMore
   },
   es: {
     common: esCommon,
@@ -225,6 +276,7 @@ const resources = {
     locked: esLocked,
     feed: esFeed,
     feedPage: esFeedPage,
+    searchPage: esSearchPage,
     feedTabs: esFeedTabs,
     addEntry: esAddEntry,
     auth: esAuth,
@@ -242,7 +294,12 @@ const resources = {
     comments: esComments,
     restaurantSearch: esRestaurantSearch,
     myTopBurgers: esMyTopBurgers,
-    wrapped: esWrapped
+    wrapped: esWrapped,
+    burgerWishlist: esBurgerWishlist,
+    burgerCalendar: esBurgerCalendar,
+    featureAnnouncement: esFeatureAnnouncement,
+    burgerCatalog: esBurgerCatalog,
+    more: esMore
   },
   th: {
     common: thCommon,
@@ -251,6 +308,7 @@ const resources = {
     locked: thLocked,
     feed: thFeed,
     feedPage: thFeedPage,
+    searchPage: thSearchPage,
     feedTabs: thFeedTabs,
     addEntry: thAddEntry,
     auth: thAuth,
@@ -268,7 +326,12 @@ const resources = {
     comments: thComments,
     restaurantSearch: thRestaurantSearch,
     myTopBurgers: thMyTopBurgers,
-    wrapped: thWrapped
+    wrapped: thWrapped,
+    burgerWishlist: thBurgerWishlist,
+    burgerCalendar: thBurgerCalendar,
+    featureAnnouncement: thFeatureAnnouncement,
+    burgerCatalog: thBurgerCatalog,
+    more: thMore
   },
   fr: {
     common: frCommon,
@@ -277,6 +340,7 @@ const resources = {
     locked: frLocked,
     feed: frFeed,
     feedPage: frFeedPage,
+    searchPage: frSearchPage,
     feedTabs: frFeedTabs,
     addEntry: frAddEntry,
     auth: frAuth,
@@ -294,7 +358,12 @@ const resources = {
     comments: frComments,
     restaurantSearch: frRestaurantSearch,
     myTopBurgers: frMyTopBurgers,
-    wrapped: frWrapped
+    wrapped: frWrapped,
+    burgerWishlist: frBurgerWishlist,
+    burgerCalendar: frBurgerCalendar,
+    featureAnnouncement: frFeatureAnnouncement,
+    burgerCatalog: frBurgerCatalog,
+    more: frMore
   },
   it: {
     common: itCommon,
@@ -303,6 +372,7 @@ const resources = {
     locked: itLocked,
     feed: itFeed,
     feedPage: itFeedPage,
+    searchPage: itSearchPage,
     feedTabs: itFeedTabs,
     addEntry: itAddEntry,
     auth: itAuth,
@@ -320,7 +390,12 @@ const resources = {
     comments: itComments,
     restaurantSearch: itRestaurantSearch,
     myTopBurgers: itMyTopBurgers,
-    wrapped: itWrapped
+    wrapped: itWrapped,
+    burgerWishlist: itBurgerWishlist,
+    burgerCalendar: itBurgerCalendar,
+    featureAnnouncement: itFeatureAnnouncement,
+    burgerCatalog: itBurgerCatalog,
+    more: itMore
   },
   de: {
     common: deCommon,
@@ -329,6 +404,7 @@ const resources = {
     locked: deLocked,
     feed: deFeed,
     feedPage: deFeedPage,
+    searchPage: deSearchPage,
     feedTabs: deFeedTabs,
     addEntry: deAddEntry,
     auth: deAuth,
@@ -346,7 +422,12 @@ const resources = {
     comments: deComments,
     restaurantSearch: deRestaurantSearch,
     myTopBurgers: deMyTopBurgers,
-    wrapped: deWrapped
+    wrapped: deWrapped,
+    burgerWishlist: deBurgerWishlist,
+    burgerCalendar: deBurgerCalendar,
+    featureAnnouncement: deFeatureAnnouncement,
+    burgerCatalog: deBurgerCatalog,
+    more: deMore
   },
   ja: {
     common: jaCommon,
@@ -355,6 +436,7 @@ const resources = {
     locked: jaLocked,
     feed: jaFeed,
     feedPage: jaFeedPage,
+    searchPage: jaSearchPage,
     feedTabs: jaFeedTabs,
     addEntry: jaAddEntry,
     auth: jaAuth,
@@ -372,19 +454,13 @@ const resources = {
     comments: jaComments,
     restaurantSearch: jaRestaurantSearch,
     myTopBurgers: jaMyTopBurgers,
-    wrapped: jaWrapped
+    wrapped: jaWrapped,
+    burgerWishlist: jaBurgerWishlist,
+    burgerCalendar: jaBurgerCalendar,
+    featureAnnouncement: jaFeatureAnnouncement,
+    burgerCatalog: jaBurgerCatalog,
+    more: jaMore
   }
-};
-
-const detectLanguage = () => {
-  if (typeof window === 'undefined') return 'en';
-  const stored = window.localStorage.getItem('bw-lang');
-  if (stored) return stored;
-  const navLang = window.navigator.language || window.navigator.languages?.[0];
-  if (!navLang) return 'en';
-  const code = navLang.slice(0, 2).toLowerCase();
-  if (['en', 'es', 'th', 'fr', 'it', 'de', 'ja'].includes(code)) return code;
-  return 'en';
 };
 
 i18n
@@ -401,6 +477,7 @@ i18n
       'locked',
       'feed',
       'feedPage',
+      'searchPage',
       'feedTabs',
       'addEntry',
       'auth',
@@ -418,7 +495,12 @@ i18n
       'comments',
       'restaurantSearch',
       'myTopBurgers',
-      'wrapped'
+      'wrapped',
+      'burgerWishlist',
+      'burgerCalendar',
+      'featureAnnouncement',
+      'burgerCatalog',
+      'more'
     ],
     interpolation: { escapeValue: false },
     returnNull: false,

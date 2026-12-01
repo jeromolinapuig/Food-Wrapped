@@ -19,6 +19,7 @@ export type FeedEntry = {
   restaurantName: string | null;
   burgerName: string | null;
   photoUrl: string | null;
+  extraPhotoPaths?: string[];
   burgerOrigin: 'restaurant' | 'homemade' | null;
   ingredients: string | null;
 };
@@ -38,6 +39,7 @@ export type SupabaseEntryRow = {
   burger_origin?: 'restaurant' | 'homemade' | null;
   visibility?: string | null;
   photo_url: string | null;
+  extra_photo_paths?: string[];
   homemade_ingredients?: string | null;
   restaurants: { name: string | null } | null;
   burgers: { name: string | null; meat_type: 'beef' | 'chicken' | 'vegan' | 'other' | null } | null;

@@ -1,7 +1,9 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LoadingSpinner } from '../common/LoadingSpinner';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ADD_ENTRY_NOTIFICATION_TARGET } from '../../constants/notificationTargets';
 import type { Session } from '@supabase/supabase-js';
-import { EmojiEvents, Euro, House, LocalDining, LunchDining, Notifications, Star } from '@mui/icons-material';
+import { EmojiEvents, Euro, House, LunchDining, Notifications, Star } from '@mui/icons-material';
 import { supabase } from '../../lib/supabaseClient';
 import { AddEntryModal } from '../AddEntryModal/AddEntryModal';
 import { FeedTabs } from '../FeedTabs/FeedTabs';
@@ -21,12 +23,6 @@ import { useTranslation } from 'react-i18next';
 import { getCurrentMonthValue } from '../../utils/datetime';
 import { whereNotDeleted } from '../../lib/whereNotDeleted';
 import {
-  isBurgerBreadPreference,
-  isBurgerDonenessPreference,
-  isBurgerSaucePreference,
-  isBurgerTypePreference,
-} from '../../constants/burgerPreferences';
-import {
   DashboardMultiSelect,
   type MultiSelectOption,
 } from './DashboardFilters';
@@ -35,6 +31,9 @@ import {
   getCurrencySymbol,
   getPriceFiltersForCurrency,
 } from './DashboardFilterOptions';
+import { AnnualSummaryCollapse } from './AnnualSummaryCollapse';
+import { BurgerCalendarHomeCard } from './BurgerCalendarHomeCard';
+import { getDateKey } from '../BurgerCalendarPage/utils';
 import '../../styles/layout.css';
 import '../../styles/shared.css';
 import './Dashboard.css';
@@ -57,13 +56,9 @@ export type MeatType = 'beef' | 'chicken' | 'vegan' | 'other';
 type DashboardProfile = {
   username: string | null;
   display_name: string | null;
-  avatar_url?: string | null;
-  bio?: string | null;
-  favorite_burger_type?: string | null;
-  favorite_sauce?: string | null;
-  favorite_doneness?: string | null;
-  favorite_bread?: string | null;
 };
+
+const FIRST_ENTRY_YEAR = 2026;
 
 type DbEntryRow = {
   id: string;
@@ -96,6 +91,7 @@ type EditEntry = {
   burgerName?: string | null;
   meatType?: MeatType | null;
   photoUrl?: string | null;
+  extraPhotoPaths?: string[];
   burgerOrigin?: 'restaurant' | 'homemade' | null;
   ingredients?: string | null;
 };
@@ -113,7 +109,6 @@ function computeStats(entries: DbEntryRow[]) {
   }
 
   const init = {
-    totalSpent: 0,
     burgerCount: 0,
     homemadeBurgers: 0,
     ratingSum: 0,
@@ -125,7 +120,6 @@ function computeStats(entries: DbEntryRow[]) {
   };
 
   const acc = entries.reduce((a, e) => {
-    if (e.price != null) a.totalSpent += e.price;
     if (e.is_burger) {
       if (e.burger_origin === 'homemade') a.homemadeBurgers++;
       else a.burgerCount++;
@@ -176,7 +170,6 @@ function computeStats(entries: DbEntryRow[]) {
   const averageRating = acc.ratingCount ? acc.ratingSum / acc.ratingCount : 0;
 
   return {
-    totalSpent: acc.totalSpent,
     totalBurgers: acc.burgerCount,
     averageRating,
     favoriteRestaurant,
@@ -201,10 +194,14 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
   const lastSeenKey = `bw-notify-last-seen-${session.user.id}`;
   const username = (session.user.user_metadata as { username?: string } | null)?.username;
   const profileCacheKey = `bw-profile-${session.user.id}`;
-  const profileReminderDismissedKey = `bw-profile-reminder-dismissed-${session.user.id}`;
   const [headerUsername, setHeaderUsername] = useState<string | null>(null);
-  const [dashboardProfile, setDashboardProfile] = useState<DashboardProfile | null>(null);
   const [entries, setEntries] = useState<DbEntryRow[]>([]);
+  const [activeYear, setActiveYear] = useState(() => new Date().getFullYear());
+  const [entriesYear, setEntriesYear] = useState(() => new Date().getFullYear());
+  const [historicalAvailability, setHistoricalAvailability] = useState<{ userId: string; earliestYear: number | null } | null>(null);
+  const earliestYear = historicalAvailability?.userId === session.user.id ? historicalAvailability.earliestYear : null;
+  const entriesRequestRef = useRef(0);
+  const historicalRequestRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [monthFilter, setMonthFilter] = useState<string[]>(['all']);
@@ -235,11 +232,16 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [installPromptEvent, setInstallPromptEvent] = useState<unknown>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
-  const [profileReminderDismissed, setProfileReminderDismissed] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return sessionStorage.getItem(profileReminderDismissedKey) === 'true';
-  });
-  const cacheKey = `bw-dashboard-entries-${session.user.id}-2026`;
+  const cacheKey = `bw-dashboard-entries-${session.user.id}-${activeYear}`;
+  const changeYear = (year: number) => {
+    if (year > new Date().getFullYear() || earliestYear === null || year < Math.max(FIRST_ENTRY_YEAR, earliestYear) || year === activeYear) return;
+    entriesRequestRef.current += 1;
+    setActiveYear(year);
+    setEntries([]);
+    setLoading(true);
+    setError(null);
+    setMonthFilter(['all']);
+  };
   const openAddModal = () => {
     setEditingEntry(null);
     setIsAddModalOpen(true);
@@ -249,14 +251,24 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
     setEditingEntry(null);
   };
 
-  // --- Cargar entradas del año 2026 ---
+  useEffect(() => {
+    const targetQuery = ADD_ENTRY_NOTIFICATION_TARGET.split('?')[1];
+    if (!targetQuery || location.search !== `?${targetQuery}`) return;
+
+    setEditingEntry(null);
+    setIsAddModalOpen(true);
+    navigate(location.pathname, { replace: true });
+  }, [location.pathname, location.search, navigate]);
+
+  // Cargar las entradas del año seleccionado.
   const loadEntries = useCallback(async (options?: { showLoading?: boolean }) => {
+    const requestId = ++entriesRequestRef.current;
     const showLoading = options?.showLoading ?? true;
     if (showLoading) setLoading(true);
     setError(null);
 
-    const from = '2026-01-01';
-    const to = '2027-01-01';
+    const from = `${activeYear}-01-01`;
+    const to = `${activeYear + 1}-01-01`;
 
     const statsQuery = whereNotDeleted(
       supabase
@@ -280,13 +292,16 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
       .order('datetime', { ascending: false })
     );
     const { data, error } = await statsQuery;
+    if (requestId !== entriesRequestRef.current) return;
 
     if (error) {
       setError(error.message);
       setEntries([]);
+      setEntriesYear(activeYear);
     } else {
       const nextEntries = (data ?? []) as unknown as DbEntryRow[];
       setEntries(nextEntries);
+      setEntriesYear(activeYear);
       try {
         sessionStorage.setItem(cacheKey, JSON.stringify(nextEntries));
       } catch {
@@ -295,7 +310,32 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
     }
 
     setLoading(false);
-  }, [cacheKey, session.user.id]);
+  }, [activeYear, cacheKey, session.user.id]);
+
+  const loadHistoricalYear = useCallback(async () => {
+    const requestId = ++historicalRequestRef.current;
+    const currentYear = new Date().getFullYear();
+    if (currentYear <= FIRST_ENTRY_YEAR) return;
+
+    const query = whereNotDeleted(
+      supabase.from('entries')
+        .select('datetime')
+        .eq('user_id', session.user.id)
+        .gte('datetime', `${FIRST_ENTRY_YEAR}-01-01`)
+        .lt('datetime', `${currentYear}-01-01`)
+        .order('datetime', { ascending: true })
+        .limit(1)
+    );
+    const { data, error } = await query;
+    if (requestId !== historicalRequestRef.current) return;
+    if (error) return;
+    const parsedYear = data?.[0] ? Number((data[0] as { datetime: string }).datetime.slice(0, 4)) : null;
+    const firstYear = parsedYear !== null && Number.isInteger(parsedYear) && parsedYear >= FIRST_ENTRY_YEAR && parsedYear < currentYear
+      ? parsedYear
+      : null;
+    setHistoricalAvailability({ userId: session.user.id, earliestYear: firstYear });
+    if (firstYear === null) setActiveYear(currentYear);
+  }, [session.user.id]);
 
   const loadSavedEntries = useCallback(async () => {
     const { error: savedError } = await supabase
@@ -321,7 +361,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
       .eq('invitee_id', session.user.id);
 
     if (inviteError) {
-      setInvitesError('No se pudieron cargar las invitaciones.');
+      setInvitesError(t('dashboard.invitesError'));
       setInvites([]);
       setInvitesLoading(false);
       return;
@@ -344,7 +384,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
     ]);
 
     if (groupsError || profilesError) {
-      setInvitesError('No se pudieron cargar las invitaciones.');
+      setInvitesError(t('dashboard.invitesError'));
       setInvitesLoading(false);
       return;
     }
@@ -376,7 +416,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
 
     setInvites(mapped);
     setInvitesLoading(false);
-  }, [session.user.id]);
+  }, [session.user.id, t]);
 
   const loadGroupCount = useCallback(async () => {
     const [{ data: ownedGroups }, { data: memberRows }] = await Promise.all([
@@ -390,57 +430,18 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
   }, [session.user.id]);
 
   const loadNotificationsMeta = useCallback(async () => {
-    const notificationsEntriesQuery = whereNotDeleted(
-      supabase
-      .from('entries')
-      .select('id')
+    const { data, error } = await supabase
+      .from('notifications')
+      .select('created_at')
       .eq('user_id', session.user.id)
-      .order('datetime', { ascending: false })
-      .limit(200)
-    );
-    const { data: entryRows, error: entryError } = await notificationsEntriesQuery;
+      .order('created_at', { ascending: false })
+      .limit(1);
 
-    if (entryError) {
-      console.error('Error loading notification entries', entryError);
+    if (error) {
+      console.error('Error loading notification metadata', error);
       return;
     }
-
-    const entryIds = (entryRows ?? []).map((row) => (row as { id: string }).id);
-
-    const [likesResponse, followsResponse, invitesResponse] = await Promise.all([
-      entryIds.length
-        ? supabase
-            .from('entry_likes')
-            .select('created_at')
-            .in('entry_id', entryIds)
-            .neq('user_id', session.user.id)
-            .order('created_at', { ascending: false })
-            .limit(1)
-        : Promise.resolve({ data: [], error: null }),
-      supabase
-        .from('follows')
-        .select('created_at')
-        .eq('following_id', session.user.id)
-        .order('created_at', { ascending: false })
-        .limit(1),
-      supabase
-        .from('group_invitations')
-        .select('created_at')
-        .eq('invitee_id', session.user.id)
-        .order('created_at', { ascending: false })
-        .limit(1),
-    ]);
-
-    const timestamps = [
-      (likesResponse.data?.[0] as { created_at?: string | null } | undefined)?.created_at ?? null,
-      (followsResponse.data?.[0] as { created_at?: string | null } | undefined)?.created_at ?? null,
-      (invitesResponse.data?.[0] as { created_at?: string | null } | undefined)?.created_at ?? null,
-    ].filter(Boolean) as string[];
-
-    const latest = timestamps.length
-      ? [...timestamps].sort((a, b) => a.localeCompare(b)).at(-1) ?? null
-      : null;
-    setNotificationsLatest(latest ?? null);
+    setNotificationsLatest((data?.[0] as { created_at?: string | null } | undefined)?.created_at ?? null);
   }, [session.user.id]);
 
   const loadHeaderUsername = useCallback(async () => {
@@ -481,7 +482,6 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
 
     const profile = data as DashboardProfile;
     setHeaderUsername(profile.username ?? profile.display_name ?? null);
-    setDashboardProfile(profile);
   }, [session.user.id]);
 
   useEffect(() => {
@@ -492,7 +492,6 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
         const parsed = JSON.parse(cached) as DashboardProfile;
         const fromCache = parsed.username ?? parsed.display_name ?? null;
         if (fromCache) setHeaderUsername(fromCache);
-        setDashboardProfile(parsed);
       } catch {
         // ignorar parseo
       }
@@ -513,23 +512,24 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
+    entriesRequestRef.current += 1;
     const cached = sessionStorage.getItem(cacheKey);
     if (cached) {
       try {
         const parsed = JSON.parse(cached) as DbEntryRow[];
-        if (!cancelled) {
+        if (Array.isArray(parsed)) {
           setEntries(parsed);
+          setEntriesYear(activeYear);
           setLoading(false);
           setError(null);
+        } else {
+          void loadEntries();
         }
       } catch {
-        if (!cancelled) {
-          loadEntries();
-        }
+        void loadEntries();
       }
     } else {
-      loadEntries();
+      void loadEntries();
     }
 
     // Suscripción a cambios en la tabla de entries para refrescar el feed en tiempo real
@@ -544,15 +544,22 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
           if (now - lastRealtimeRef.current < 60000) return;
           lastRealtimeRef.current = now;
           loadEntries({ showLoading: false });
+          void loadHistoricalYear();
         }
       )
       .subscribe();
 
     return () => {
-      cancelled = true;
+      entriesRequestRef.current += 1;
       supabase.removeChannel(channel);
     };
-  }, [cacheKey, loadEntries, session.user.id]);
+  }, [activeYear, cacheKey, loadEntries, loadHistoricalYear, session.user.id]);
+
+  useEffect(() => {
+    if (new Date().getFullYear() <= FIRST_ENTRY_YEAR) return;
+    void loadHistoricalYear();
+    return () => { historicalRequestRef.current += 1; };
+  }, [loadHistoricalYear]);
 
   useEffect(() => {
     const isMobile = window.matchMedia('(max-width: 768px)').matches;
@@ -570,12 +577,13 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
   useRevalidateOnFocus(
     () => {
       loadEntries({ showLoading: false });
+      void loadHistoricalYear();
       loadInvites();
       loadGroupCount();
       loadNotificationsMeta();
       loadHeaderUsername();
     },
-    [loadEntries, loadGroupCount, loadInvites, loadNotificationsMeta, loadHeaderUsername],
+    [loadEntries, loadGroupCount, loadInvites, loadNotificationsMeta, loadHeaderUsername, loadHistoricalYear],
     { minIntervalMs: 300000, maxStaleMs: 1200000, debounceMs: 500 }
   );
 
@@ -608,6 +616,26 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
   }, [loadNotificationsMeta]);
 
   useEffect(() => {
+    const channel = supabase
+      .channel(`dashboard-notifications-${session.user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${session.user.id}`,
+        },
+        () => void loadNotificationsMeta()
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [loadNotificationsMeta, session.user.id]);
+
+  useEffect(() => {
     if (!notificationsOpen) return;
     const nextSeen = notificationsLatest ?? new Date().toISOString();
       setNotificationsLastSeen(nextSeen);
@@ -625,19 +653,21 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
   };
 
   // --- Stats calculadas ---
-  const stats = useMemo(() => computeStats(entries), [entries]);
+  const annualEntries = useMemo(() => entriesYear === activeYear ? entries : [], [activeYear, entries, entriesYear]);
+  const annualLoading = loading || entriesYear !== activeYear;
+  const stats = useMemo(() => computeStats(annualEntries), [annualEntries]);
   const monthOptions = useMemo(() => {
     const currentMonthValue = getCurrentMonthValue();
-    const values = new Set<string>([currentMonthValue]);
-    entries.forEach((entry) => {
+    const values = new Set<string>(activeYear === new Date().getFullYear() ? [currentMonthValue] : []);
+    annualEntries.forEach((entry) => {
       const date = new Date(entry.datetime);
       if (Number.isNaN(date.getTime())) return;
       values.add(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`);
     });
-    const currentYear = new Date().getFullYear();
+    const currentYear = activeYear;
     const locale = typeof navigator !== 'undefined' ? navigator.language : undefined;
     return [
-      { value: 'all', label: t('feedTabs.all', { defaultValue: 'Todos' }) },
+      { value: 'all', label: t('feedTabs.all') },
       ...Array.from(values)
         .sort((a, b) => a.localeCompare(b))
         .map((value) => {
@@ -651,18 +681,22 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
           return { value, label: label.charAt(0).toUpperCase() + label.slice(1) };
         }),
     ];
-  }, [entries, t]);
+  }, [activeYear, annualEntries, t]);
   const priceFilterOptions = useMemo<MultiSelectOption<FeedPriceFilter>[]>(
     () => {
       const symbol = getCurrencySymbol(viewerCurrency);
       return getPriceFiltersForCurrency(viewerCurrency).map((filter) => ({
         value: filter.value,
-        label: filter.value === 'all' || filter.value === 'free'
-          ? filter.label
-          : `${filter.label} ${symbol}`,
+        label: filter.value === 'all'
+          ? t('feedTabs.all')
+          : filter.value === 'free'
+            ? t('dashboard.free')
+            : filter.label.startsWith('Más de ')
+              ? t('dashboard.priceAbove', { amount: filter.label.slice(7), symbol })
+              : t('dashboard.priceRange', { min: filter.label.split(' a ')[0], max: filter.label.split(' a ')[1], symbol }),
       }));
     },
-    [viewerCurrency]
+    [t, viewerCurrency]
   );
   const priceFilterRanges = useMemo<Record<Exclude<FeedPriceFilter, 'all'>, FeedPriceFilterRange>>(() => {
     const ranges = {} as Record<Exclude<FeedPriceFilter, 'all'>, FeedPriceFilterRange>;
@@ -676,36 +710,40 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
     () =>
       burgerTypeFilterOptions.map((filter) => ({
         value: filter.value,
-        label: filter.labelKey ? t(filter.labelKey, { defaultValue: filter.label ?? filter.value }) : filter.label ?? filter.value,
+        label: filter.labelKey ? t(filter.labelKey) : filter.label ?? filter.value,
         icon: filter.icon,
       })),
     [t]
   );
 
   const activeHistoryError = error ?? savedError;
+  const totalSpent = useMemo(
+    () =>
+      annualEntries.reduce((total, entry) => {
+        if (entry.price == null) return total;
+        return total + convertAmount(entry.price, entry.currency ?? 'EUR', viewerCurrency);
+      }, 0),
+    [annualEntries, convertAmount, viewerCurrency]
+  );
+  const totalSpentLabel = formatCurrency(totalSpent, {
+    fromCurrency: viewerCurrency,
+    toCurrency: viewerCurrency,
+  });
+  const burgerDaysThisMonth = useMemo(() => {
+    const now = new Date();
+    const currentMonthKeys = new Set<string>();
+    annualEntries.forEach((entry) => {
+      if (!entry.is_burger) return;
+      const date = new Date(entry.datetime);
+      if (Number.isNaN(date.getTime())) return;
+      if (date.getFullYear() !== now.getFullYear() || date.getMonth() !== now.getMonth()) return;
+      currentMonthKeys.add(getDateKey(date));
+    });
+    return currentMonthKeys.size;
+  }, [annualEntries]);
   const hasUnreadNotifications = Boolean(
     notificationsLatest && (!notificationsLastSeen || notificationsLatest > notificationsLastSeen)
   );
-  const isProfileComplete = Boolean(
-    dashboardProfile?.avatar_url &&
-    dashboardProfile.bio?.trim() &&
-    isBurgerTypePreference(dashboardProfile.favorite_burger_type) &&
-    isBurgerSaucePreference(dashboardProfile.favorite_sauce) &&
-    isBurgerDonenessPreference(dashboardProfile.favorite_doneness) &&
-    isBurgerBreadPreference(dashboardProfile.favorite_bread)
-  );
-  const showProfileReminder = Boolean(dashboardProfile && !isProfileComplete && !profileReminderDismissed);
-
-  const handleDismissProfileReminder = () => {
-    setProfileReminderDismissed(true);
-    sessionStorage.setItem(profileReminderDismissedKey, 'true');
-  };
-
-  const handleOpenProfileReminder = () => {
-    handleDismissProfileReminder();
-    navigate('/profile');
-  };
-
   const handleOpenPost = (entryId: string) => {
     navigate(`/posts/${entryId}`, { state: { returnTo: location.pathname } });
   };
@@ -723,8 +761,8 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
 
   const handleEntrySaved = async () => {
     await loadEntries();
+    await loadHistoricalYear();
     setRefreshFeedKey((prev) => prev + 1);
-    setEditingEntry(null);
   };
 
   const handleEditEntry = (entry: EditEntry) => {
@@ -745,11 +783,12 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
         .eq('id', deleteEntry.id);
       if (deleteError) throw deleteError;
       await loadEntries();
+      await loadHistoricalYear();
       setRefreshFeedKey((prev) => prev + 1);
       setDeleteEntry(null);
     } catch (err) {
       console.error(err);
-      alert('No se pudo eliminar la entrada.');
+      alert(t('dashboard.deleteError'));
     } finally {
       setMutating(false);
     }
@@ -759,7 +798,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
     <AppShell>
         <PageHeader
           title="Burger Wrapped"
-          subtitle={t('dashboard.subtitle', { user: headerUsername ?? username ?? session.user.email })}
+          subtitle={t('dashboard.subtitle', { year: activeYear, user: headerUsername ?? username ?? session.user.email })}
           logoAlt="Burger Wrapped"
           actions={(
             <>
@@ -767,7 +806,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
                 type="button"
                 className="bw-icon-button bw-notify-button"
                 onClick={() => setNotificationsOpen(true)}
-                aria-label="Abrir notificaciones"
+                aria-label={t('dashboard.openNotifications')}
               >
                 <Notifications />
                 {hasUnreadNotifications && <span className="bw-notify-dot" />}
@@ -797,96 +836,107 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
         )}
 
         <main className="bw-main bw-dashboard-main">
-          <section className="bw-stats-grid">
-            {loading ? (
-              [1, 2, 3, 4].map((id) => <DashboardStatSkeleton key={id} />)
-            ) : (
-              <>
-                <StatCard icon={<LunchDining fontSize="small" />} value={`${stats.totalBurgers}`} label={t('dashboard.burgers')} />
-                <StatCard
-                  icon={<House fontSize="small" />}
-                  value={`${stats.homemadeBurgers}`}
-                  label={t('dashboard.homemade')}
-                />
-                <StatCard
-                  icon={<Star fontSize="small" />}
-                  value={stats.averageRating ? stats.averageRating.toFixed(1) : '-'}
-                  label={t('dashboard.avgRating')}
-                />
-                <StatCard icon={<EmojiEvents fontSize="small" />} value={stats.favoriteRestaurant || '-'} label={t('dashboard.favorite')} />
-              </>
-            )}
-          </section>
+          {earliestYear !== null && new Date().getFullYear() > FIRST_ENTRY_YEAR && (
+            <nav className="bw-dashboard-year-navigation" aria-label={t('dashboard.yearNavigation')}>
+              <button type="button" className="bw-icon-button" onClick={() => changeYear(activeYear - 1)} disabled={activeYear <= earliestYear} aria-label={t('dashboard.previousYear')}>‹</button>
+              <strong>{activeYear}</strong>
+              <button type="button" className="bw-icon-button" onClick={() => changeYear(activeYear + 1)} disabled={activeYear >= new Date().getFullYear()} aria-label={t('dashboard.nextYear')}>›</button>
+            </nav>
+          )}
+          <AnnualSummaryCollapse
+            year={activeYear}
+            totalBurgers={stats.totalBurgers}
+            averageRating={stats.averageRating}
+            totalSpentLabel={totalSpentLabel}
+            favoriteRestaurant={stats.favoriteRestaurant}
+            theme={theme}
+            status={annualLoading ? <LoadingSpinner inline /> : error ?? (annualEntries.length === 0 ? t('dashboard.emptyYear', { year: activeYear }) : undefined)}
+          >
+            {error && <p role="alert" className="bw-dashboard-summary-message">{error}</p>}
+            {!annualLoading && !error && annualEntries.length === 0 && <p className="bw-dashboard-summary-message">{t('dashboard.emptyYear', { year: activeYear })}</p>}
+            <section className="bw-stats-grid">
+              {annualLoading ? (
+                [1, 2, 3, 4].map((id) => <DashboardStatSkeleton key={id} />)
+              ) : (
+                <>
+                  <StatCard icon={<LunchDining fontSize="small" />} value={`${stats.totalBurgers}`} label={t('dashboard.burgers')} />
+                  <StatCard
+                    icon={<House fontSize="small" />}
+                    value={`${stats.homemadeBurgers}`}
+                    label={t('dashboard.homemade')}
+                  />
+                  <StatCard
+                    icon={<Star fontSize="small" />}
+                    value={stats.averageRating ? stats.averageRating.toFixed(1) : '-'}
+                    label={t('dashboard.avgRating')}
+                  />
+                  <StatCard icon={<EmojiEvents fontSize="small" />} value={stats.favoriteRestaurant || '-'} label={t('dashboard.favorite')} />
+                </>
+              )}
+            </section>
 
-          <section className="bw-dashboard-row">
-            <div className="bw-card bw-burger-types">
-              <h2 className="bw-section-title">{t('dashboard.type')}</h2>
-              <div className="bw-burger-types-row">
-                <div className="bw-burger-type">
-                  <span className="bw-burger-type-emoji">
-                    <img src="/meat.png" alt={t('dashboard.beef')} className="bw-burger-type-icon" />
-                  </span>
-                  <span>{stats.burgerTypes.beef}</span>
-                </div>
-                <div className="bw-burger-type">
-                  <span className="bw-burger-type-emoji">
-                    <img src="/chicken-leg.png" alt={t('dashboard.chicken')} className="bw-burger-type-icon" />
-                  </span>
-                  <span>{stats.burgerTypes.chicken}</span>
-                </div>
-                <div className="bw-burger-type">
-                  <span className="bw-burger-type-emoji">
-                    <img src="/plant.png" alt={t('dashboard.vegan')} className="bw-burger-type-icon" />
-                  </span>
-                  <span>{stats.burgerTypes.vegan}</span>
+            <section className="bw-dashboard-row">
+              <div className="bw-card bw-burger-types">
+                <h2 className="bw-section-title">{t('dashboard.type')}</h2>
+                <div className="bw-burger-types-row">
+                  <div className="bw-burger-type">
+                    <span className="bw-burger-type-emoji">
+                      <img src="/meat.webp" alt={t('dashboard.beef')} className="bw-burger-type-icon" />
+                    </span>
+                    <span>{stats.burgerTypes.beef}</span>
+                  </div>
+                  <div className="bw-burger-type">
+                    <span className="bw-burger-type-emoji">
+                      <img src="/chicken-leg.webp" alt={t('dashboard.chicken')} className="bw-burger-type-icon" />
+                    </span>
+                    <span>{stats.burgerTypes.chicken}</span>
+                  </div>
+                  <div className="bw-burger-type">
+                    <span className="bw-burger-type-emoji">
+                      <img src="/plant.webp" alt={t('dashboard.vegan')} className="bw-burger-type-icon" />
+                    </span>
+                    <span>{stats.burgerTypes.vegan}</span>
+                  </div>
                 </div>
               </div>
-            </div>
-            {loading ? (
-              <DashboardStatSkeleton />
-            ) : (
-              <StatCard
-                icon={<Euro fontSize="small" />}
-                value={formatCurrency(stats.totalSpent, { fromCurrency: 'EUR', toCurrency: viewerCurrency })}
-                label={t('dashboard.totalSpent')}
-              />
-            )}
-          </section>
+              {annualLoading ? (
+                <DashboardStatSkeleton />
+              ) : (
+                <StatCard
+                  icon={<Euro fontSize="small" />}
+                  value={totalSpentLabel}
+                  label={t('dashboard.totalSpent')}
+                />
+              )}
+            </section>
+          </AnnualSummaryCollapse>
 
-          <section className="bw-dashboard-top-link">
-            <button
-              type="button"
-              className="bw-dashboard-top-link-button"
-              onClick={() => navigate('/my-top-burgers')}
-            >
-              <span className="bw-dashboard-top-link-icon">
-                <LocalDining fontSize="small" />
-              </span>
-              <span>{t('myTopBurgers.title', { defaultValue: 'Mi top burgers' })}</span>
-            </button>
-          </section>
+          <BurgerCalendarHomeCard
+            burgerDaysThisMonth={burgerDaysThisMonth}
+            onOpen={() => navigate('/burger-calendar')}
+          />
 
           <section className="bw-history">
             <div
               className={`bw-dashboard-filter-carousel ${openFilterCount > 0 ? 'is-locked' : ''} ${isOverlayOpen ? 'is-disabled' : ''}`}
-              aria-label={t('dashboard.filters', { defaultValue: 'Filtros' })}
+              aria-label={t('dashboard.filters')}
             >
               <DashboardMultiSelect
-                label={t('dashboard.dateFilter', { defaultValue: 'Fecha' })}
+                label={t('dashboard.dateFilter')}
                 options={monthOptions}
                 selected={monthFilter}
                 onChange={setMonthFilter}
                 onOpenChange={handleFilterOpenChange}
               />
               <DashboardMultiSelect
-                label={t('dashboard.priceFilter', { defaultValue: 'Precio' })}
+                label={t('dashboard.priceFilter')}
                 options={priceFilterOptions}
                 selected={priceFilter}
                 onChange={setPriceFilter}
                 onOpenChange={handleFilterOpenChange}
               />
               <DashboardMultiSelect
-                label={t('dashboard.type', { defaultValue: 'Tipo' })}
+                label={t('dashboard.type')}
                 options={meatTypeFilterOptions}
                 selected={meatTypeFilter}
                 onChange={setMeatTypeFilter}
@@ -922,6 +972,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
                   burgerName: entry.burgerName,
                   meatType: entry.meatType,
                   photoUrl: entry.photoUrl,
+                  extraPhotoPaths: entry.extraPhotoPaths ?? [],
                   burgerOrigin: entry.burgerOrigin,
                   ingredients: entry.ingredients,
                 })
@@ -976,17 +1027,15 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
           if (mutating) return;
           setDeleteEntry(null);
         }}
-        title="Eliminar entrada"
+        title={t('dashboard.deleteTitle')}
         message={deleteEntry ? (
           <>
-            ¿Seguro que deseas eliminar la entrada del{' '}
-            {new Date(deleteEntry.datetime).toLocaleString('es-ES', {
+            {t('dashboard.deleteMessage', { date: new Date(deleteEntry.datetime).toLocaleString(undefined, {
               day: 'numeric',
               month: 'long',
               hour: '2-digit',
               minute: '2-digit',
-            })}
-            {' '}en {deleteEntry.restaurantName ?? 'restaurante desconocido'}?
+            }), restaurant: deleteEntry.restaurantName ?? t('dashboard.unknownRestaurant') })}
           </>
         ) : null}
         actions={(
@@ -1000,7 +1049,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
               }}
               disabled={mutating}
             >
-              Cancelar
+              {t('common.cancel')}
             </button>
             <button
               className="bw-btn bw-btn-danger"
@@ -1008,24 +1057,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
               onClick={() => void handleDeleteEntry()}
               disabled={mutating}
             >
-              {mutating ? 'Procesando...' : 'Eliminar'}
-            </button>
-          </>
-        )}
-      />
-
-      <ConfirmDialog
-        open={showProfileReminder}
-        onClose={handleDismissProfileReminder}
-        title={t('dashboard.profileReminderTitle')}
-        message={t('dashboard.profileReminderText')}
-        actions={(
-          <>
-            <button type="button" className="bw-btn bw-btn-ghost" onClick={handleDismissProfileReminder}>
-              {t('dashboard.later')}
-            </button>
-            <button type="button" className="bw-btn bw-btn-primary" onClick={handleOpenProfileReminder}>
-              {t('dashboard.profileReminderAction')}
+              {mutating ? <LoadingSpinner inline label={t('dashboard.processing')} /> : t('common.delete')}
             </button>
           </>
         )}

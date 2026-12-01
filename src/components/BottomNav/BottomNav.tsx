@@ -1,7 +1,13 @@
-import { DynamicFeed, EmojiEvents, Groups, Home, LunchDining, MoreHoriz, PersonOutline, Store } from '@mui/icons-material';
+import { Close, DynamicFeed, EmojiEvents, Groups, Home, MoreHoriz, NotificationsActive, PersonOutline, Search } from '@mui/icons-material';
 import type { Session } from '@supabase/supabase-js';
 import { useCallback, useEffect, useMemo, useState, startTransition } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  isBurgerBreadPreference,
+  isBurgerDonenessPreference,
+  isBurgerSaucePreference,
+  isBurgerTypePreference,
+} from '../../constants/burgerPreferences';
 import { supabase } from '../../lib/supabaseClient';
 import { useRevalidateOnFocus } from '../../utils/useRevalidateOnFocus';
 import { Avatar } from '../common/Avatar';
@@ -28,49 +34,70 @@ export function BottomNav({
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatarFrame, setAvatarFrame] = useState<'gold' | 'silver' | 'bronze' | null>(null);
   const [initial, setInitial] = useState<string>('?');
-  const [inviteCount, setInviteCount] = useState(0);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [profileIncomplete, setProfileIncomplete] = useState(false);
+  const [profileSuggestionDismissedUserId, setProfileSuggestionDismissedUserId] = useState<string | null>(null);
   const isGuest = !session;
   const userId = session?.user.id ?? null;
+  const profileSuggestionDismissedKey = userId ? `bw-profile-suggestion-dismissed-${userId}` : null;
 
   const activeKey = useMemo(() => {
     if (adminModeEnabled && isAdmin) {
       if (location.pathname.startsWith('/admin/users')) return 'admin-users';
       if (location.pathname.startsWith('/admin/reports')) return 'admin-reports';
+      if (location.pathname.startsWith('/admin/notifications')) return 'admin-notifications';
       if (location.pathname.startsWith('/profile')) return 'profile';
       return 'admin-feed';
     }
     if (location.pathname.startsWith('/users')) {
       const state = location.state as { returnTo?: string } | null;
       const returnTo = state?.returnTo ?? '';
-      if (returnTo.startsWith('/groups')) return 'groups';
+      if (returnTo.startsWith('/groups')) return 'more';
       if (returnTo.startsWith('/feed')) return 'feed';
+      if (returnTo.startsWith('/search')) return 'search';
       if (returnTo.startsWith('/ranking')) return 'more';
-      if (returnTo.startsWith('/restaurants')) return 'more';
+      if (returnTo.startsWith('/burger-wishlist')) return 'more';
+      if (returnTo.startsWith('/burger-calendar')) return 'more';
+      if (returnTo.startsWith('/my-top-burgers')) return 'more';
+      if (returnTo.startsWith('/saved')) return 'more';
+      if (returnTo.startsWith('/more')) return 'more';
       if (returnTo.startsWith('/profile')) return 'profile';
     }
     if (location.pathname === '/' || location.pathname.startsWith('/home')) return 'home';
     if (location.pathname.startsWith('/feed')) return 'feed';
-    if (location.pathname.startsWith('/groups')) return 'groups';
+    if (location.pathname.startsWith('/search')) return 'search';
+    if (location.pathname.startsWith('/groups')) return 'more';
     if (location.pathname.startsWith('/ranking')) return 'more';
-    if (location.pathname.startsWith('/restaurants')) return 'more';
     if (location.pathname.startsWith('/wrapped')) return 'more';
+    if (location.pathname.startsWith('/burger-wishlist')) return 'more';
+    if (location.pathname.startsWith('/burger-calendar')) return 'more';
+    if (location.pathname.startsWith('/my-top-burgers')) return 'more';
+    if (location.pathname.startsWith('/saved')) return 'more';
+    if (location.pathname.startsWith('/more')) return 'more';
     if (location.pathname.startsWith('/profile')) return 'profile';
     return 'home';
   }, [adminModeEnabled, isAdmin, location.pathname, location.state]);
 
   const loadProfile = useCallback(async () => {
     if (!session || (adminModeEnabled && isAdmin)) return;
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('profiles')
-      .select('avatar_url, equipped_frame, username, display_name')
+      .select('avatar_url, equipped_frame, username, display_name, bio, favorite_burger_type, favorite_sauce, favorite_doneness, favorite_bread')
       .eq('id', session.user.id)
       .single();
+
+    if (error && (error as { code?: string }).code === '42703') {
+      ({ data, error } = await supabase
+        .from('profiles')
+        .select('avatar_url, equipped_frame, username, display_name')
+        .eq('id', session.user.id)
+        .single());
+    }
 
     if (error || !data) {
       setAvatarUrl(null);
       setAvatarFrame(null);
       setInitial(session.user.email?.charAt(0).toUpperCase() ?? '?');
+      setProfileIncomplete(false);
       return;
     }
 
@@ -79,11 +106,24 @@ export function BottomNav({
       equipped_frame: 'gold' | 'silver' | 'bronze' | null;
       username: string | null;
       display_name: string | null;
+      bio?: string | null;
+      favorite_burger_type?: string | null;
+      favorite_sauce?: string | null;
+      favorite_doneness?: string | null;
+      favorite_bread?: string | null;
     };
     const base = profile.username ?? profile.display_name ?? session.user.email ?? '?';
     setAvatarUrl(profile.avatar_url);
     setAvatarFrame(profile.equipped_frame ?? null);
     setInitial(base.charAt(0).toUpperCase());
+    setProfileIncomplete(!(
+      profile.avatar_url &&
+      profile.bio?.trim() &&
+      isBurgerTypePreference(profile.favorite_burger_type) &&
+      isBurgerSaucePreference(profile.favorite_sauce) &&
+      isBurgerDonenessPreference(profile.favorite_doneness) &&
+      isBurgerBreadPreference(profile.favorite_bread)
+    ));
   }, [adminModeEnabled, isAdmin, session]);
 
   useEffect(() => {
@@ -99,53 +139,24 @@ export function BottomNav({
       if (custom.detail?.userId !== userId) return;
       setAvatarFrame(custom.detail?.frameKey ?? null);
     };
+    const handleProfileUpdated = () => {
+      void loadProfile();
+    };
     window.addEventListener('bw-avatar-frame-updated', handleFrameUpdated);
+    window.addEventListener('bw-profile-updated', handleProfileUpdated);
     return () => {
       window.removeEventListener('bw-avatar-frame-updated', handleFrameUpdated);
+      window.removeEventListener('bw-profile-updated', handleProfileUpdated);
     };
-  }, [userId]);
-
-  const loadInvites = useCallback(async () => {
-    if (!userId || (adminModeEnabled && isAdmin)) return;
-    const { count, error } = await supabase
-      .from('group_invitations')
-      .select('id', { count: 'exact', head: true })
-      .eq('invitee_id', userId);
-
-    if (error) {
-      setInviteCount(0);
-      return;
-    }
-
-    setInviteCount(count ?? 0);
-  }, [adminModeEnabled, isAdmin, userId]);
-
-  useEffect(() => {
-    startTransition(() => {
-      void loadInvites();
-    });
-
-    const handleInvitesUpdated = () => loadInvites();
-    window.addEventListener('bw-invites-updated', handleInvitesUpdated);
-
-    return () => {
-      window.removeEventListener('bw-invites-updated', handleInvitesUpdated);
-    };
-  }, [loadInvites, location.pathname]);
+  }, [loadProfile, userId]);
 
   useRevalidateOnFocus(
     () => {
       loadProfile();
-      loadInvites();
     },
-    [loadInvites, loadProfile],
+    [loadProfile],
     { minIntervalMs: 300000, maxStaleMs: 1200000, debounceMs: 500 }
   );
-
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => setMoreOpen(false), 0);
-    return () => window.clearTimeout(timeoutId);
-  }, [location.pathname]);
 
   const requestNavigation = (path: string) => {
     if (location.pathname === path) return false;
@@ -159,19 +170,20 @@ export function BottomNav({
 
   const handleClick = (path: string) => {
     if (requestNavigation(path)) return;
-    setMoreOpen(false);
     navigate(path);
   };
 
-  useEffect(() => {
-    if (adminModeEnabled && isAdmin) return;
-    if (!moreOpen) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMoreOpen(false);
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [adminModeEnabled, isAdmin, moreOpen]);
+  const handleDismissProfileSuggestion = () => {
+    setProfileSuggestionDismissedUserId(userId);
+    if (profileSuggestionDismissedKey) {
+      window.localStorage.setItem(profileSuggestionDismissedKey, 'true');
+    }
+  };
+
+  const handleOpenProfileSuggestion = () => {
+    handleDismissProfileSuggestion();
+    handleClick('/profile/settings');
+  };
 
   if (adminModeEnabled && isAdmin) {
     return (
@@ -205,6 +217,15 @@ export function BottomNav({
         </button>
         <button
           type="button"
+          className={`bw-bottom-nav-item ${activeKey === 'admin-notifications' ? 'is-active' : ''}`}
+          onClick={() => handleClick('/admin/notifications')}
+          aria-label="Admin Notificaciones"
+        >
+          <span className="bw-bottom-nav-icon"><NotificationsActive /></span>
+          <span className="bw-bottom-nav-label">Avisos</span>
+        </button>
+        <button
+          type="button"
           className={`bw-bottom-nav-item ${activeKey === 'profile' ? 'is-active' : ''}`}
           onClick={() => handleClick('/profile')}
           aria-label={t('profile.title')}
@@ -218,9 +239,17 @@ export function BottomNav({
     );
   }
 
+  const showProfileSuggestion = Boolean(
+    !isGuest &&
+    profileIncomplete &&
+    profileSuggestionDismissedUserId !== userId &&
+    (!profileSuggestionDismissedKey || window.localStorage.getItem(profileSuggestionDismissedKey) !== 'true') &&
+    activeKey !== 'profile'
+  );
+
   return (
     <nav
-      className={`bw-bottom-nav is-main ${moreOpen ? 'is-more-open' : ''}`}
+      className={`bw-bottom-nav is-main ${showProfileSuggestion ? 'is-profile-suggestion-open' : ''}`}
       aria-label={t('common.navigation', { defaultValue: 'Navigation' })}
     >
       <button
@@ -243,105 +272,76 @@ export function BottomNav({
       </button>
       <button
         type="button"
-        className={`bw-bottom-nav-item ${activeKey === 'groups' ? 'is-active' : ''}`}
-        onClick={() => handleClick('/groups')}
-        aria-label={t('common.groups', { defaultValue: 'Groups' })}
+        className={`bw-bottom-nav-item ${activeKey === 'search' ? 'is-active' : ''}`}
+        onClick={() => handleClick('/search')}
+        aria-label={t('common.search', { defaultValue: 'Search' })}
       >
-        <span className="bw-bottom-nav-icon">
-          <Groups />
-          {inviteCount > 0 && <span className="bw-bottom-nav-dot" />}
-        </span>
-        <span className="bw-bottom-nav-label">{t('common.groups', { defaultValue: 'Groups' })}</span>
+        <span className="bw-bottom-nav-icon"><Search /></span>
+        <span className="bw-bottom-nav-label">{t('common.search', { defaultValue: 'Search' })}</span>
       </button>
-      <div className={`bw-bottom-nav-more ${activeKey === 'more' ? 'is-active' : ''}`}>
-        <button
-          type="button"
-          className={`bw-bottom-nav-item ${activeKey === 'more' ? 'is-active' : ''}`}
-          onClick={() => setMoreOpen((prev) => !prev)}
-          aria-label={t('common.more', { defaultValue: 'More' })}
-          aria-haspopup="menu"
-          aria-expanded={moreOpen}
-        >
-          <span className="bw-bottom-nav-icon"><MoreHoriz /></span>
-          <span className="bw-bottom-nav-label">{t('common.more', { defaultValue: 'More' })}</span>
-        </button>
-        {moreOpen && (
-          <>
-            <button
-              type="button"
-              className="bw-bottom-nav-menu-backdrop"
-              onClick={() => setMoreOpen(false)}
-              aria-label={t('common.close', { defaultValue: 'Close' })}
-            />
-            <div className="bw-bottom-nav-menu" role="menu">
-              <button
-                type="button"
-                className="bw-bottom-nav-menu-item"
-                role="menuitem"
-                onClick={() => handleClick('/ranking')}
-              >
-                <span className="bw-bottom-nav-menu-icon"><EmojiEvents fontSize="small" /></span>
-                <span className="bw-bottom-nav-menu-label">
-                  {t('common.ranking', { defaultValue: 'Ranking' })}
-                </span>
-              </button>
-              <button
-                type="button"
-                className="bw-bottom-nav-menu-item"
-                role="menuitem"
-                onClick={() => handleClick('/restaurants')}
-              >
-                <span className="bw-bottom-nav-menu-icon"><Store fontSize="small" /></span>
-                <span className="bw-bottom-nav-menu-label">
-                  {t('common.restaurants', { defaultValue: 'Restaurants' })}
-                </span>
-              </button>
-              <button
-                type="button"
-                className="bw-bottom-nav-menu-item"
-                role="menuitem"
-                onClick={() => handleClick('/wrapped')}
-              >
-                <span className="bw-bottom-nav-menu-icon"><LunchDining fontSize="small" /></span>
-                <span className="bw-bottom-nav-menu-label">
-                  {t('common.wrapped', { defaultValue: 'Wrapped' })}
-                </span>
-              </button>
-            </div>
-          </>
-        )}
-      </div>
       <button
         type="button"
-        className={`bw-bottom-nav-item ${activeKey === 'profile' ? 'is-active' : ''}`}
-        onClick={() => {
-          if (isGuest) {
-            onRequireLogin?.();
-            return;
-          }
-          handleClick('/profile');
-        }}
-        aria-label={t('profile.title')}
+        className={`bw-bottom-nav-item ${activeKey === 'more' ? 'is-active' : ''}`}
+        onClick={() => handleClick('/more')}
+        aria-label={t('common.more', { defaultValue: 'More' })}
       >
-        <span className="bw-bottom-nav-avatar">
-          {isGuest ? (
-            <span className="bw-bottom-nav-icon">
-              <PersonOutline />
-            </span>
-          ) : (
-            <Avatar
-              url={avatarUrl}
-              initial={initial}
-              frameKey={avatarFrame}
-              alt="Mi perfil"
-              className="bw-bottom-nav-avatar-core"
-            />
-          )}
-        </span>
-        <span className="bw-bottom-nav-label">
-          {isGuest ? t('common.guest', { defaultValue: 'Guest' }) : t('common.profile', { defaultValue: 'Profile' })}
-        </span>
+        <span className="bw-bottom-nav-icon"><MoreHoriz /></span>
+        <span className="bw-bottom-nav-label">{t('common.more', { defaultValue: 'More' })}</span>
       </button>
+      <div className="bw-bottom-nav-profile">
+        {showProfileSuggestion && (
+          <div className="bw-profile-suggestion" role="status">
+            <button
+              type="button"
+              className="bw-profile-suggestion-close"
+              onClick={handleDismissProfileSuggestion}
+              aria-label={t('common.close', { defaultValue: 'Close' })}
+            >
+              <Close fontSize="small" />
+            </button>
+            <span className="bw-profile-suggestion-title">{t('dashboard.profileReminderTitle')}</span>
+            <span className="bw-profile-suggestion-text">{t('dashboard.profileReminderText')}</span>
+            <button
+              type="button"
+              className="bw-profile-suggestion-action"
+              onClick={handleOpenProfileSuggestion}
+            >
+              {t('dashboard.profileReminderAction')}
+            </button>
+          </div>
+        )}
+        <button
+          type="button"
+          className={`bw-bottom-nav-item ${activeKey === 'profile' ? 'is-active' : ''}`}
+          onClick={() => {
+            if (isGuest) {
+              onRequireLogin?.();
+              return;
+            }
+            handleClick('/profile');
+          }}
+          aria-label={t('profile.title')}
+        >
+          <span className="bw-bottom-nav-avatar">
+            {isGuest ? (
+              <span className="bw-bottom-nav-icon">
+                <PersonOutline />
+              </span>
+            ) : (
+              <Avatar
+                url={avatarUrl}
+                initial={initial}
+                frameKey={avatarFrame}
+                alt="Mi perfil"
+                className="bw-bottom-nav-avatar-core"
+              />
+            )}
+          </span>
+          <span className="bw-bottom-nav-label">
+            {isGuest ? t('common.guest', { defaultValue: 'Guest' }) : t('common.profile', { defaultValue: 'Profile' })}
+          </span>
+        </button>
+      </div>
     </nav>
   );
 }

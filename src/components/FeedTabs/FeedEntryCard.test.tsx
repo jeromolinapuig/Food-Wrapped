@@ -1,24 +1,34 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedEntryCard } from './FeedEntryCard';
 import type { FeedEntry } from './types';
 
 const navigateMock = vi.fn();
 const downloadMock = vi.fn().mockResolvedValue(undefined);
+const clipboardWriteTextMock = vi.fn().mockResolvedValue(undefined);
+const nativeShareMock = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('@mui/icons-material', () => ({
   Bookmark: () => null,
   ChatBubbleOutline: () => null,
+  CheckCircleOutline: () => null,
+  ChevronRight: () => null,
   Delete: () => null,
+  DeleteOutline: () => null,
   Edit: () => null,
   Favorite: () => null,
   FavoriteBorder: () => null,
+  Image: () => null,
+  Link: () => null,
   MoreVert: () => null,
+  OpenInFull: () => null,
+  PlaylistAdd: () => null,
   Share: () => null,
   Star: () => null,
   StarBorder: () => null,
   StarHalf: () => null,
+  StorefrontOutlined: () => null,
 }));
 
 vi.mock('react-router-dom', () => ({
@@ -43,6 +53,10 @@ vi.mock('../../context/PreferencesContext', () => ({
 
 vi.mock('../../utils/downloadEntryPostImage', () => ({
   downloadEntryPostImage: (...args: unknown[]) => downloadMock(...args),
+}));
+
+vi.mock('../../utils/entryExtraPhotos', () => ({
+  signExtraPhoto: vi.fn(),
 }));
 
 vi.mock('../Comments/EntryComments', () => ({
@@ -73,6 +87,63 @@ const baseEntry: FeedEntry = {
 };
 
 describe('FeedEntryCard', () => {
+  beforeEach(() => {
+    navigateMock.mockClear();
+    downloadMock.mockClear();
+    clipboardWriteTextMock.mockClear();
+    nativeShareMock.mockClear();
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: clipboardWriteTextMock },
+    });
+    Object.defineProperty(window.navigator, 'share', {
+      configurable: true,
+      value: nativeShareMock,
+    });
+  });
+
+  it('mantiene accesibles las acciones de perfil, restaurante y foto', () => {
+    const onOpenProfile = vi.fn();
+    const onPreviewPhoto = vi.fn();
+    render(
+      <FeedEntryCard
+        entry={baseEntry}
+        viewerId="u2"
+        isUserFeed={false}
+        isReadOnly={false}
+        showOwnerActions={false}
+        reactions={{ likeCount: 0, liked: false, saved: false }}
+        isLikePending={false}
+        isSavePending={false}
+        onToggleLike={() => {}}
+        onToggleSave={() => {}}
+        onOpenProfile={onOpenProfile}
+        onPreviewPhoto={onPreviewPhoto}
+        commentMode="preview"
+        comments={[]}
+        commentCount={0}
+        commentLoading={false}
+        commentError={null}
+        commentDraft=""
+        commentSubmitting={false}
+        maxCommentLength={250}
+        onCommentDraftChange={() => {}}
+        onSubmitComment={() => {}}
+        onRequestDeleteComment={() => {}}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'feed.viewProfile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'feed.viewRestaurant' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.viewPhoto' }));
+
+    expect(onOpenProfile).toHaveBeenCalledWith('u1');
+    expect(navigateMock).toHaveBeenCalledWith('/search', expect.objectContaining({
+      state: expect.objectContaining({ selectedRestaurantId: 'r1' }),
+    }));
+    expect(onPreviewPhoto).toHaveBeenCalledWith('https://example.com/p.jpg');
+  });
+
   it('lanza acciones de like, comentarios y owner actions', () => {
     const onToggleLike = vi.fn();
     const onOpenEntry = vi.fn();
@@ -110,15 +181,15 @@ describe('FeedEntryCard', () => {
 
     fireEvent.click(screen.getByTitle('feed.like'));
     fireEvent.click(screen.getByRole('button', { name: 'comments.viewComments' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Editar entrada' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar entrada' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.delete' }));
     expect(onToggleLike).toHaveBeenCalledWith('e1');
     expect(onOpenEntry).toHaveBeenCalledWith('e1');
     expect(onEditEntry).toHaveBeenCalledWith(baseEntry);
     expect(onDeleteEntry).toHaveBeenCalledWith(baseEntry);
   });
 
-  it('abre menú y comparte post propio', async () => {
+  it('abre opciones de compartir y comparte la foto del post', async () => {
     render(
       <FeedEntryCard
         entry={baseEntry}
@@ -146,10 +217,84 @@ describe('FeedEntryCard', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('button', { name: 'Share post' }));
+    expect(screen.getByRole('button', { name: 'Share link' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Share photo' }));
     await waitFor(() => {
       expect(downloadMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('permite compartir enlace pero no foto en posts de otra persona', () => {
+    render(
+      <FeedEntryCard
+        entry={baseEntry}
+        viewerId="u2"
+        isUserFeed={false}
+        isReadOnly={false}
+        showOwnerActions={false}
+        reactions={{ likeCount: 0, liked: false, saved: false }}
+        isLikePending={false}
+        isSavePending={false}
+        onToggleLike={() => {}}
+        onToggleSave={() => {}}
+        onPreviewPhoto={() => {}}
+        commentMode="preview"
+        comments={[]}
+        commentCount={0}
+        commentLoading={false}
+        commentError={null}
+        commentDraft=""
+        commentSubmitting={false}
+        maxCommentLength={250}
+        onCommentDraftChange={() => {}}
+        onSubmitComment={() => {}}
+        onRequestDeleteComment={() => {}}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share post' }));
+    expect(screen.getByRole('button', { name: 'Share link' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Share photo' })).not.toBeInTheDocument();
+  });
+
+  it('copia el enlace y abre el selector nativo al compartir enlace', async () => {
+    render(
+      <FeedEntryCard
+        entry={baseEntry}
+        viewerId="u2"
+        isUserFeed={false}
+        isReadOnly={false}
+        showOwnerActions={false}
+        reactions={{ likeCount: 0, liked: false, saved: false }}
+        isLikePending={false}
+        isSavePending={false}
+        onToggleLike={() => {}}
+        onToggleSave={() => {}}
+        onPreviewPhoto={() => {}}
+        commentMode="preview"
+        comments={[]}
+        commentCount={0}
+        commentLoading={false}
+        commentError={null}
+        commentDraft=""
+        commentSubmitting={false}
+        maxCommentLength={250}
+        onCommentDraftChange={() => {}}
+        onSubmitComment={() => {}}
+        onRequestDeleteComment={() => {}}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share post' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Share link' }));
+
+    await waitFor(() => {
+      expect(clipboardWriteTextMock).toHaveBeenCalledWith('http://localhost:3000/posts/e1');
+      expect(nativeShareMock).toHaveBeenCalledWith({
+        title: 'Share post',
+        url: 'http://localhost:3000/posts/e1',
+      });
     });
   });
 });

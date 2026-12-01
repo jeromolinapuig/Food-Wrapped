@@ -16,28 +16,59 @@ import { ProfilePage } from './components/ProfilePage/ProfilePage';
 import { PrivacyPage } from './components/PrivacyPage/PrivacyPage';
 import { UserDashboardPage } from './components/UserDashboardPage/UserDashboardPage';
 import { AdminFeedPage } from './components/AdminFeedPage/AdminFeedPage';
+import { AdminNotificationsPage } from './components/AdminNotificationsPage/AdminNotificationsPage';
 import { AdminReportsPage } from './components/AdminReportsPage/AdminReportsPage';
 import { AdminUsersPage } from './components/AdminUsersPage/AdminUsersPage';
 import { SavedPostsPage } from './components/SavedPostsPage/SavedPostsPage';
+import { BurgerWishlistPage } from './components/BurgerWishlistPage/BurgerWishlistPage';
+import { BurgerCalendarPage } from './components/BurgerCalendarPage/BurgerCalendarPage';
 import { PostPage } from './components/PostPage/PostPage';
-import { RestaurantSearchPage } from './components/RestaurantSearchPage/RestaurantSearchPage';
+import { SearchPage } from './components/SearchPage/SearchPage';
+import { LoadingSpinner } from './components/common/LoadingSpinner';
+import { BurgerDetailPage } from './components/BurgerCatalog/BurgerCatalog';
 import { MyTopBurgersPage } from './components/MyTopBurgersPage/MyTopBurgersPage';
 import { WrappedPreviewPage } from './components/WrappedPreviewPage/WrappedPreviewPage';
+import { MorePage } from './components/MorePage/MorePage';
+import { FeatureAnnouncementModal } from './components/FeatureAnnouncementModal/FeatureAnnouncementModal';
+import { PushNotificationPrompt } from './components/PushNotifications/PushNotificationPrompt';
 import { AppShell } from './components/common/AppShell';
 import { PageHeader } from './components/common/PageHeader';
 import { LockedContent } from './components/common/LoginOverlay';
 import { FeedPlaceholder, GroupsPlaceholder, ProfilePlaceholder } from './components/common/LockedPlaceholders';
+import { getLandingLanguage } from './lib/language';
 import './styles/shared.css';
 
 type Session = Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'];
 type Theme = 'light' | 'dark';
-type FeedReturnPage = 'dashboard' | 'feed' | 'profile';
+type FeedReturnPage = 'dashboard' | 'feed' | 'profile' | 'search';
 type FocusUser = { id: string; username: string | null; displayName: string | null };
 type FeedLocationState = { openProfileUserId?: string | null };
 type UserDashboardLocationState = { returnTo?: string; returnProfileUserId?: string | null; adminView?: boolean };
 type PostLocationState = { returnTo?: string };
 type AuthMetadata = { username?: string; username_set?: boolean };
 type AppMetadata = { provider?: string; providers?: string[] };
+
+const FEATURE_ANNOUNCEMENT_ID = 'burger-wishlist-v1';
+
+const getFeatureAnnouncementStorageKey = (userId: string) =>
+  `bw-feature-announcement-${FEATURE_ANNOUNCEMENT_ID}:${userId}`;
+
+const persistFeatureAnnouncementSeen = async (userId: string) => {
+  const { error } = await supabase
+    .from('user_feature_announcements')
+    .upsert(
+      {
+        user_id: userId,
+        announcement_id: FEATURE_ANNOUNCEMENT_ID,
+        seen_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id,announcement_id' }
+    );
+
+  if (error) {
+    console.error('Error saving feature announcement state', error);
+  }
+};
 
 const deriveDefaultUsername = (email?: string | null) => {
   if (!email) return null;
@@ -53,6 +84,7 @@ function App() {
   const [adminModeEnabled, setAdminModeEnabled] = useState(false);
   const [feedFocusUser, setFeedFocusUser] = useState<FocusUser | null>(null);
   const [feedOpenProfileUserId, setFeedOpenProfileUserId] = useState<string | null>(null);
+  const [showFeatureAnnouncement, setShowFeatureAnnouncement] = useState(false);
   const { t } = useTranslation();
   const [theme, setTheme] = useState<Theme>(() => {
     if (typeof window === 'undefined') return 'light';
@@ -64,7 +96,7 @@ function App() {
   const isLoginRoute = location.pathname === '/login' ||
     location.pathname === '/reset-password' ||
     location.pathname === '/setup-username';
-  const isFullScreenRoute = location.pathname === '/wrapped';
+  const isFullScreenRoute = Boolean(session) && /^\/wrapped\/?$/i.test(location.pathname);
 
   // Aplicar tema al <html> y guardar
   useEffect(() => {
@@ -214,6 +246,44 @@ function App() {
   }, [adminModeEnabled, isAdmin, location.pathname, navigate, session]);
 
   useEffect(() => {
+    if (!session || isLoginRoute || requiresUsername || location.pathname.startsWith('/admin')) {
+      setShowFeatureAnnouncement(false);
+      return;
+    }
+
+    let cancelled = false;
+    const loadFeatureAnnouncementState = async () => {
+      const { data, error } = await supabase
+        .from('user_feature_announcements')
+        .select('seen_at')
+        .eq('user_id', session.user.id)
+        .eq('announcement_id', FEATURE_ANNOUNCEMENT_ID)
+        .maybeSingle();
+
+      if (cancelled) return;
+
+      if (error) {
+        console.error('Error loading feature announcement state', error);
+        setShowFeatureAnnouncement(false);
+        return;
+      }
+
+      if (data) {
+        setShowFeatureAnnouncement(false);
+        return;
+      }
+
+      setShowFeatureAnnouncement(true);
+    };
+
+    void loadFeatureAnnouncementState();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoginRoute, location.pathname, requiresUsername, session]);
+
+  useEffect(() => {
     if (!session || !requiresUsername) return;
     if (location.pathname === '/setup-username') return;
     navigate('/setup-username', { replace: true });
@@ -256,7 +326,7 @@ function App() {
   if (session === undefined) {
     return (
       <div className="bw-loader-overlay">
-        <div className="bw-loader-spinner" aria-label="Cargando..." />
+        <LoadingSpinner large />
       </div>
     );
   }
@@ -273,6 +343,17 @@ function App() {
   };
 
   const handleLogin = () => navigate('/login');
+  const dismissFeatureAnnouncement = () => {
+    if (session) {
+      window.localStorage.setItem(getFeatureAnnouncementStorageKey(session.user.id), '1');
+      void persistFeatureAnnouncementSeen(session.user.id);
+    }
+    setShowFeatureAnnouncement(false);
+  };
+  const handleViewFeatureFeed = () => {
+    dismissFeatureAnnouncement();
+    navigate('/feed');
+  };
   const handleAdminModeChange = (enabled: boolean) => {
     if (!isAdmin) return;
     setAdminModeEnabled(enabled);
@@ -284,7 +365,11 @@ function App() {
     user: { id: string; username: string | null; displayName: string | null },
     options?: { returnPage?: FeedReturnPage; returnProfileUserId?: string | null }
   ) => {
-    const returnTo = options?.returnPage === 'profile' ? '/profile' : '/feed';
+    const returnTo = options?.returnPage === 'profile'
+      ? '/profile'
+      : options?.returnPage === 'search'
+        ? '/search'
+        : '/feed';
     navigate(`/users/${user.id}`, {
       state: {
         returnTo,
@@ -372,6 +457,9 @@ function App() {
             )
           }
         />
+        <Route path="/:landingLocale" element={getLandingLanguage(location.pathname) ? (
+          <LandingPage onLogin={handleLogin} />
+        ) : <Navigate to="/" replace />} />
         <Route
           path="/home"
           element={<Navigate to="/" replace />}
@@ -396,7 +484,57 @@ function App() {
           }
         />
         <Route
+          path="/search"
+          element={
+            <SearchPage
+              session={session}
+              theme={theme}
+              onRequireLogin={handleLogin}
+              onOpenUserDashboard={handleOpenUserDashboard}
+            />
+          }
+        />
+        <Route path="/burgers/:restaurantId/:burgerId" element={<BurgerDetailPage viewerId={session?.user.id} />} />
+        <Route
           path="/profile"
+          element={
+            session ? (
+              <UserDashboardPage
+                session={session}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+                onNavigate={handleNavigate}
+                userId={session.user.id}
+                isOwnProfile
+                onOpenSettings={() => navigate('/profile/settings')}
+              />
+            ) : (
+              <LockedPage
+                title={t('locked.profileTitle')}
+                subtitle={t('locked.profileSubtitle')}
+                onLogin={handleLogin}
+                preview={<ProfilePlaceholder />}
+              />
+            )
+          }
+        />
+        <Route
+          path="/more"
+          element={
+            session ? (
+              <MorePage session={session} />
+            ) : (
+              <LockedPage
+                title={t('more.title')}
+                subtitle={t('more.lockedSubtitle')}
+                onLogin={handleLogin}
+                preview={<GroupsPlaceholder />}
+              />
+            )
+          }
+        />
+        <Route
+          path="/profile/settings"
           element={
             session ? (
               <ProfilePage
@@ -410,12 +548,7 @@ function App() {
                 }
               />
             ) : (
-              <LockedPage
-                title={t('locked.profileTitle')}
-                subtitle={t('locked.profileSubtitle')}
-                onLogin={handleLogin}
-                preview={<ProfilePlaceholder />}
-              />
+              <Navigate to="/profile" replace />
             )
           }
         />
@@ -491,14 +624,14 @@ function App() {
           }
         />
         <Route
-          path="/restaurants"
+          path="/burger-wishlist"
           element={
             session ? (
-              <RestaurantSearchPage session={session} theme={theme} />
+              <BurgerWishlistRoute session={session} />
             ) : (
               <LockedPage
-                title={t('restaurantSearch.lockedTitle', { defaultValue: 'Restaurantes' })}
-                subtitle={t('restaurantSearch.lockedSubtitle', { defaultValue: 'Inicia sesión para buscar restaurantes.' })}
+                title={t('burgerWishlist.pageTitle', { defaultValue: 'Burgers to try' })}
+                subtitle={t('burgerWishlist.lockedSubtitle', { defaultValue: 'Log in to see your burger wishlist.' })}
                 onLogin={handleLogin}
                 preview={<FeedPlaceholder />}
               />
@@ -506,10 +639,29 @@ function App() {
           }
         />
         <Route
+          path="/burger-calendar"
+          element={
+            session ? (
+              <BurgerCalendarRoute session={session} />
+            ) : (
+              <LockedPage
+                title={t('burgerCalendar.title', { defaultValue: 'Burger Calendar' })}
+                subtitle={t('burgerCalendar.lockedSubtitle', { defaultValue: 'Log in to see your burger calendar.' })}
+                onLogin={handleLogin}
+                preview={<FeedPlaceholder />}
+              />
+            )
+          }
+        />
+        <Route
+          path="/restaurants"
+          element={<Navigate to="/search" replace />}
+        />
+        <Route
           path="/my-top-burgers"
           element={
             session ? (
-              <MyTopBurgersPage session={session} />
+              <MyTopBurgersRoute session={session} />
             ) : (
               <LockedPage
                 title={t('myTopBurgers.title', { defaultValue: 'Mi top burgers' })}
@@ -524,7 +676,7 @@ function App() {
           path="/wrapped"
           element={
             session ? (
-              <WrappedPreviewPage session={session} />
+              <WrappedPreviewPage key={session.user.id} session={session} />
             ) : (
               <LockedPage
                 title={t('common.wrapped', { defaultValue: 'Wrapped' })}
@@ -556,6 +708,10 @@ function App() {
           path="/admin/reports"
           element={session && isAdmin && adminModeEnabled ? <AdminReportsPage session={session} /> : <Navigate to="/profile" replace />}
         />
+        <Route
+          path="/admin/notifications"
+          element={session && isAdmin && adminModeEnabled ? <AdminNotificationsPage session={session} /> : <Navigate to="/profile" replace />}
+        />
         <Route path="/reset-password" element={<ResetPasswordScreen />} />
         <Route path="/auth" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -568,6 +724,21 @@ function App() {
           adminModeEnabled={adminModeEnabled}
         />
       )}
+      <FeatureAnnouncementModal
+        open={showFeatureAnnouncement}
+        onDismiss={dismissFeatureAnnouncement}
+        onViewFeed={handleViewFeatureFeed}
+      />
+      <PushNotificationPrompt
+        userId={session?.user.id ?? null}
+        enabled={Boolean(
+          session &&
+          !isLoginRoute &&
+          !requiresUsername &&
+          !showFeatureAnnouncement &&
+          !location.pathname.startsWith('/admin')
+        )}
+      />
     </>
   );
 }
@@ -593,6 +764,39 @@ function GroupRoute({ session, theme, onToggleTheme }: GroupRouteProps) {
       onToggleTheme={onToggleTheme}
       groupId={groupId}
       onBack={() => navigate('/groups')}
+    />
+  );
+}
+
+function MyTopBurgersRoute({ session }: { session: NonNullable<Session> }) {
+  const navigate = useNavigate();
+
+  return (
+    <MyTopBurgersPage
+      session={session}
+      onBack={() => navigate(-1)}
+    />
+  );
+}
+
+function BurgerWishlistRoute({ session }: { session: NonNullable<Session> }) {
+  const navigate = useNavigate();
+
+  return (
+    <BurgerWishlistPage
+      session={session}
+      onBack={() => navigate(-1)}
+    />
+  );
+}
+
+function BurgerCalendarRoute({ session }: { session: NonNullable<Session> }) {
+  const navigate = useNavigate();
+
+  return (
+    <BurgerCalendarPage
+      session={session}
+      onBack={() => navigate('/more')}
     />
   );
 }

@@ -3,11 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { EmojiEvents, Euro, House, LunchDining, Star } from '@mui/icons-material';
 import { supabase } from '../../lib/supabaseClient';
+import { BurgerCollection } from '../BurgerCatalog/BurgerCatalog';
 import { FeedTabs } from '../FeedTabs/FeedTabs';
 import type { FeedPriceFilter, FeedPriceFilterRange } from '../FeedTabs/types';
 import { AppShell } from '../common/AppShell';
 import { BackButton } from '../common/BackButton';
 import { PageHeader } from '../common/PageHeader';
+import { TopMenu } from '../TopMenu/TopMenu';
+import { Avatar } from '../common/Avatar';
+import { FollowListModal } from '../FollowListModal/FollowListModal';
+import {
+  loadFollowListItems,
+  type FollowListItem,
+  type FollowListMode,
+} from '../FollowListModal/followListData';
 import { StatCard } from '../StatCard/StatCard';
 import { useRevalidateOnFocus } from '../../utils/useRevalidateOnFocus';
 import { getCurrentMonthValue } from '../../utils/datetime';
@@ -57,10 +66,21 @@ type UserDashboardPageProps = {
   onNavigate: (page: 'dashboard' | 'feed' | 'profile' | 'groups' | 'ranking') => void;
   userId: string;
   isAdminView?: boolean;
-  onBack: () => void;
+  onBack?: () => void;
+  isOwnProfile?: boolean;
+  onOpenSettings?: () => void;
 };
 
-export function UserDashboardPage({ session, userId, isAdminView = false, onBack }: Readonly<UserDashboardPageProps>) {
+export function UserDashboardPage({
+  session,
+  userId,
+  theme,
+  onToggleTheme,
+  isAdminView = false,
+  onBack,
+  isOwnProfile = false,
+  onOpenSettings,
+}: Readonly<UserDashboardPageProps>) {
   const { t } = useTranslation();
   const { currency: viewerCurrency, convertAmount, formatCurrency } = usePreferences();
   const navigate = useNavigate();
@@ -68,7 +88,7 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [postsCount, setPostsCount] = useState(0);
-  const [monthFilter, setMonthFilter] = useState<string[]>(() => [getCurrentMonthValue()]);
+  const [monthFilter, setMonthFilter] = useState<string[]>(['all']);
   const [priceFilter, setPriceFilter] = useState<FeedPriceFilter[]>(['all']);
   const [meatTypeFilter, setMeatTypeFilter] = useState<(MeatType | 'all')[]>(['all']);
   const [openFilterCount, setOpenFilterCount] = useState(0);
@@ -78,14 +98,83 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
     avatarUrl: string | null;
     avatarFrame: 'gold' | 'silver' | 'bronze' | null;
     isPrivate?: boolean | null;
+    bio?: string | null;
+    favoriteBurgerType?: string | null;
+    favoriteSauce?: string | null;
+    favoriteDoneness?: string | null;
+    favoriteBread?: string | null;
   } | null>(null);
   const [privacyBlocked, setPrivacyBlocked] = useState(false);
+  const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
+  const [followLists, setFollowLists] = useState<Record<FollowListMode, FollowListItem[]>>({
+    followers: [],
+    following: [],
+  });
+  const [followListsLoading, setFollowListsLoading] = useState(false);
+  const [followListMode, setFollowListMode] = useState<FollowListMode | null>(null);
   const viewerId = session?.user.id ?? null;
+
+  const loadProfileFollowLists = useCallback(async () => {
+    if (!isOwnProfile) return;
+    setFollowListsLoading(true);
+    const [followersResult, followingResult] = await Promise.all([
+      loadFollowListItems(userId, 'followers'),
+      loadFollowListItems(userId, 'following'),
+    ]);
+
+    if (followersResult.error) {
+      console.error('Error loading profile followers list', followersResult.error);
+    }
+    if (followingResult.error) {
+      console.error('Error loading profile following list', followingResult.error);
+    }
+
+    setFollowLists({
+      followers: followersResult.items,
+      following: followingResult.items,
+    });
+    setFollowCounts({
+      followers: followersResult.count,
+      following: followingResult.count,
+    });
+    setFollowListsLoading(false);
+  }, [isOwnProfile, userId]);
+
+  useEffect(() => {
+    startTransition(() => {
+      void loadProfileFollowLists();
+    });
+  }, [loadProfileFollowLists]);
+
+  useEffect(() => {
+    if (!isOwnProfile) return;
+    const channel = supabase
+      .channel(`own-profile-follow-lists-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'follows', filter: `following_id=eq.${userId}` },
+        () => {
+          void loadProfileFollowLists();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'follows', filter: `follower_id=eq.${userId}` },
+        () => {
+          void loadProfileFollowLists();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isOwnProfile, loadProfileFollowLists, userId]);
 
   const loadProfile = useCallback(async () => {
     const { data, error } = await supabase
       .from('profiles')
-      .select('username, display_name, avatar_url, equipped_frame, is_private')
+      .select('username, display_name, avatar_url, equipped_frame, is_private, bio, favorite_burger_type, favorite_sauce, favorite_doneness, favorite_bread')
       .eq('id', userId)
       .single();
 
@@ -101,6 +190,11 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
       avatarUrl: (data as { avatar_url: string | null }).avatar_url,
       avatarFrame: ((data as { equipped_frame?: 'gold' | 'silver' | 'bronze' | null }).equipped_frame ?? null),
       isPrivate: (data as { is_private: boolean | null }).is_private,
+      bio: (data as { bio?: string | null }).bio ?? null,
+      favoriteBurgerType: (data as { favorite_burger_type?: string | null }).favorite_burger_type ?? null,
+      favoriteSauce: (data as { favorite_sauce?: string | null }).favorite_sauce ?? null,
+      favoriteDoneness: (data as { favorite_doneness?: string | null }).favorite_doneness ?? null,
+      favoriteBread: (data as { favorite_bread?: string | null }).favorite_bread ?? null,
     });
   }, [userId]);
 
@@ -161,6 +255,15 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
   }, [isAdminView, profile, userId, viewerId]);
 
   const loadEntries = useCallback(async () => {
+    if (isOwnProfile) {
+      startTransition(() => {
+        setEntries([]);
+        setLoading(false);
+        setError(null);
+        setPostsCount(0);
+      });
+      return;
+    }
     if (privacyBlocked) {
       startTransition(() => {
         setEntries([]);
@@ -212,7 +315,7 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
     }
 
     setLoading(false);
-  }, [isAdminView, privacyBlocked, userId, viewerId]);
+  }, [isAdminView, isOwnProfile, privacyBlocked, userId, viewerId]);
 
   useEffect(() => {
     startTransition(() => {
@@ -325,6 +428,12 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
   const headerAvatar = profile?.avatarUrl ?? null;
   const headerAvatarFrame = profile?.avatarFrame ?? null;
   const headerAlt = profile?.displayName ?? profile?.username ?? 'Perfil';
+  const preferenceChips = [
+    profile?.favoriteBurgerType ? t(`profile.burgerPreferences.types.${profile.favoriteBurgerType}`) : null,
+    profile?.favoriteSauce ? t(`profile.burgerPreferences.sauces.${profile.favoriteSauce}`) : null,
+    profile?.favoriteDoneness ? t(`profile.burgerPreferences.doneness.${profile.favoriteDoneness}`) : null,
+    profile?.favoriteBread ? t(`profile.burgerPreferences.breads.${profile.favoriteBread}`) : null,
+  ].filter((value): value is string => Boolean(value));
   const monthOptions = useMemo<MultiSelectOption<string>[]>(() => {
     const values = new Set<string>();
     entries.forEach((entry) => {
@@ -338,7 +447,7 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
     const locale = typeof navigator !== 'undefined' ? navigator.language : undefined;
     const currentYear = new Date().getFullYear();
     return [
-      { value: 'all', label: t('common.all', { defaultValue: 'Todos' }) },
+      { value: 'all', label: t('feedTabs.all') },
       ...Array.from(values)
         .sort((a, b) => b.localeCompare(a))
         .map((value) => {
@@ -357,11 +466,15 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
     const symbol = getCurrencySymbol(viewerCurrency);
     return getPriceFiltersForCurrency(viewerCurrency).map((filter) => ({
       value: filter.value,
-      label: filter.value === 'all' || filter.value === 'free'
-        ? filter.label
-        : `${filter.label} ${symbol}`,
+      label: filter.value === 'all'
+        ? t('feedTabs.all')
+        : filter.value === 'free'
+          ? t('dashboard.free')
+          : filter.label.startsWith('Más de ')
+            ? t('dashboard.priceAbove', { amount: filter.label.slice(7), symbol })
+            : t('dashboard.priceRange', { min: filter.label.split(' a ')[0], max: filter.label.split(' a ')[1], symbol }),
     }));
-  }, [viewerCurrency]);
+  }, [t, viewerCurrency]);
   const priceFilterRanges = useMemo<Record<Exclude<FeedPriceFilter, 'all'>, FeedPriceFilterRange>>(() => {
     const ranges = {} as Record<Exclude<FeedPriceFilter, 'all'>, FeedPriceFilterRange>;
     getPriceFiltersForCurrency(viewerCurrency).forEach((filter) => {
@@ -374,7 +487,7 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
     () =>
       burgerTypeFilterOptions.map((filter) => ({
         value: filter.value,
-        label: filter.labelKey ? t(filter.labelKey, { defaultValue: filter.label ?? filter.value }) : filter.label ?? filter.value,
+        label: filter.labelKey ? t(filter.labelKey) : filter.label ?? filter.value,
         icon: filter.icon,
       })),
     [t]
@@ -382,17 +495,56 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
   const handleFilterOpenChange = useCallback((open: boolean) => {
     setOpenFilterCount((prev) => Math.max(0, prev + (open ? 1 : -1)));
   }, []);
+  const handleFollowListClose = useCallback(() => {
+    setFollowListMode(null);
+  }, []);
+  const handleFollowingDelta = useCallback((delta: number) => {
+    setFollowCounts((current) => ({
+      ...current,
+      following: Math.max(0, current.following + delta),
+    }));
+  }, []);
+  const handleFollowListCount = useCallback((mode: FollowListMode, count: number) => {
+    setFollowCounts((current) => {
+      if (current[mode] === count) return current;
+      return {
+        ...current,
+        [mode]: count,
+      };
+    });
+  }, []);
+  const handleViewFollowPosts = useCallback((user: { id: string; username: string | null; displayName: string | null }) => {
+    setFollowListMode(null);
+    navigate(`/users/${user.id}`, { state: { returnTo: '/profile' } });
+  }, [navigate]);
 
   return (
     <AppShell>
         <PageHeader
-          title="Burger Wrapped"
-          subtitle={`Resumen de @${titleHandle}`}
-          logoSrc={headerAvatar ?? undefined}
+          title={isOwnProfile ? t('profile.title') : 'Burger Wrapped'}
+          subtitle={isOwnProfile ? `@${titleHandle}` : t('dashboard.userSummary', { user: titleHandle })}
+          logoSrc={isOwnProfile ? undefined : headerAvatar ?? undefined}
           logoAlt={headerAvatar ? headerAlt : 'Burger Wrapped'}
-          logoVariant={headerAvatar ? 'avatar' : 'square'}
-          logoFrameKey={headerAvatarFrame}
-          leading={<BackButton onClick={onBack} ariaLabel="Volver" />}
+          logoVariant={!isOwnProfile && headerAvatar ? 'avatar' : 'square'}
+          logoFrameKey={isOwnProfile ? null : headerAvatarFrame}
+          leading={onBack ? <BackButton onClick={onBack} ariaLabel="Volver" /> : undefined}
+          actions={isOwnProfile ? (
+            <div className="bw-profile-header-actions">
+              <button
+                type="button"
+                className="bw-icon-button"
+                onClick={onOpenSettings}
+                aria-label={t('profile.openSettings')}
+                title={t('profile.settingsTitle')}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                </svg>
+              </button>
+              <TopMenu theme={theme} onToggleTheme={onToggleTheme} />
+            </div>
+          ) : undefined}
         />
 
         <main className="bw-main">
@@ -402,6 +554,114 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
             </div>
           ) : (
             <>
+              {isOwnProfile ? (
+                <section className="bw-own-profile">
+                  <div className="bw-own-profile-hero">
+                    <Avatar
+                      url={headerAvatar}
+                      alt={headerAlt}
+                      initial={titleHandle.charAt(0).toUpperCase()}
+                      frameKey={headerAvatarFrame}
+                      className="bw-own-profile-avatar"
+                    />
+                    <div className="bw-own-profile-identity">
+                      <h2>{profile?.displayName ?? titleHandle}</h2>
+                      <p>@{titleHandle}</p>
+                    </div>
+                  </div>
+
+                  <div className="bw-own-profile-follows" aria-label={t('profile.socialStats')}>
+                    <button type="button" onClick={() => setFollowListMode('followers')}>
+                      <strong>{followCounts.followers}</strong>
+                      <span>{t('common.followers')}</span>
+                    </button>
+                    <span className="bw-own-profile-follow-divider" aria-hidden="true" />
+                    <button type="button" onClick={() => setFollowListMode('following')}>
+                      <strong>{followCounts.following}</strong>
+                      <span>{t('common.following')}</span>
+                    </button>
+                  </div>
+
+                  <div className="bw-own-profile-section">
+                    <h3>{t('profile.aboutTitle')}</h3>
+                    <p className={`bw-user-profile-bio ${profile?.bio ? '' : 'is-empty'}`}>
+                      {profile?.bio || t('profile.noBio')}
+                    </p>
+                    <dl className="bw-own-profile-meta">
+                      {session?.user.email ? (
+                        <div>
+                          <dt>{t('profile.emailLabel')}</dt>
+                          <dd>{session.user.email}</dd>
+                        </div>
+                      ) : null}
+                      <div>
+                        <dt>{t('profile.visibilityLabel')}</dt>
+                        <dd>
+                          {profile?.isPrivate
+                            ? t('profile.visibilityPrivate')
+                            : t('profile.visibilityPublic')}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <div className="bw-own-profile-section">
+                    <h3>{t('profile.burgerPreferences.title')}</h3>
+                    {preferenceChips.length > 0 ? (
+                      <div className="bw-user-profile-preference-list">
+                        {preferenceChips.map((preference) => <span key={preference}>{preference}</span>)}
+                      </div>
+                    ) : (
+                      <p className="bw-user-profile-bio is-empty">
+                        {t('profile.noPreferences')}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="bw-own-profile-links">
+                    <button type="button" onClick={() => navigate('/my-top-burgers')}>
+                      <span className="bw-own-profile-link-icon" aria-hidden="true">
+                        <EmojiEvents fontSize="small" />
+                      </span>
+                      <span>{t('profile.myTopBurgers')}</span>
+                      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 18 6-6-6-6" /></svg>
+                    </button>
+                    <button type="button" onClick={() => navigate('/burger-wishlist')}>
+                      <span className="bw-own-profile-link-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" /></svg>
+                      </span>
+                      <span>{t('profile.burgerWishlist')}</span>
+                      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 18 6-6-6-6" /></svg>
+                    </button>
+                    <button type="button" onClick={() => navigate('/saved')}>
+                      <span className="bw-own-profile-link-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z" /></svg>
+                      </span>
+                      <span>{t('profile.savedPosts')}</span>
+                      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 18 6-6-6-6" /></svg>
+                    </button>
+                  </div>
+                </section>
+              ) : (
+              <section className="bw-card bw-user-profile-intro">
+                <div>
+                  <h2 className="bw-user-profile-name">{profile?.displayName ?? `@${titleHandle}`}</h2>
+                  {profile?.displayName ? <p className="bw-user-profile-handle">@{titleHandle}</p> : null}
+                </div>
+                <p className={`bw-user-profile-bio ${profile?.bio ? '' : 'is-empty'}`}>
+                  {profile?.bio || t('profile.noBio')}
+                </p>
+                {preferenceChips.length > 0 ? (
+                  <div className="bw-user-profile-preference-list">
+                    {preferenceChips.map((preference) => <span key={preference}>{preference}</span>)}
+                  </div>
+                ) : null}
+              </section>
+              )}
+
+              <BurgerCollection userId={userId} viewerId={viewerId} own={isOwnProfile} />
+              {!isOwnProfile ? (
+                <>
               <section className="bw-stats-grid">
                 {loading ? (
                   Array.from({ length: 4 }).map((_, idx) => (
@@ -435,19 +695,19 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
                   <div className="bw-burger-types-row">
                     <div className="bw-burger-type">
                       <span className="bw-burger-type-emoji">
-                        <img src="/meat.png" alt={t('dashboard.beef')} className="bw-burger-type-icon" />
+                        <img src="/meat.webp" alt={t('dashboard.beef')} className="bw-burger-type-icon" />
                       </span>
                       <span>{stats.burgerTypes.beef}</span>
                     </div>
                     <div className="bw-burger-type">
                       <span className="bw-burger-type-emoji">
-                        <img src="/chicken-leg.png" alt={t('dashboard.chicken')} className="bw-burger-type-icon" />
+                        <img src="/chicken-leg.webp" alt={t('dashboard.chicken')} className="bw-burger-type-icon" />
                       </span>
                       <span>{stats.burgerTypes.chicken}</span>
                     </div>
                     <div className="bw-burger-type">
                       <span className="bw-burger-type-emoji">
-                        <img src="/plant.png" alt={t('dashboard.vegan')} className="bw-burger-type-icon" />
+                        <img src="/plant.webp" alt={t('dashboard.vegan')} className="bw-burger-type-icon" />
                       </span>
                       <span>{stats.burgerTypes.vegan}</span>
                     </div>
@@ -468,24 +728,24 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
                 </div>
                 <div
                   className={`bw-dashboard-filter-carousel ${openFilterCount > 0 ? 'is-locked' : ''}`}
-                  aria-label={t('dashboard.filters', { defaultValue: 'Filtros' })}
+                  aria-label={t('dashboard.filters')}
                 >
                   <DashboardMultiSelect
-                    label={t('dashboard.dateFilter', { defaultValue: 'Fecha' })}
+                    label={t('dashboard.dateFilter')}
                     options={monthOptions}
                     selected={monthFilter}
                     onChange={setMonthFilter}
                     onOpenChange={handleFilterOpenChange}
                   />
                   <DashboardMultiSelect
-                    label={t('dashboard.priceFilter', { defaultValue: 'Precio' })}
+                    label={t('dashboard.priceFilter')}
                     options={priceFilterOptions}
                     selected={priceFilter}
                     onChange={setPriceFilter}
                     onOpenChange={handleFilterOpenChange}
                   />
                   <DashboardMultiSelect
-                    label={t('dashboard.type', { defaultValue: 'Tipo' })}
+                    label={t('dashboard.type')}
                     options={meatTypeFilterOptions}
                     selected={meatTypeFilter}
                     onChange={setMeatTypeFilter}
@@ -509,9 +769,25 @@ export function UserDashboardPage({ session, userId, isAdminView = false, onBack
                 onOpenEntry={(entryId) => navigate(`/posts/${entryId}`, { state: { returnTo: `/users/${userId}` } })}
               />
             </section>
+                </>
+              ) : null}
             </>
           )}
         </main>
+        {isOwnProfile && session ? (
+          <FollowListModal
+            open={Boolean(followListMode)}
+            mode={followListMode}
+            currentUserId={session.user.id}
+            onClose={handleFollowListClose}
+            onFollowingDelta={handleFollowingDelta}
+            onListCount={handleFollowListCount}
+            preloadedItems={followListMode ? followLists[followListMode] : []}
+            preloadedLoading={followListsLoading}
+            onRequestRefresh={loadProfileFollowLists}
+            onViewPosts={handleViewFollowPosts}
+          />
+        ) : null}
     </AppShell>
   );
 }

@@ -15,10 +15,12 @@ Este README esta escrito como documentacion tecnica del proyecto. No incluye cre
 - CSS modular por componente mas estilos compartidos en `src/styles`.
 - Vercel Analytics.
 - Service Worker servido desde `public/sw.js`.
+- Web Push estandar con VAPID y una Supabase Edge Function.
 
 ## Scripts
 
 ```bash
+npm ci
 npm install
 npm run dev
 npm run build
@@ -30,9 +32,17 @@ npm run lint
 
 Notas:
 
-- `npm run build` ejecuta `tsc -b` y despues `vite build`.
-- `npm run test` ejecuta Vitest con `--maxWorkers 1`.
+- `npm ci` instala exactamente las versiones de `package-lock.json` y es el comando usado en integracion continua; `npm install` queda para actualizar dependencias durante desarrollo.
+- `npm run build` ejecuta `tsc -b`, `vite build` y despues genera las landings publicas localizadas.
+- `npm run test` ejecuta Vitest una sola vez con `vitest run --maxWorkers 1`; no entra en modo watch y devuelve un codigo de error si falla un test.
+- `npm run test:watch` mantiene Vitest abierto para desarrollo local.
 - `npm run lint` analiza todo el repo salvo `dist`.
+
+## Integracion Continua
+
+El workflow `.github/workflows/ci.yml` se ejecuta en cada pull request y en los cambios de `main` con Node.js 22. Instala desde el lockfile mediante `npm ci`, ejecuta la suite completa con `npm run test` y solo construye la aplicacion con `npm run build` si los tests terminan correctamente.
+
+El build no necesita credenciales para compilar. Una suite importa el cliente Supabase durante su inicializacion, por lo que el paso de tests usa `https://example.invalid` y una clave ficticia como placeholders no enrutables; no permiten acceder a ningun proyecto. Las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` reales solo son necesarias al ejecutar la aplicacion contra Supabase, mientras que `VITE_HEART_AVATAR` y `VITE_VAPID_PUBLIC_KEY` son opcionales para sus funciones correspondientes. No se guardan credenciales ni secretos en el workflow.
 
 ## Variables De Entorno
 
@@ -42,6 +52,7 @@ Crear un `.env.local` local, sin subirlo al repositorio:
 VITE_SUPABASE_URL=https://PROJECT_REF.supabase.co
 VITE_SUPABASE_ANON_KEY=PUBLIC_SUPABASE_ANON_KEY
 VITE_HEART_AVATAR=false
+VITE_VAPID_PUBLIC_KEY=PUBLIC_VAPID_KEY
 ```
 
 Variables usadas:
@@ -49,6 +60,7 @@ Variables usadas:
 - `VITE_SUPABASE_URL`: URL publica del proyecto Supabase.
 - `VITE_SUPABASE_ANON_KEY`: clave anon/public de Supabase. Es publica en frontend, por lo que la seguridad debe vivir en RLS y policies.
 - `VITE_HEART_AVATAR`: feature flag opcional. Si es `true`, cambia la forma del avatar a corazon.
+- `VITE_VAPID_PUBLIC_KEY`: clave publica VAPID usada por el navegador para crear la suscripcion Web Push.
 
 Seguridad:
 
@@ -71,6 +83,7 @@ Responsabilidades:
 - Monta `App` dentro de `BrowserRouter` y `PreferencesProvider`.
 - Activa Vercel Analytics.
 - Registra `/sw.js` al cargar la pagina.
+- El Service Worker recibe eventos `push`, muestra la notificacion del sistema y abre el deep link al pulsarla.
 
 Cliente Supabase:
 
@@ -91,24 +104,41 @@ Definidas en `src/App.tsx`.
 | ------------------ | -------------------------------------- | -------------------------------- |
 | `/`                | Dashboard si hay sesion, landing si no | Mixto                            |
 | `/home`            | Alias/navegacion hacia inicio          | Mixto                            |
-| `/feed`            | Feed social y busqueda de usuarios     | Mixto                            |
+| `/feed`            | Feed social                            | Mixto                            |
+| `/search`          | Busqueda de usuarios, restaurantes y burgers | Mixto                       |
+| `/burgers/:restaurantId/:burgerId` | Detalle publico accesible de una burger | Mixto con privacidad          |
+| `/more`            | Hub de herramientas secundarias        | Autenticado                      |
 | `/profile`         | Perfil propio                          | Autenticado                      |
+| `/profile/settings`| Ajustes del perfil y de la cuenta      | Autenticado                      |
 | `/groups`          | Listado y gestion de grupos            | Autenticado                      |
-| `/ranking`         | Ranking global                         | Mixto                            |
+| `/ranking`         | Ranking global                         | Autenticado                      |
 | `/groups/:groupId` | Detalle de grupo                       | Autenticado/miembro segun logica |
 | `/users/:userId`   | Dashboard publico de usuario           | Mixto con privacidad             |
 | `/posts/:entryId`  | Detalle de post                        | Mixto segun visibilidad          |
 | `/saved`           | Posts guardados                        | Autenticado                      |
-| `/restaurants`     | Busqueda/listado de restaurantes       | Mixto                            |
+| `/burger-wishlist` | Burgers para probar                    | Autenticado                      |
+| `/burger-calendar` | Calendario personal de hamburguesas    | Autenticado                      |
+| `/restaurants`     | Redireccion legacy a `/search`         | Mixto                            |
 | `/my-top-burgers`  | Ranking personal de hamburguesas       | Autenticado                      |
+| `/wrapped`         | Historias y resumen anual de burgers   | Autenticado                      |
 | `/login`           | Login/signup/OAuth                     | Publico                          |
+| `/auth`            | Redireccion a `/login`                 | Publico                          |
 | `/privacy`         | Privacidad                             | Publico                          |
 | `/setup-username`  | Configuracion inicial de username      | Autenticado                      |
 | `/reset-password`  | Reset de password                      | Publico/con sesion de reset      |
 | `/admin/feed`      | Moderacion feed                        | Admin                            |
 | `/admin/users`     | Gestion de usuarios                    | Admin                            |
 | `/admin/reports`   | Reportes                               | Admin                            |
+| `/admin/notifications` | Campanas push administrativas      | Admin                            |
 | `*`                | Redireccion a `/`                      | Publico                          |
+
+### Landings Publicas Localizadas
+
+La aplicacion sirve la landing en espanol desde `/` y las variantes `/en`, `/fr`, `/de`, `/it`, `/th` y `/ja` cuando no hay sesion. Estas rutas de un solo segmento se validan como idiomas soportados; cualquier otro segmento desconocido redirige a `/` y no sustituye las rutas funcionales como `/burgers/:restaurantId/:burgerId`.
+
+Durante `npm run build`, Vite crea primero `dist/index.html` y `scripts/generate-localized-landing.mjs` lo completa con contenido HTML rastreable, metadatos localizados, canonical, `hreflang` y JSON-LD. El espanol conserva `dist/index.html`; los otros seis idiomas se escriben en `dist/<idioma>/index.html`. El mismo script regenera `dist/sitemap.xml` con las siete URLs publicas. La rewrite de `vercel.json` permite que React Router resuelva el resto de rutas profundas.
+
+Buscar recuerda la ultima categoria seleccionada (usuarios, restaurantes o burgers) durante la sesion del navegador, tambien al volver con Back desde un detalle. Se guarda unicamente la categoria en `sessionStorage`, sin consultas ni resultados, y se actualiza la entrada actual del historial sin anadir pasos al boton Back. Los accesos que indican `activeSearchTab` tienen prioridad; si no hay una seleccion valida, se abre Usuarios. Los fallos al leer o guardar esta preferencia no bloquean el cambio de categoria.
 
 ## Modulos Principales
 
@@ -133,11 +163,12 @@ Responsabilidades:
 
 - Cargar entradas del usuario del año activo.
 - Calcular estadisticas anuales.
+- Calcular el gasto anual convirtiendo cada precio desde la moneda guardada en la entrada a la moneda seleccionada por el usuario antes de sumar, evitando mezclar importes nominales de monedas distintas.
 - Mostrar filtros por mes, precio y tipo de carne.
 - Mostrar historial mediante `FeedTabs`.
 - Gestionar add/edit/delete de entradas.
 - Cargar invitaciones, grupos, notificaciones y datos del perfil.
-- Mostrar recordatorio para completar la personalizacion del perfil si falta foto, bio o preferencias burger.
+- El recordatorio de personalizacion incompleta del perfil se muestra desde la navegacion, no como modal de inicio.
 
 Llamadas Supabase relevantes:
 
@@ -147,6 +178,25 @@ Llamadas Supabase relevantes:
 - `group_invitations`: invitaciones pendientes.
 - `profiles`: username/display name.
 - `entry_bookmarks`: deteccion de guardados.
+
+### Mas
+
+Archivos:
+
+- `src/components/MorePage/MorePage.tsx`
+- `src/components/MorePage/MorePage.css`
+
+Responsabilidades:
+
+- Agrupar en `/more` las herramientas personales y sociales que no forman parte de la navegacion principal.
+- Mantener el indicador de invitaciones pendientes en el acceso a Grupos.
+- Destacar temporalmente una herramienta mediante la propiedad `badge: 'new'` de su configuracion.
+
+Regla para nuevas herramientas:
+
+- Cuando se anada una nueva funcionalidad a la pagina Mas, su opcion debe marcarse con `badge: 'new'`.
+- En ese mismo cambio se debe retirar el badge de la opcion que estaba marcada anteriormente, de modo que solo haya una funcionalidad con la etiqueta `Nuevo`.
+- El badge es un destacado temporal del frontend y no requiere persistencia en Supabase.
 
 ### Feed
 
@@ -180,6 +230,53 @@ Notas de privacidad:
 - Perfiles privados se filtran en cliente, pero esto no sustituye RLS.
 - RLS debe impedir lectura de entradas privadas o perfiles no autorizados aunque alguien llame directamente a Supabase.
 
+### Posts Guardados
+
+Archivo:
+
+- `src/components/SavedPostsPage/SavedPostsPage.tsx`
+
+Responsabilidades:
+
+- Cargar posts guardados por el usuario.
+- Reutilizar `FeedTabs` con filtro por ids guardados.
+- Refrescar la vista cuando cambian bookmarks desde otros componentes.
+- Navegar a detalle de post manteniendo retorno a `/saved`.
+
+Tablas:
+
+- `entry_bookmarks`
+- `entries` mediante `FeedTabs`
+
+### Catalogo Y Detalle De Burgers
+
+Archivos:
+
+- `src/components/BurgerCatalog/BurgerCatalog.tsx`
+- `src/components/BurgerCatalog/useBurgerEntries.ts`
+
+Responsabilidades:
+
+- Mostrar colecciones personales, descubrimiento de burgers y el detalle por restaurante y burger.
+- Buscar burgers por su nombre o por el restaurante al que pertenecen, tanto desde el buscador unificado como desde el catalogo. Se admiten coincidencias parciales y se ignoran mayusculas, tildes latinas, signos y espacios sin perder caracteres japoneses ni tailandeses; se conservan la ordenacion y la navegacion a cada ficha.
+- Respetar el idioma seleccionado y traducir etiquetas y estados en los siete idiomas.
+- Marcar con candado tanto los posts privados como los posts de perfiles privados.
+- Distinguir los posts propios en la lista bajo una ficha de burger con borde rosa, fondo suave y la etiqueta traducida "Tu publicacion", junto al aviso de privacidad cuando corresponda. La marca depende del usuario actual y desaparece al cambiar de sesion o entrar como visitante.
+- Mostrar a otros usuarios una tarjeta privada sin foto, autor, fecha, puntuacion ni enlace al post. El propietario puede consultar sus propios posts con el indicador de privacidad.
+- Excluir las publicaciones bloqueadas de las puntuaciones y evitar que sus fotos aparezcan como portada o destacadas.
+- Elegir las portadas del catalogo, colecciones y detalle por likes entre las fotos publicas disponibles en cada vista, desempatando por fecha mas reciente y luego por ID de post. Si no hay fotos publicas, solo se permite una foto privada accesible para su propietario. Se completan todos los lotes y paginas de likes antes de mostrar resultados; sus errores admiten reintento.
+- Mostrar la distribucion de notas exactas, incluidas medias estrellas desde 0,5 hasta 5 y otros decimales existentes, con las notas distribuidas horizontalmente en una escala numerica y columnas verticales. Una linea vertical discontinua marca la media sin redondearla a una categoria; la leyenda traducida muestra hasta dos decimales. Las barras y la media comparten la misma escala, incluso con notas intermedias, y las etiquetas conservan espacio mediante desplazamiento horizontal cuando sea necesario en movil. La media conserva las notas originales y excluye las mismas publicaciones bloqueadas y notas ausentes que el grafico; no redondear cada valoracion antes de agruparla.
+- Mostrar solo el loader en el contenido hasta completar posts y likes, sin adelantar botones de wishlist ni una portada provisional. La foto principal aparece directamente con la seleccion definitiva por likes; los fallos de likes permiten reintentar y las respuestas de otra ficha o usuario se descartan.
+- Consultar solo `id` e `is_private` de los perfiles y solicitar fotos unicamente de las publicaciones visibles.
+- Guardar para probar desde una ficha con al menos un post accesible. Hasta completar las consultas de wishlist y posts propios, la accion permanece deshabilitada; una burger probada o con post propio no puede guardarse otra vez desde la ficha.
+- Elegir `source_entry_id`, foto y moneda exclusivamente de un post accesible: al guardar desde la ficha se prioriza la foto publica con mas likes que se muestra en la portada y, si no existe, el primer post visible. Las fotos destacadas nunca incluyen contenido privado.
+- Mostrar el estado pendiente tras guardar y confirmar su retirada. Los errores de consulta o escritura permiten reintentar y conservan el ultimo estado confirmado. Las peticiones de otro usuario o ficha no pueden restaurar datos anteriores.
+- Agrupar bajo el resumen los botones de wishlist: guardar con fondo rosa y "Ver mi lista" con borde y fondo de superficie, adaptados al ancho movil y a ambos temas. En estados sin contenido accesible se conserva el acceso a la lista.
+- Permitir que visitantes sin sesion consulten contenido accesible y abran login para guardar, sin consultar su wishlist ni escribir datos.
+- Reintentar errores de carga del catalogo, colecciones y detalle sin recargar la app, conservando busqueda, orden y pestana, y volviendo a comprobar privacidad antes de pedir fotos.
+
+Las consultas usan `entries`, `profiles` y `entry_likes` con los permisos RLS existentes. Las tarjetas privadas representan unicamente registros que Supabase permite consultar; no se amplian policies ni se infiere contenido que RLS oculta. Si no puede comprobarse la privacidad, el contenido permanece bloqueado.
+
 ### Entradas
 
 Archivo principal:
@@ -193,12 +290,15 @@ Responsabilidades:
 - Comprimir/cropear imagenes.
 - Subir foto a Supabase Storage.
 - Insertar registro en `entries`.
+- Anadir o quitar hasta tres fotos extra en el paso de foto o al editar un post propio. Si se seleccionan varias, se usa el mismo recortador para revisar cada foto en orden y decidir si se guarda o se omite. Las fotos extra se conservan al guardar un borrador y se pueden recorrer en el feed y en el detalle.
 
 Storage:
 
 - Bucket `food-photos`.
 - Se usa `supabase.storage.from('food-photos').upload(...)`.
 - Se obtiene URL con `getPublicUrl(...)`.
+- Las fotos extra se guardan en el bucket privado `entry-extra-photos`. La aplicacion solicita URLs firmadas de cinco minutos para precargar las fotos cuando el post se acerca a la zona visible. La foto principal conserva su almacenamiento actual.
+- Antes de desplegar el frontend, aplicar `supabase/migrations/20261201000100_add_entry_extra_photos.sql` al proyecto Supabase. La migracion agrega columnas a `entries` y `entry_drafts`, y crea el bucket y sus policies. Las entradas existentes siguen funcionando con sus fotos actuales.
 
 Seguridad recomendada:
 
@@ -222,6 +322,7 @@ Responsabilidades:
 - Refrescar sesion.
 - Logout.
 - Gestionar marcos/avatar frame.
+- Consultar resultados mensuales para desbloquear marcos de avatar.
 
 Storage:
 
@@ -233,6 +334,8 @@ Tablas:
 
 - `profiles`
 - `entries` para datos auxiliares de perfil y frames.
+- `follows` para contadores y listas.
+- `monthly_frame_results` para marcos mensuales desbloqueables.
 
 ### Grupos
 
@@ -301,6 +404,48 @@ Query base:
   - `restaurants(name)`
   - `burgers(name)`
 
+### Burgers Para Probar
+
+Archivo:
+
+- `src/components/BurgerWishlistPage/BurgerWishlistPage.tsx`
+- `src/components/BurgerCatalog/BurgerWishlistAction.tsx`
+- `src/lib/burgerWishlist.ts` (consultas de estado y escritura de pendientes compartidas con el feed)
+
+Responsabilidades:
+
+- Mostrar la lista privada de hamburguesas de restaurante que el usuario quiere probar.
+- Permitir quitar burgers pendientes.
+- Permitir marcar una burger como probada con una nota privada.
+- Guardar la foto del post elegido cuando se marca una burger como probada.
+- Mostrar burgers probadas desde este flujo en la pagina de restaurantes como cards privadas diferenciadas.
+- Mostrar en posts de otros usuarios si la burger esta pendiente o ya fue probada por el usuario.
+- Abrir la ficha mediante `/burgers/:restaurantId/:burgerId` sin interferir con el visor de fotos ni con quitar/marcar como probada. La navegacion desde la lista guarda un retorno explicito a `/burger-wishlist`; la ficha tambien ofrece un enlace a la lista para accesos directos y errores de carga.
+- Recordar en la interfaz que la lista es privada. La ruta `/burger-wishlist` sigue requiriendo sesion.
+
+Tablas:
+
+- `burger_wishlist`
+- `entries` para detectar burgers ya registradas por el usuario sin duplicar posts ni estadisticas.
+- Relaciones:
+  - `restaurants(name)`
+  - `burgers(name, meat_type)`
+
+Regla de negocio visible:
+
+- Marcar una burger como probada desde este flujo no inserta en `entries`, por lo que no cuenta como post ni afecta estadisticas basadas en posts.
+- Guardar o quitar una pendiente desde la ficha escribe exclusivamente en `burger_wishlist`, usa la clave `user_id,restaurant_id,burger_id` y emite `bw-burger-wishlist-updated` para mantener las vistas sincronizadas. El guardado bloquea dobles envios y la retirada se limita a filas `want_to_try`.
+
+La integracion reutiliza las policies RLS y la unicidad existentes. No requiere tablas, RPC ni permisos nuevos. Las pruebas locales con mocks no verifican las policies desplegadas, los constraints reales ni la privacidad del bucket de fotos.
+
+Validacion manual pendiente, exclusivamente en un entorno de pruebas autorizado con datos ficticios:
+
+1. En movil y en ingles, buscar una burger, abrir su ficha y guardarla para probar; comprobar una sola pendiente en la wishlist y ninguna entrada ni cambio en estadisticas.
+2. Abrir la ficha desde la wishlist y volver; repetir con una URL directa y el enlace a la lista. Comprobar tambien el visor de fotos y la accion de marcar como probada que ya existe en la wishlist.
+3. Quitar la pendiente con confirmacion y comprobar el estado de ficha y wishlist tras recargar.
+4. Simular un fallo de red al cargar y al guardar; recuperar con Reintentar y comprobar que se mantienen busqueda y ordenacion.
+5. Revisar teclado, foco, movil, light/dark mode y un caso con publicaciones bloqueadas; comprobar que estas no aportan referencias, fotos ni metadatos al guardado.
+
 ### Restaurantes
 
 Archivo:
@@ -312,11 +457,16 @@ Responsabilidades:
 - Buscar/seleccionar restaurantes.
 - Mostrar posts asociados.
 - Navegar a detalle de post.
+- Mostrar estados privados de burgers pendientes o probadas por el usuario.
 
-Tablas esperadas:
+Tablas:
 
 - `entries`
-- Relaciones de `restaurants` y `burgers` segun selects de entradas.
+- `restaurants`
+- `burger_wishlist`
+- `follows`
+- `profiles`
+- Relaciones de `burgers` segun selects de entradas.
 
 ### Rankings
 
@@ -335,45 +485,155 @@ Tablas:
 - `entries`
 - `profiles`
 
+### Comentarios
+
+Archivos:
+
+- `src/components/Comments/useEntryComments.ts`
+- `src/components/Comments/EntryComments.tsx`
+- `src/components/Comments/CommentConfirmDialog.tsx`
+
+Responsabilidades:
+
+- Cargar comentarios completos o previews por entrada.
+- Crear comentarios autenticados con limite de longitud.
+- Eliminar comentarios propios o moderados por administradores.
+- Resolver perfiles, avatares y marcos de autores.
+
+Tablas:
+
+- `entry_comments`
+- `profiles`
+
 ### Notificaciones
 
 Archivo:
 
 - `src/components/NotificationsDrawer/NotificationsDrawer.tsx`
+- `src/components/PushNotifications/PushNotificationPrompt.tsx`
+- `src/components/PushNotifications/PushNotificationSettings.tsx`
+- `src/components/AdminNotificationsPage/AdminNotificationsPage.tsx`
+- `src/lib/pushNotifications.ts`
+- `public/sw.js`
+- `supabase/functions/send-push/index.ts`
+- `supabase/functions/preview-admin-push/index.ts`
+- `supabase/functions/dispatch-admin-push/index.ts`
+- `supabase/functions/send-admin-push-now/index.ts`
 
 Responsabilidades:
 
 - Mostrar notificaciones derivadas de likes, comentarios, follows, grupos o contexto de entradas.
 - Resolver nombres de usuarios y grupos.
+- Pedir permiso solo tras una accion explicita del usuario y mostrar antes un modal explicativo propio.
+- Guiar a usuarios de iPhone/iPad para instalar la PWA antes de pedir permiso.
+- Registrar y retirar suscripciones por dispositivo.
+- Permitir elegir push de likes, comentarios, follows, invitaciones y avisos administrativos.
+- Enviar Web Push desde una Edge Function; las claves privadas VAPID nunca se exponen al cliente.
+- Permitir que un administrador cree, edite y cancele campañas push antes de que empiecen a enviarse.
+- Permitir elegir entre envío inmediato con confirmación o programación por hora local.
+- Programar cada entrega en la fecha y hora local IANA registrada por cada dispositivo.
+- Previsualizar el título, mensaje y deep link exclusivamente en el dispositivo administrador actual.
+- Procesar las campañas programadas mediante un Cron de Supabase protegido por secreto y conservar el estado de cada entrega.
 
 Tablas:
 
 - `profiles`
 - `groups`
-- Otras tablas de interacciones segun el flujo que genere notificaciones.
+- `entries`
+- `entry_likes`
+- `entry_comments`
+- `follows`
+- `group_invitations`
+- `notifications`
+- `notification_preferences`
+- `push_subscriptions`
+- `admin_notification_campaigns`
+- `admin_notification_deliveries`
+
+La migracion, los triggers, las policies RLS y el backfill de la bandeja estan en
+`supabase/migrations/20260714000100_add_web_push_notifications.sql`.
+
+La programación administrativa, sus entregas por dispositivo y sus RPC protegidas están en
+`supabase/migrations/20260714000200_add_scheduled_admin_push_notifications.sql`. La configuración
+de secrets, despliegue y Cron está documentada en `supabase/README.md`.
+
+El envío administrativo inmediato y su seguimiento reutilizando la cola están en
+`supabase/migrations/20260714000300_add_immediate_admin_push_notifications.sql`.
+
+La preferencia independiente para avisos administrativos está en
+`supabase/migrations/20260714000400_add_admin_announcement_preference.sql`.
+
+### Anuncios De Funcionalidad
+
+Archivo:
+
+- `src/components/FeatureAnnouncementModal/FeatureAnnouncementModal.tsx`
+
+Responsabilidades:
+
+- Mostrar novedades destacadas a usuarios autenticados.
+- Persistir el anuncio visto por usuario en Supabase.
+- Permitir navegar al feed desde el anuncio.
+
+Tablas:
+
+- `user_feature_announcements`
+
+### Administracion
+
+Archivos:
+
+- `src/components/AdminFeedPage/AdminFeedPage.tsx`
+- `src/components/AdminUsersPage/AdminUsersPage.tsx`
+- `src/components/AdminReportsPage/AdminReportsPage.tsx`
+- `src/components/AdminNotificationsPage/AdminNotificationsPage.tsx`
+
+Responsabilidades:
+
+- Activar modo admin desde el perfil si `profiles.is_admin` lo permite.
+- Moderar publicaciones y comentarios desde el feed admin.
+- Editar u ocultar posts mediante soft delete.
+- Buscar usuarios y abrir sus dashboards en vista admin.
+- Revisar reportes pendientes y marcarlos como resueltos o descartados.
+- Enviar campañas push al instante o crear, previsualizar, editar y cancelar campañas programadas.
+
+Tablas:
+
+- `profiles`
+- `entries`
+- `entry_comments` mediante el feed admin.
+- `entry_reports`
+- `admin_notification_campaigns`
+- `admin_notification_deliveries`
 
 ## Supabase: Tablas Usadas Por El Cliente
 
 El cliente referencia estas tablas directamente:
 
+- `burger_wishlist`
+- `burgers`
+- `entry_drafts`
 - `entries`
 - `entry_bookmarks`
+- `entry_comments`
 - `entry_likes`
+- `entry_reports`
 - `exchange_rates`
 - `follows`
 - `group_invitations`
 - `group_members`
 - `groups`
+- `monthly_frame_results`
 - `profiles`
-
-Tambien se usan tablas relacionadas en selects embebidos:
-
+- `notifications`
+- `notification_preferences`
+- `push_subscriptions`
+- `admin_notification_campaigns`
+- `admin_notification_deliveries`
 - `restaurants`
-- `burgers`
+- `user_feature_announcements`
 
-Y hay flujo de reportes usando:
-
-- `entry_reports`
+Algunas de estas tablas tambien se usan como relaciones embebidas en selects, especialmente `restaurants` y `burgers`.
 
 Si estas tablas existen en Supabase, sus policies deben considerarse parte critica de la seguridad.
 
@@ -403,7 +663,8 @@ Seguridad:
 
 Buckets usados:
 
-- `food-photos`: fotos de entradas.
+- `food-photos`: fotos de entradas publicadas y fotos temporales de borradores.
+- `entry-extra-photos`: fotos adicionales de entradas y borradores con acceso mediante URL firmada.
 - `avatars`: avatares de usuario.
 
 Operaciones:
@@ -466,14 +727,17 @@ Antes de ejecutar el SQL en produccion, actualizar los valores de `eur_rates` co
 
 ## Realtime
 
-El feed y dashboard usan canales Supabase:
+El feed, dashboard, grupos, follows, perfil y la bandeja de notificaciones usan canales Supabase:
 
 - `supabase.channel(...)`
-- `postgres_changes` sobre `entries`
+- `postgres_changes` sobre `entries`, `groups`, `group_members`, `group_invitations`, `follows` y `notifications`
 
 Uso:
 
 - Refrescar feed cuando cambian entradas.
+- Refrescar grupos e invitaciones cuando cambia la membresia o las invitaciones.
+- Refrescar contadores/listas de follows cuando cambian relaciones entre usuarios.
+- Refrescar el indicador de notificaciones cuando se inserta un aviso para el usuario actual.
 - Evitar refrescos excesivos con throttling local.
 
 Seguridad:
@@ -542,6 +806,7 @@ Convenciones:
 - Prefijo `bw-` para clases.
 - No usar Bootstrap.
 - Reutilizar componentes comunes (`AppShell`, `PageHeader`, `ModalBase`, `ConfirmDialog`, `UserAvatar`, etc.).
+- Usar `LoadingSpinner` de `components/common` para cargas y acciones en curso, reutilizando el anillo `bw-loader-spinner`: centrado en contenido, `inline` en botones y `large` en overlays. Las etiquetas traducidas permanecen disponibles para lectores de pantalla, sin texto de carga visible. Los colores siguen el tema y la animacion respeta `prefers-reduced-motion`. Los skeletons existentes siguen reservando espacio para posts y estadisticas.
 - Los modales usan `.bw-modal-backdrop` con `z-index: 100`.
 - El visor de foto usa `.bw-photo-viewer-backdrop` con `z-index: 120` para aparecer sobre modales.
 
@@ -591,6 +856,7 @@ Variables necesarias en produccion:
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
 - `VITE_HEART_AVATAR` si se quiere activar el flag
+- `VITE_VAPID_PUBLIC_KEY` con la misma clave publica configurada en los secrets de la Edge Function
 
 No configurar claves privadas en variables `VITE_*`.
 
@@ -639,6 +905,10 @@ No son SQL final del proyecto, solo criterios que deberian existir:
 - `entries.update/delete`: solo propietario o admin.
 - `profiles.update`: solo `id = auth.uid()` para campos editables.
 - `entry_likes` y `entry_bookmarks`: `user_id = auth.uid()`.
+- `entry_drafts`: cada usuario solo puede leer, crear, actualizar y eliminar su único borrador.
+- `notifications`: cada usuario solo puede leer, marcar como leidas o borrar las suyas; no puede crear avisos directamente.
+- `notification_preferences`: cada usuario solo puede gestionar sus propias preferencias.
+- `push_subscriptions`: el cliente solo registra y elimina su dispositivo mediante RPC autenticadas.
 - `group_invitations`: invitado solo puede ver/aceptar sus invitaciones; owner/admin del grupo puede crear invitaciones.
 - Storage `avatars`: usuario solo puede escribir en su prefijo.
 - Storage `food-photos`: usuario solo puede subir fotos asociadas a sus propias entradas o a su prefijo.

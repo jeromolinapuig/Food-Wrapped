@@ -7,6 +7,7 @@ import type { TFunction } from 'i18next';
 import { supabase } from '../../lib/supabaseClient';
 import { whereNotDeleted } from '../../lib/whereNotDeleted';
 import { usePreferences } from '../../context/PreferencesContext';
+import { LoadingSpinner } from '../common/LoadingSpinner';
 import './WrappedPreviewPage.css';
 
 type WrappedPreviewPageProps = {
@@ -350,9 +351,9 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
 
   const typeRows = useMemo(() => {
     const rows = [
-      { key: 'beef' as const, label: t('wrapped.typeBeef'), icon: '/meat.png', value: stats.types.beef },
-      { key: 'chicken' as const, label: t('wrapped.typeChicken'), icon: '/chicken-leg.png', value: stats.types.chicken },
-      { key: 'vegan' as const, label: t('wrapped.typeVegan'), icon: '/plant.png', value: stats.types.vegan },
+      { key: 'beef' as const, label: t('wrapped.typeBeef'), icon: '/meat.webp', value: stats.types.beef },
+      { key: 'chicken' as const, label: t('wrapped.typeChicken'), icon: '/chicken-leg.webp', value: stats.types.chicken },
+      { key: 'vegan' as const, label: t('wrapped.typeVegan'), icon: '/plant.webp', value: stats.types.vegan },
       { key: 'other' as const, label: t('wrapped.typeOther'), icon: '/question-mark.png', value: stats.types.other },
     ];
     return rows.sort((a, b) => b.value - a.value);
@@ -397,6 +398,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
         { id: 'burgers', tone: 'coral' },
         { id: 'favorite', tone: 'gold' },
         { id: 'spent', tone: 'mint' },
+        { id: 'types', tone: 'gold' },
       ];
       if (stats.restaurantHighlight) nextSlides.push({ id: 'restaurant', tone: 'ink' });
       if (stats.monthHighlight) nextSlides.push({ id: 'month', tone: 'coral' });
@@ -414,19 +416,37 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
   );
 
   useEffect(() => {
-    if (slides[activeIndex]?.id === 'summary') return;
+    if (loading || error || slides[activeIndex]?.id === 'summary') return;
     const timeoutId = window.setTimeout(() => {
       setActiveIndex((current) => (current + 1) % slides.length);
     }, SLIDE_DURATION_MS);
     return () => window.clearTimeout(timeoutId);
-  }, [activeIndex, slides]);
+  }, [activeIndex, error, loading, slides]);
 
   const goPrevious = () => setActiveIndex((current) => current === 0 ? slides.length - 1 : current - 1);
   const goNext = () => setActiveIndex((current) => current === slides.length - 1 ? current : current + 1);
-  const activeSlide = slides[activeIndex];
+  const activeSlide = slides[activeIndex] ?? slides[0];
   const isFinalSlide = activeSlide.id === 'summary';
   const animatedSpent = useAnimatedNumber(stats.totalSpent);
   const maxTypeCount = Math.max(...typeRows.map((row) => row.value), 1);
+  const closeButton = (
+    <button type="button" className="bw-wrapped-close" onClick={() => navigate('/more')}
+      aria-label={t('wrapped.close')}>
+      <Close />
+    </button>
+  );
+
+  if (loading || error) {
+    return (
+      <main className="bw-wrapped-page bw-wrapped-tone-coral">
+        {closeButton}
+        <section className="bw-wrapped-slide">
+          {loading ? <LoadingSpinner large label={t('wrapped.loading')} />
+            : <p className="bw-wrapped-status is-error" role="alert">{t('wrapped.error')}</p>}
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className={`bw-wrapped-page bw-wrapped-tone-${activeSlide.tone}`}>
@@ -441,14 +461,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
         ))}
       </div>
 
-      <button
-        type="button"
-        className="bw-wrapped-close"
-        onClick={() => navigate('/')}
-        aria-label={t('wrapped.close')}
-      >
-        <Close />
-      </button>
+      {closeButton}
 
       <button
         type="button"
@@ -684,7 +697,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
         {activeSlide.id === 'summary' && (
           <article className="bw-wrapped-summary-card" aria-label={t('wrapped.summaryTitle', { year })}>
             <div className="bw-wrapped-summary-pattern" aria-hidden="true">
-              <span>2026</span>
+              <span>{year}</span>
               <span>BURGERS</span>
             </div>
             <div className="bw-wrapped-summary-collage" aria-hidden="true">
@@ -767,8 +780,6 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
           </article>
         )}
 
-        {loading && <p className="bw-wrapped-status">{t('wrapped.loading')}</p>}
-        {error && <p className="bw-wrapped-status is-error">{t('wrapped.error')}</p>}
       </section>
     </main>
   );

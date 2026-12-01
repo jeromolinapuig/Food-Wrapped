@@ -1,15 +1,22 @@
 import {
   Bookmark,
   ChatBubbleOutline,
+  CheckCircleOutline,
+  ChevronRight,
   Delete,
   Edit,
   Favorite,
   FavoriteBorder,
+  Image,
+  Link,
   MoreVert,
+  OpenInFull,
+  PlaylistAdd,
   Share,
   Star,
   StarBorder,
   StarHalf,
+  StorefrontOutlined,
 } from '@mui/icons-material';
 import { IconButton, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/material';
 import { useState, type MouseEvent } from 'react';
@@ -19,6 +26,8 @@ import { UserAvatar } from '../common/UserAvatar';
 import { EntryComments } from '../Comments/EntryComments';
 import type { CommentMode, EntryComment } from '../Comments/types';
 import type { FeedEntry } from './types';
+import { PostPhotoGallery } from './PostPhotoGallery';
+import type { BurgerWishlistStatus } from './useBurgerWishlist';
 import { usePreferences } from '../../context/PreferencesContext';
 import { downloadEntryPostImage } from '../../utils/downloadEntryPostImage';
 
@@ -36,6 +45,10 @@ type FeedEntryCardProps = {
   isSavePending: boolean;
   onToggleLike: (entryId: string) => void;
   onToggleSave: (entryId: string) => void;
+  burgerStatus?: BurgerWishlistStatus | null;
+  isBurgerActionPending?: boolean;
+  onToggleWantToTry?: (entry: FeedEntry) => void;
+  onOpenTriedModal?: (entry: FeedEntry) => void;
   onOpenProfile?: (userId: string) => void;
   onOpenEntry?: (entryId: string) => void;
   onEditEntry?: (entry: FeedEntry) => void;
@@ -73,6 +86,10 @@ export function FeedEntryCard({
   isSavePending,
   onToggleLike,
   onToggleSave,
+  burgerStatus,
+  isBurgerActionPending = false,
+  onToggleWantToTry,
+  onOpenTriedModal,
   onOpenProfile,
   onOpenEntry,
   onEditEntry,
@@ -92,6 +109,7 @@ export function FeedEntryCard({
   onRequestDeleteComment,
 }: Readonly<FeedEntryCardProps>) {
   const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLElement | null>(null);
+  const [shareAnchorEl, setShareAnchorEl] = useState<HTMLElement | null>(null);
   const [isDownloadPending, setIsDownloadPending] = useState(false);
   const navigate = useNavigate();
   const date = new Date(entry.datetime);
@@ -119,15 +137,33 @@ export function FeedEntryCard({
   const actionLockLabel = isReadOnly ? t('feed.lockAction') : undefined;
   const canOpenRestaurant = !isHomemade && Boolean(entry.restaurantId && entry.restaurantName);
   const hasPhoto = Boolean(entry.photoUrl);
-  const canSharePost = hasPhoto && isSelf;
+  const photoUrl = entry.photoUrl;
+  const photoAlt = entry.burgerName ?? entry.restaurantName ?? t('common.viewPhoto');
+  const cover = photoUrl && (
+    <button type="button" className="bw-feed-photo" onClick={() => onPreviewPhoto(photoUrl)}
+      aria-label={t('common.viewPhoto')}>
+      <img src={photoUrl} alt={photoAlt} draggable={false} loading="lazy" />
+      <span className="bw-feed-photo-affordance" aria-hidden="true">
+        <OpenInFull fontSize="small" />
+      </span>
+    </button>
+  );
+  const canSharePost = !adminMode;
+  const canSharePhoto = hasPhoto && isSelf;
   const canReport = Boolean(viewerId && !isSelf && !adminMode && onReportEntry);
   const canComment = !adminMode;
   const canModerateComments = adminMode;
   const isMenuOpen = Boolean(menuAnchorEl);
+  const isShareMenuOpen = Boolean(shareAnchorEl);
+  const canUseBurgerActions =
+    Boolean(viewerId && !isSelf && !adminMode && !isHomemade && entry.restaurantId && entry.burgerId);
+  const shouldHideTriedActions = Boolean(burgerStatus?.tried && burgerStatus.hasOwnPost);
+  const triedRatingLabel = burgerStatus?.rating != null ? ` · ${burgerStatus.rating.toFixed(1)}` : '';
   const handleOpenRestaurant = () => {
     if (!entry.restaurantId || !entry.restaurantName) return;
-    navigate('/restaurants', {
+    navigate('/search', {
       state: {
+        activeSearchTab: 'restaurants',
         selectedRestaurantId: entry.restaurantId,
         selectedRestaurantName: entry.restaurantName,
       },
@@ -139,14 +175,42 @@ export function FeedEntryCard({
   const handleCloseMenu = () => {
     setMenuAnchorEl(null);
   };
+  const handleOpenShareMenu = (event: MouseEvent<HTMLElement>) => {
+    setShareAnchorEl(event.currentTarget);
+  };
+  const handleCloseShareMenu = () => {
+    setShareAnchorEl(null);
+  };
   const handleToggleSaveFromMenu = () => {
     handleCloseMenu();
     onToggleSave(entry.id);
   };
-  const handleSharePost = async () => {
-    handleCloseMenu();
+  const getPostShareUrl = () => `${window.location.origin}/posts/${entry.id}`;
+  const handleShareLink = async () => {
+    handleCloseShareMenu();
     if (!canSharePost) return;
-    if (isDownloadPending) return;
+    const url = getPostShareUrl();
+    const shareData = {
+      title: t('feed.sharePost', { defaultValue: 'Share post' }),
+      url,
+    };
+    try {
+      await navigator.clipboard?.writeText(url);
+    } catch (error) {
+      console.error('Error copying post link', error);
+    }
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      }
+    } catch (error) {
+      console.error('Error sharing post link', error);
+    }
+  };
+  const handleSharePhoto = async () => {
+    handleCloseShareMenu();
+    if (!canSharePost) return;
+    if (!canSharePhoto || isDownloadPending) return;
     setIsDownloadPending(true);
     try {
       await downloadEntryPostImage({
@@ -157,7 +221,7 @@ export function FeedEntryCard({
         notes: entry.additionalNotes,
       });
     } catch (error) {
-      console.error('Error downloading post image', error);
+      console.error('Error sharing post image', error);
     } finally {
       setIsDownloadPending(false);
     }
@@ -185,6 +249,7 @@ export function FeedEntryCard({
               type="button"
               className="bw-feed-user as-button"
               onClick={() => onOpenProfile?.(entry.userId)}
+              aria-label={t('feed.viewProfile', { name })}
             >
               <UserAvatar
                 avatarUrl={entry.avatarUrl}
@@ -239,18 +304,6 @@ export function FeedEntryCard({
                   </ListItemText>
                 </MenuItem>
               )}
-              {canSharePost && (
-                <MenuItem onClick={() => void handleSharePost()} disabled={isDownloadPending}>
-                  <ListItemIcon>
-                    <Share fontSize="small" />
-                  </ListItemIcon>
-                  <ListItemText>
-                    {isDownloadPending
-                      ? t('feed.sharingPost', { defaultValue: 'Sharing post...' })
-                      : t('feed.sharePost', { defaultValue: 'Share post' })}
-                  </ListItemText>
-                </MenuItem>
-              )}
               {canAdminEdit && (
                 <>
                   <MenuItem
@@ -280,7 +333,7 @@ export function FeedEntryCard({
             <div className="bw-history-restaurant">
               {isHomemade ? (
                 <span className="bw-feed-homemade">
-                  <img src="/homemade.png" alt="Casera" className="bw-feed-homemade-icon" />
+                  <img src="/homemade-96.png" alt="Casera" className="bw-feed-homemade-icon" />
                   <span>{restaurantLabel}</span>
                 </span>
               ) : canOpenRestaurant ? (
@@ -288,8 +341,11 @@ export function FeedEntryCard({
                   type="button"
                   className="bw-feed-restaurant-link"
                   onClick={handleOpenRestaurant}
+                  aria-label={t('feed.viewRestaurant', { name: restaurantLabel })}
                 >
-                  {restaurantLabel}
+                  <StorefrontOutlined className="bw-feed-restaurant-icon" fontSize="small" />
+                  <span>{restaurantLabel}</span>
+                  <ChevronRight className="bw-feed-interactive-chevron" fontSize="small" />
                 </button>
               ) : (
                 restaurantLabel
@@ -300,25 +356,69 @@ export function FeedEntryCard({
             )}
           </div>
 
-          {entry.photoUrl && (
-            <button
-              type="button"
-              className="bw-feed-photo"
-              onClick={() => entry.photoUrl && onPreviewPhoto(entry.photoUrl)}
-            >
-              <img
-                src={entry.photoUrl}
-                alt={entry.burgerName ?? entry.restaurantName ?? t('common.viewPhoto')}
-                loading="lazy"
-              />
-            </button>
-          )}
+          {entry.extraPhotoPaths?.length ? (
+            <PostPhotoGallery
+              key={JSON.stringify([entry.id, viewerId, entry.photoUrl, entry.extraPhotoPaths])}
+              cover={cover}
+              paths={entry.extraPhotoPaths}
+              alt={photoAlt}
+              onOpen={onPreviewPhoto}
+            />
+          ) : cover}
 
           {entry.additionalNotes && (
             <p className="bw-feed-notes">{entry.additionalNotes}</p>
           )}
           {isHomemade && entry.ingredients && (
             <p className="bw-feed-ingredients">{t('feed.ingredients')}: {entry.ingredients}</p>
+          )}
+
+          {canUseBurgerActions && !shouldHideTriedActions && (
+            <div className="bw-feed-burger-actions">
+              {burgerStatus?.tried ? (
+                <>
+                  <span className="bw-feed-burger-status is-tried">
+                    <CheckCircleOutline fontSize="small" />
+                    {t('burgerWishlist.triedBadge')}{triedRatingLabel}
+                  </span>
+                  <button
+                    type="button"
+                    className="bw-feed-burger-action"
+                    onClick={() => onOpenTriedModal?.(entry)}
+                    disabled={isReadOnly || isBurgerActionPending}
+                  >
+                    <CheckCircleOutline fontSize="small" />
+                    <span>{t('burgerWishlist.editTried')}</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className={`bw-feed-burger-action ${burgerStatus?.wanted ? 'is-active' : ''}`}
+                    onClick={() => onToggleWantToTry?.(entry)}
+                    disabled={isReadOnly || isBurgerActionPending}
+                    aria-pressed={Boolean(burgerStatus?.wanted)}
+                  >
+                    <PlaylistAdd fontSize="small" />
+                    <span>
+                      {burgerStatus?.wanted
+                        ? t('burgerWishlist.inWishlist')
+                        : t('burgerWishlist.wantToTry')}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="bw-feed-burger-action"
+                    onClick={() => onOpenTriedModal?.(entry)}
+                    disabled={isReadOnly || isBurgerActionPending}
+                  >
+                    <CheckCircleOutline fontSize="small" />
+                    <span>{t('burgerWishlist.triedAction')}</span>
+                  </button>
+                </>
+              )}
+            </div>
           )}
 
           <div className="bw-feed-footer">
@@ -369,6 +469,49 @@ export function FeedEntryCard({
                         {commentCount > 0 && <span className="bw-feed-action-count">{commentCount}</span>}
                       </button>
                     )}
+                    {canSharePost && (
+                      <>
+                        <button
+                          type="button"
+                          className="bw-feed-action"
+                          onClick={handleOpenShareMenu}
+                          title={t('feed.sharePost', { defaultValue: 'Share post' })}
+                          aria-label={t('feed.sharePost', { defaultValue: 'Share post' })}
+                          aria-haspopup="menu"
+                          aria-expanded={isShareMenuOpen ? 'true' : undefined}
+                        >
+                          <Share fontSize="small" />
+                        </button>
+                        <Menu
+                          anchorEl={shareAnchorEl}
+                          open={isShareMenuOpen}
+                          onClose={handleCloseShareMenu}
+                          anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                          transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+                        >
+                          <MenuItem onClick={() => void handleShareLink()}>
+                            <ListItemIcon>
+                              <Link fontSize="small" />
+                            </ListItemIcon>
+                            <ListItemText>
+                              {t('feed.shareLink', { defaultValue: 'Share link' })}
+                            </ListItemText>
+                          </MenuItem>
+                          {canSharePhoto && (
+                            <MenuItem onClick={() => void handleSharePhoto()} disabled={isDownloadPending}>
+                              <ListItemIcon>
+                                <Image fontSize="small" />
+                              </ListItemIcon>
+                              <ListItemText>
+                                {isDownloadPending
+                                  ? t('feed.sharingPost', { defaultValue: 'Sharing post...' })
+                                  : t('feed.sharePhoto', { defaultValue: 'Share photo' })}
+                              </ListItemText>
+                            </MenuItem>
+                          )}
+                        </Menu>
+                      </>
+                    )}
                   </div>
                 ) : null}
               </div>
@@ -379,15 +522,19 @@ export function FeedEntryCard({
                 {canEdit && !adminMode && (
                   <div className="bw-history-actions">
                     <button
+                      type="button"
                       className="bw-icon-button"
-                      title="Editar entrada"
+                      title={t('common.edit')}
+                      aria-label={t('common.edit')}
                       onClick={() => onEditEntry?.(entry)}
                     >
                       <Edit fontSize="small" />
                     </button>
                     <button
+                      type="button"
                       className="bw-icon-button bw-icon-danger"
-                      title="Eliminar entrada"
+                      title={t('common.delete')}
+                      aria-label={t('common.delete')}
                       onClick={() => onDeleteEntry?.(entry)}
                     >
                       <Delete fontSize="small" />

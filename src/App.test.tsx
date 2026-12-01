@@ -50,10 +50,15 @@ vi.mock('./components/ProfilePage/ProfilePage', () => ({ ProfilePage: () => <div
 vi.mock('./components/PrivacyPage/PrivacyPage', () => ({ PrivacyPage: () => <div>privacy-page</div> }));
 vi.mock('./components/UserDashboardPage/UserDashboardPage', () => ({ UserDashboardPage: () => <div>user-dashboard-page</div> }));
 vi.mock('./components/AdminReportsPage/AdminReportsPage', () => ({ AdminReportsPage: () => <div>admin-reports-page</div> }));
+vi.mock('./components/AdminNotificationsPage/AdminNotificationsPage', () => ({ AdminNotificationsPage: () => <div>admin-notifications-page</div> }));
 vi.mock('./components/SavedPostsPage/SavedPostsPage', () => ({ SavedPostsPage: () => <div>saved-posts-page</div> }));
+vi.mock('./components/BurgerWishlistPage/BurgerWishlistPage', () => ({ BurgerWishlistPage: () => <div>burger-wishlist-page</div> }));
 vi.mock('./components/PostPage/PostPage', () => ({ PostPage: () => <div>post-page</div> }));
-vi.mock('./components/RestaurantSearchPage/RestaurantSearchPage', () => ({ RestaurantSearchPage: () => <div>restaurant-search-page</div> }));
+vi.mock('./components/SearchPage/SearchPage', () => ({ SearchPage: () => <div>search-page</div> }));
 vi.mock('./components/MyTopBurgersPage/MyTopBurgersPage', () => ({ MyTopBurgersPage: () => <div>my-top-burgers-page</div> }));
+vi.mock('./components/MorePage/MorePage', () => ({ MorePage: () => <div>more-page</div> }));
+vi.mock('./components/PushNotifications/PushNotificationPrompt', () => ({ PushNotificationPrompt: () => null }));
+vi.mock('./components/FeatureAnnouncementModal/FeatureAnnouncementModal', () => ({ FeatureAnnouncementModal: () => null }));
 vi.mock('./components/common/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock('./components/common/PageHeader', () => ({ PageHeader: ({ title }: { title: ReactNode }) => <h1>{title}</h1> }));
 vi.mock('./components/common/LockedPlaceholders', () => ({
@@ -72,18 +77,26 @@ vi.mock('./components/common/LoginOverlay', () => ({
 
 const mockProfileQuery = () => {
   const single = vi.fn(async () => ({ data: { username: 'tester' }, error: null }));
-  const secondEq = vi.fn(() => ({ single }));
-  const firstEq = vi.fn(() => ({ eq: secondEq, single }));
-  const select = vi.fn(() => ({ eq: firstEq }));
+  const maybeSingle = vi.fn(async () => ({ data: null, error: null }));
+  const query = {
+    eq: vi.fn(() => query),
+    single,
+    maybeSingle,
+  };
+  const select = vi.fn(() => query);
 
   supabaseMock.from.mockImplementation(() => ({ select }));
 };
 
 const mockProfileQueryWithUsername = (username: string | null) => {
   const single = vi.fn(async () => ({ data: { username }, error: null }));
-  const secondEq = vi.fn(() => ({ single }));
-  const firstEq = vi.fn(() => ({ eq: secondEq, single }));
-  const select = vi.fn(() => ({ eq: firstEq }));
+  const maybeSingle = vi.fn(async () => ({ data: null, error: null }));
+  const query = {
+    eq: vi.fn(() => query),
+    single,
+    maybeSingle,
+  };
+  const select = vi.fn(() => query);
 
   supabaseMock.from.mockImplementation(() => ({ select }));
 };
@@ -106,6 +119,11 @@ beforeEach(() => {
 });
 
 describe('App functional flows', () => {
+  it.each(['/en', '/en/', '/ja/', '/es/'])('renders the localized landing at %s', async path => {
+    renderAppAt(path);
+    expect(await screen.findByText('landing-page')).toBeInTheDocument();
+  });
+
   it('shows landing when user is logged out', async () => {
     renderAppAt('/');
 

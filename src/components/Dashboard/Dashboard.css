@@ -18,6 +18,296 @@
   margin-bottom: 16px;
 }
 
+.bw-annual-summary {
+  margin-bottom: 16px;
+}
+
+.bw-annual-summary-desktop-title {
+  display: none;
+}
+
+.bw-dashboard-year-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: var(--bw-text);
+}
+
+.bw-dashboard-year-navigation .bw-icon-button {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 26px;
+}
+
+.bw-dashboard-year-navigation .bw-icon-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.bw-annual-summary-status,
+.bw-dashboard-summary-message {
+  color: var(--bw-text-muted);
+  font-size: 13px;
+}
+
+.bw-dashboard-summary-message {
+  margin: 0 0 12px;
+}
+
+.bw-annual-summary-toggle {
+  width: 100%;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  color: var(--bw-text);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  transform-origin: center top;
+  animation: bw-premium-pop-in 360ms cubic-bezier(0.2, 1.45, 0.34, 1) both;
+  transition: transform 160ms ease, box-shadow 180ms ease;
+}
+
+.bw-annual-summary-toggle:active {
+  transform: scale(0.985);
+}
+
+.bw-annual-summary-title {
+  font-weight: 900;
+}
+
+.bw-annual-summary-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.bw-annual-summary-metric {
+  min-width: 0;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 16px;
+  background: var(--bw-card-bg);
+  padding: 9px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.bw-annual-summary-metric-value {
+  max-width: 100%;
+  color: var(--bw-text);
+  font-size: 16px;
+  font-weight: 950;
+  line-height: 1.05;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bw-annual-summary-metric-label {
+  max-width: 100%;
+  color: var(--bw-text-muted);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.bw-annual-summary-favorite {
+  color: var(--bw-text-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.bw-annual-summary-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--bw-accent);
+  font-size: 13px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.bw-annual-summary-chevron {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.bw-annual-summary-toggle[aria-expanded='true'] .bw-annual-summary-chevron {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.bw-annual-summary-content {
+  display: none;
+}
+
+.bw-annual-summary-content.is-expanded {
+  display: block;
+  animation: bw-premium-rise-in 440ms cubic-bezier(0.2, 1.42, 0.34, 1) both;
+}
+
+.bw-annual-summary-collapse-button {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 18px;
+  background: var(--bw-surface);
+  color: var(--bw-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  transform-origin: center top;
+  animation: bw-premium-pop-in 360ms 80ms cubic-bezier(0.2, 1.45, 0.34, 1) both;
+  transition: transform 160ms ease, box-shadow 180ms ease;
+}
+
+.bw-annual-summary-collapse-button:active {
+  transform: scale(0.985);
+}
+
+.bw-annual-summary-collapse-button .bw-annual-summary-chevron {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.bw-burger-calendar-home {
+  margin-bottom: 16px;
+}
+
+.bw-burger-calendar-home-card {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+
+.bw-burger-calendar-home-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--bw-accent-soft);
+  color: var(--bw-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bw-burger-calendar-home-icon-shape {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-radius: 5px;
+}
+
+.bw-burger-calendar-home-icon-shape::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 4px;
+  border-top: 2px solid currentColor;
+}
+
+.bw-burger-calendar-home-icon-shape::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: -5px;
+  width: 8px;
+  height: 5px;
+  border-left: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+}
+
+.bw-burger-calendar-home-body h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.bw-burger-calendar-home-body p {
+  margin: 0;
+  color: var(--bw-text-muted);
+  font-size: 13px;
+}
+
+.bw-burger-calendar-home-card .bw-btn {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+
+.bw-annual-summary-content.is-expanded .bw-stats-grid {
+  animation: bw-premium-rise-in 420ms 60ms cubic-bezier(0.2, 1.42, 0.34, 1) both;
+}
+
+.bw-annual-summary-content.is-expanded .bw-dashboard-row {
+  animation: bw-premium-rise-in 440ms 120ms cubic-bezier(0.2, 1.42, 0.34, 1) both;
+}
+
+@keyframes bw-premium-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.018);
+  }
+  78% {
+    transform: translateY(-1px) scale(0.996);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes bw-premium-rise-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+  56% {
+    opacity: 1;
+    transform: translateY(3px) scale(1.012);
+  }
+  78% {
+    transform: translateY(-1px) scale(0.998);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bw-annual-summary-toggle,
+  .bw-annual-summary-content.is-expanded,
+  .bw-annual-summary-collapse-button,
+  .bw-annual-summary-content.is-expanded .bw-stats-grid,
+  .bw-annual-summary-content.is-expanded .bw-dashboard-row {
+    animation: none;
+    transition: none;
+  }
+}
+
 .bw-burger-types {
   margin-bottom: 0;
 }
@@ -103,36 +393,77 @@
   margin-bottom: 16px;
 }
 
-.bw-dashboard-top-link {
-  margin-bottom: 16px;
+@property --bw-annual-summary-beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
 }
 
-.bw-dashboard-top-link-button {
+.bw-annual-summary-beam {
+  --beam-inner-opacity: 1.25;
+  --beam-bloom-opacity: 0;
+  --beam-stroke-opacity: 1.8;
   width: 100%;
-  min-height: 48px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 18px;
-  background: var(--bw-surface);
-  color: var(--bw-text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  font-weight: 800;
-  cursor: pointer;
 }
 
-.bw-dashboard-top-link-button:not(:disabled):hover {
-  border-color: var(--bw-accent);
-  background: var(--bw-accent-soft);
-  transform: translateY(-1px);
+.bw-annual-summary-beam[data-beam][data-active]::after,
+.bw-annual-summary-beam[data-beam][data-fading]::after {
+  background: conic-gradient(
+    from var(--bw-annual-summary-beam-angle),
+    transparent 0deg,
+    transparent 205deg,
+    rgba(101, 220, 255, 0) 218deg,
+    #65dcff 248deg,
+    var(--bw-accent) 282deg,
+    #8a7cff 316deg,
+    rgba(138, 124, 255, 0) 348deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  filter: drop-shadow(0 0 3px var(--bw-accent));
+  animation: bw-annual-summary-beam-spin 8s linear infinite;
 }
 
-.bw-dashboard-top-link-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--bw-accent);
+.bw-annual-summary-beam[data-beam][data-active]::before,
+.bw-annual-summary-beam[data-beam][data-fading]::before {
+  padding: 1px;
+  background: conic-gradient(
+    from var(--bw-annual-summary-beam-angle),
+    transparent 0deg,
+    transparent 205deg,
+    rgba(101, 220, 255, 0) 218deg,
+    rgba(101, 220, 255, 0.72) 248deg,
+    rgba(255, 59, 141, 0.68) 282deg,
+    rgba(138, 124, 255, 0.62) 316deg,
+    rgba(138, 124, 255, 0) 348deg,
+    transparent 360deg
+  );
+  box-shadow: none;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  filter: blur(8px);
+  animation: bw-annual-summary-beam-spin 8s linear infinite;
+}
+
+@keyframes bw-annual-summary-beam-spin {
+  to {
+    --bw-annual-summary-beam-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bw-annual-summary-beam,
+  .bw-annual-summary-beam::before,
+  .bw-annual-summary-beam::after,
+  .bw-annual-summary-beam [data-beam-bloom] {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .bw-dashboard-filter-carousel {
@@ -238,37 +569,12 @@
   min-width: 210px;
   max-width: min(280px, calc(100vw - 32px));
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
   padding: 6px;
   border-radius: 18px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   background: var(--bw-surface);
   color: var(--bw-text);
   box-shadow: 0 18px 38px rgba(0, 0, 0, 0.18);
-}
-
-.bw-dashboard-multiselect-menu::-webkit-scrollbar {
-  width: 8px;
-}
-
-.bw-dashboard-multiselect-menu::-webkit-scrollbar-track {
-  background: transparent;
-  margin: 10px 0;
-}
-
-.bw-dashboard-multiselect-menu::-webkit-scrollbar-thumb {
-  min-height: 44px;
-  border-radius: 999px;
-  background: rgba(122, 126, 146, 0.46);
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-.bw-dashboard-multiselect-menu::-webkit-scrollbar-thumb:hover {
-  background: rgba(122, 126, 146, 0.68);
-  border: 2px solid transparent;
-  background-clip: padding-box;
 }
 
 .bw-dashboard-multiselect-option {
@@ -361,7 +667,9 @@
   display: block;
 }
 
-:root[data-theme='dark'] .bw-dashboard-top-link-button,
+:root[data-theme='dark'] .bw-annual-summary-toggle,
+:root[data-theme='dark'] .bw-annual-summary-collapse-button,
+:root[data-theme='dark'] .bw-annual-summary-metric,
 :root[data-theme='dark'] .bw-dashboard-multiselect-trigger,
 :root[data-theme='dark'] .bw-dashboard-multiselect-menu,
 :root[data-theme='dark'] .bw-dashboard-multiselect-check,
@@ -401,31 +709,19 @@
 }
 
 :root[data-theme='dark'] .bw-dashboard-multiselect-menu {
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
   box-shadow: 0 20px 42px rgba(0, 0, 0, 0.42);
-}
-
-:root[data-theme='dark'] .bw-dashboard-multiselect-menu::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-:root[data-theme='dark'] .bw-dashboard-multiselect-menu::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.34);
-  border: 2px solid transparent;
-  background-clip: padding-box;
 }
 
 
 .bw-fab-wrapper {
   position: fixed;
-  right: max(16px, calc((100vw - var(--bw-mobile-shell-max)) / 2 + 16px));
+  left: 50%;
   bottom: 90px;
   z-index: 62;
   display: flex;
   justify-content: flex-end;
   width: auto;
+  transform: translateX(-50%);
   pointer-events: none;
 }
 
@@ -543,6 +839,29 @@
 }
 
 @media (min-width: 900px) {
+  .bw-annual-summary-desktop-title {
+    display: block;
+    margin: 0 0 12px;
+    font-size: 18px;
+  }
+  .bw-annual-summary-beam {
+    display: none;
+  }
+
+  .bw-annual-summary-toggle {
+    display: none;
+  }
+
+  .bw-annual-summary-collapse-button {
+    display: none;
+  }
+
+  .bw-annual-summary-content,
+  .bw-annual-summary-content.is-expanded {
+    display: block;
+    margin-top: 0;
+  }
+
   .bw-stats-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
@@ -551,6 +870,20 @@
   .bw-dashboard-row {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: 16px;
+  }
+
+  .bw-burger-calendar-home-card {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 14px;
+  }
+
+  .bw-burger-calendar-home-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .bw-burger-calendar-home-card .bw-btn {
+    grid-column: auto;
   }
 
   .bw-dashboard-filter-carousel {
@@ -568,8 +901,10 @@
   }
 
   .bw-fab-wrapper {
+    left: auto;
     right: 32px;
     bottom: 32px;
+    transform: none;
   }
 
   .bw-fab {
