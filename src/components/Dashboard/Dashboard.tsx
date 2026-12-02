@@ -2,6 +2,7 @@ import { LoadingSpinner } from '../common/LoadingSpinner';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ADD_ENTRY_NOTIFICATION_TARGET } from '../../constants/notificationTargets';
+import { isAnnualWrappedEnabled } from '../../constants/featureFlags';
 import type { Session } from '@supabase/supabase-js';
 import { EmojiEvents, Euro, House, LunchDining, Notifications, Star } from '@mui/icons-material';
 import { supabase } from '../../lib/supabaseClient';
@@ -911,10 +912,24 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
             </section>
           </AnnualSummaryCollapse>
 
-          <BurgerCalendarHomeCard
-            burgerDaysThisMonth={burgerDaysThisMonth}
-            onOpen={() => navigate('/burger-calendar')}
-          />
+          {isAnnualWrappedEnabled() ? (
+            <section className="bw-card bw-dashboard-wrapped-card" aria-labelledby="bw-dashboard-wrapped-title">
+              <div>
+                <h2 id="bw-dashboard-wrapped-title">{t('wrapped.burgersKicker', { year: new Date().getFullYear() })}</h2>
+                <p className="bw-dashboard-wrapped-description">{t('wrapped.moreDescription')}</p>
+                <button type="button" className="bw-btn bw-dashboard-wrapped-cta"
+                  onClick={() => navigate('/wrapped', { state: { returnTo: '/' } })}>
+                  {t('wrapped.homeCta')} <span aria-hidden="true">→</span>
+                </button>
+              </div>
+              <span className="bw-dashboard-wrapped-icon" aria-hidden="true"><LunchDining /></span>
+            </section>
+          ) : (
+            <BurgerCalendarHomeCard
+              burgerDaysThisMonth={burgerDaysThisMonth}
+              onOpen={() => navigate('/burger-calendar')}
+            />
+          )}
 
           <section className="bw-history">
             <div

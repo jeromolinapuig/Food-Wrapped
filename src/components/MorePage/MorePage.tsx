@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient';
+import { isAnnualWrappedEnabled } from '../../constants/featureFlags';
 import { useRevalidateOnFocus } from '../../utils/useRevalidateOnFocus';
 import { AppShell } from '../common/AppShell';
 import { PageHeader } from '../common/PageHeader';
@@ -34,15 +35,16 @@ type MoreItem = {
   invitationIndicator?: boolean;
 };
 
+const WRAPPED_ITEM: MoreItem = {
+  key: 'wrapped',
+  titleKey: 'common.wrapped',
+  descriptionKey: 'wrapped.moreDescription',
+  path: '/wrapped',
+  icon: <LunchDining />,
+  badge: 'new',
+};
+
 const PERSONAL_ITEMS: MoreItem[] = [
-  {
-    key: 'wrapped',
-    titleKey: 'common.wrapped',
-    descriptionKey: 'wrapped.moreDescription',
-    path: '/wrapped',
-    icon: <LunchDining />,
-    badge: 'new',
-  },
   {
     key: 'calendar',
     titleKey: 'more.calendarTitle',
@@ -126,6 +128,7 @@ function MoreCard({ item, variant, inviteCount }: Readonly<MoreCardProps>) {
 
 export function MorePage({ session }: Readonly<MorePageProps>) {
   const { t } = useTranslation();
+  const personalItems = isAnnualWrappedEnabled() ? [WRAPPED_ITEM, ...PERSONAL_ITEMS] : PERSONAL_ITEMS;
   const [inviteCount, setInviteCount] = useState(0);
 
   const loadInvites = useCallback(async () => {
@@ -164,7 +167,7 @@ export function MorePage({ session }: Readonly<MorePageProps>) {
         <section className="bw-more-section" aria-labelledby="bw-more-personal-title">
           <h2 id="bw-more-personal-title">{t('more.personalSection')}</h2>
           <div className="bw-more-grid is-personal">
-            {PERSONAL_ITEMS.map((item) => (
+            {personalItems.map((item) => (
               <MoreCard key={item.key} item={item} variant="compact" inviteCount={inviteCount} />
             ))}
           </div>

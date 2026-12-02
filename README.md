@@ -52,6 +52,7 @@ Crear un `.env.local` local, sin subirlo al repositorio:
 VITE_SUPABASE_URL=https://PROJECT_REF.supabase.co
 VITE_SUPABASE_ANON_KEY=PUBLIC_SUPABASE_ANON_KEY
 VITE_HEART_AVATAR=false
+VITE_ANNUAL_WRAPPED_ENABLED=false
 VITE_VAPID_PUBLIC_KEY=PUBLIC_VAPID_KEY
 ```
 
@@ -60,6 +61,7 @@ Variables usadas:
 - `VITE_SUPABASE_URL`: URL publica del proyecto Supabase.
 - `VITE_SUPABASE_ANON_KEY`: clave anon/public de Supabase. Es publica en frontend, por lo que la seguridad debe vivir en RLS y policies.
 - `VITE_HEART_AVATAR`: feature flag opcional. Si es `true`, cambia la forma del avatar a corazon.
+- `VITE_ANNUAL_WRAPPED_ENABLED`: activa el acceso a Wrapped desde Inicio y Mas, y habilita `/wrapped` cuando su valor es `true`. En Inicio, Wrapped sustituye temporalmente al acceso al calendario. El valor por defecto es desactivado.
 - `VITE_VAPID_PUBLIC_KEY`: clave publica VAPID usada por el navegador para crear la suscripcion Web Push.
 
 Seguridad:
@@ -120,7 +122,7 @@ Definidas en `src/App.tsx`.
 | `/burger-calendar` | Calendario personal de hamburguesas    | Autenticado                      |
 | `/restaurants`     | Redireccion legacy a `/search`         | Mixto                            |
 | `/my-top-burgers`  | Ranking personal de hamburguesas       | Autenticado                      |
-| `/wrapped`         | Historias y resumen anual de burgers   | Autenticado                      |
+| `/wrapped`         | Historias y resumen anual de burgers   | Autenticado con el flag activo   |
 | `/login`           | Login/signup/OAuth                     | Publico                          |
 | `/auth`            | Redireccion a `/login`                 | Publico                          |
 | `/privacy`         | Privacidad                             | Publico                          |
@@ -856,6 +858,7 @@ Variables necesarias en produccion:
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
 - `VITE_HEART_AVATAR` si se quiere activar el flag
+- `VITE_ANNUAL_WRAPPED_ENABLED=true` para activar Wrapped. Configurar la variable en el entorno correspondiente de Vercel (Production o Preview) y lanzar un nuevo despliegue para que el build recoja el valor.
 - `VITE_VAPID_PUBLIC_KEY` con la misma clave publica configurada en los secrets de la Edge Function
 
 No configurar claves privadas en variables `VITE_*`.

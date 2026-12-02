@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MorePage } from './MorePage';
 
 const { supabaseMock } = vi.hoisted(() => ({
@@ -63,6 +63,16 @@ function renderMore(inviteCount = 0) {
 describe('MorePage', () => {
   beforeEach(() => {
     supabaseMock.from.mockReset();
+    vi.stubEnv('VITE_ANNUAL_WRAPPED_ENABLED', 'true');
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('hides Wrapped when its flag is missing', () => {
+    vi.stubEnv('VITE_ANNUAL_WRAPPED_ENABLED', undefined);
+    renderMore();
+    expect(screen.queryByRole('link', { name: /common.wrapped/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /more.calendarTitle/ })).toBeInTheDocument();
   });
 
   it('renders the personal and social categories with every main access', () => {

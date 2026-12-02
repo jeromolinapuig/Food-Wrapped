@@ -46,6 +46,7 @@ it('loads the signed-in user’s annual entries, navigates stories and closes ba
   );
 
   expect(screen.getByRole('status', { name: 'wrapped.loading' })).toBeInTheDocument();
+  expect(document.body).toHaveClass('bw-modal-open');
   expect(screen.queryByRole('button', { name: 'wrapped.next' })).not.toBeInTheDocument();
   expect(eq).toHaveBeenCalledWith('user_id', 'user-1');
   expect(is).toHaveBeenCalledWith('deleted_at', null);
@@ -54,4 +55,5 @@ it('loads the signed-in user’s annual entries, navigates stories and closes ba
   expect(screen.getByText('Double Smash')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'wrapped.close' }));
   expect(screen.getByText('More tools')).toBeInTheDocument();
+  expect(document.body).not.toHaveClass('bw-modal-open');
 });

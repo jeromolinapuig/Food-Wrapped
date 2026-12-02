@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { ArrowBackIosNew, ArrowForwardIos, CalendarToday, Close, Euro, LocalDining, LunchDining, Star } from '@mui/icons-material';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { supabase } from '../../lib/supabaseClient';
 import { whereNotDeleted } from '../../lib/whereNotDeleted';
 import { usePreferences } from '../../context/PreferencesContext';
 import { LoadingSpinner } from '../common/LoadingSpinner';
+import { lockBodyScroll } from '../../utils/scrollLock';
+import { WrappedStoryFrame } from './WrappedStoryFrame';
 import './WrappedPreviewPage.css';
 
 type WrappedPreviewPageProps = {
@@ -285,6 +287,8 @@ function formatMonthValue(monthValue: string, locale: string | undefined) {
 
 export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps>) {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const returnTo = state?.returnTo === '/' ? '/' : '/more';
   const { t } = useTranslation();
   const { currency, language, formatCurrency, convertAmount } = usePreferences();
   const [entries, setEntries] = useState<WrappedEntryRow[]>([]);
@@ -292,6 +296,8 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
   const [error, setError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const year = new Date().getFullYear();
+
+  useEffect(() => lockBodyScroll(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -430,7 +436,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
   const animatedSpent = useAnimatedNumber(stats.totalSpent);
   const maxTypeCount = Math.max(...typeRows.map((row) => row.value), 1);
   const closeButton = (
-    <button type="button" className="bw-wrapped-close" onClick={() => navigate('/more')}
+    <button type="button" className="bw-wrapped-close" onClick={() => navigate(returnTo)}
       aria-label={t('wrapped.close')}>
       <Close />
     </button>
@@ -480,7 +486,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
         <ArrowForwardIos />
       </button>
 
-      <section key={activeSlide.id} className="bw-wrapped-slide">
+      <WrappedStoryFrame key={activeSlide.id}>
         {activeSlide.id === 'burgers' && (
           <>
             <span className="bw-wrapped-kicker">{t('wrapped.burgersKicker', { year })}</span>
@@ -730,7 +736,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
                     {summaryTopBurgers.length ? summaryTopBurgers.map((burger, index) => (
                       <li key={burger.id}>
                         <span>{index + 1}</span>
-                        <strong>{burger.name}</strong>
+                        <strong title={burger.name}>{burger.name}</strong>
                       </li>
                     )) : (
                       <li>
@@ -764,9 +770,9 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
                       <span>{t('wrapped.summaryOrigin')}</span>
                       <strong>{stats.restaurantBurgers}/{stats.homemadeBurgers}</strong>
                     </div>
-                    <div>
+                    <div className="bw-wrapped-summary-favorite">
                       <span>{t('wrapped.summaryFavorite')}</span>
-                      <strong>{favoriteEntry ? favoriteName : '-'}</strong>
+                      <strong title={favoriteEntry ? favoriteName : undefined}>{favoriteEntry ? favoriteName : '-'}</strong>
                     </div>
                   </div>
                 </section>
@@ -780,7 +786,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
           </article>
         )}
 
-      </section>
+      </WrappedStoryFrame>
     </main>
   );
 }

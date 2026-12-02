@@ -1,8 +1,14 @@
 .bw-wrapped-page {
-  min-height: 100vh;
+  position: fixed;
+  inset: 0;
   width: 100%;
-  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  box-sizing: border-box;
+  padding: calc(72px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    calc(18px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   overflow: hidden;
+  overscroll-behavior: none;
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -44,10 +50,10 @@
 }
 
 .bw-wrapped-progress {
-  position: fixed;
-  top: 14px;
-  left: 14px;
-  right: 58px;
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
   z-index: 5;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
@@ -80,12 +86,12 @@
 }
 
 .bw-wrapped-close {
-  position: fixed;
-  top: 26px;
-  right: 14px;
+  position: absolute;
+  top: calc(23px + env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
   z-index: 6;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 50%;
   background: rgba(17, 24, 39, 0.2);
@@ -98,8 +104,8 @@
 }
 
 .bw-wrapped-nav-zone {
-  position: fixed;
-  top: 80px;
+  position: absolute;
+  top: calc(72px + env(safe-area-inset-top));
   bottom: 0;
   z-index: 4;
   width: 28%;
@@ -125,10 +131,24 @@
   justify-content: flex-end;
 }
 
-.bw-wrapped-slide {
+.bw-wrapped-stage {
+  position: relative;
   width: min(100%, 520px);
-  min-height: 100vh;
-  padding: 84px 28px 48px;
+  height: 100%;
+  z-index: 2;
+}
+
+.bw-wrapped-fit {
+  position: absolute;
+  width: 100%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(var(--bw-wrapped-story-scale, 1));
+}
+
+.bw-wrapped-slide {
+  width: 100%;
+  padding-inline: clamp(4px, 2vw, 12px);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -274,7 +294,7 @@
 
 .bw-wrapped-type-row {
   display: grid;
-  grid-template-columns: 38px minmax(78px, 0.7fr) minmax(88px, 1fr) 34px;
+  grid-template-columns: 34px minmax(0, 0.9fr) minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   min-height: 52px;
@@ -335,6 +355,8 @@
   display: block;
   width: 100%;
   aspect-ratio: 4 / 3;
+  max-height: 38vh;
+  max-height: 38dvh;
   object-fit: cover;
   background: rgba(0, 0, 0, 0.18);
 }
@@ -395,12 +417,12 @@
   font-size: clamp(34px, 10vw, 58px);
   line-height: 0.9;
   font-weight: 1000;
+  overflow-wrap: anywhere;
 }
 
 .bw-wrapped-post-notes {
-  max-height: 72px;
   margin: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 14px;
   line-height: 1.35;
   font-weight: 650;
@@ -431,8 +453,8 @@
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.16);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  font-size: clamp(28px, 9vw, 58px);
-  line-height: 0.95;
+  font-size: clamp(20px, 6vw, 36px);
+  line-height: 1.08;
   font-weight: 1000;
   overflow-wrap: anywhere;
   backdrop-filter: blur(12px);
@@ -468,6 +490,7 @@
   font-size: clamp(64px, 18vw, 112px);
   line-height: 0.82;
   font-weight: 1000;
+  overflow-wrap: anywhere;
 }
 
 .bw-wrapped-hall-list {
@@ -501,8 +524,8 @@
 
 .bw-wrapped-hall-list strong {
   min-width: 0;
-  font-size: clamp(24px, 7vw, 42px);
-  line-height: 0.98;
+  font-size: clamp(16px, 4vw, 27px);
+  line-height: 1.12;
   font-weight: 1000;
   overflow-wrap: anywhere;
 }
@@ -555,8 +578,8 @@
 .bw-wrapped-summary-collage {
   position: relative;
   width: min(78%, 380px);
-  height: min(36vh, 300px);
-  min-height: 232px;
+  height: min(29vh, 300px);
+  height: min(29dvh, 300px);
   margin: 0 auto;
   border: 3px solid rgba(255, 255, 255, 0.9);
   border-radius: 8px;
@@ -689,7 +712,7 @@
 
 .bw-wrapped-summary-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px;
 }
 
@@ -718,10 +741,13 @@
   font-weight: 900;
 }
 
-.bw-wrapped-summary-list strong {
+.bw-wrapped-summary-list strong,
+.bw-wrapped-summary-favorite strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .bw-wrapped-summary-metrics {
@@ -746,6 +772,11 @@
   line-height: 0.96;
   font-weight: 1000;
   overflow-wrap: anywhere;
+}
+
+.bw-wrapped-summary-favorite strong {
+  font-size: clamp(15px, 4vw, 22px);
+  line-height: 1.04;
 }
 
 .bw-wrapped-summary-footer {
@@ -851,7 +882,7 @@
   .bw-wrapped-progress {
     top: 22px;
     left: calc(50% - 260px);
-    right: calc(50% - 210px);
+    right: calc(50% - 260px);
   }
 
   .bw-wrapped-close {
@@ -860,12 +891,6 @@
   }
 
   .bw-wrapped-slide {
-    padding-inline: 0;
-  }
-
-  .bw-wrapped-tone-paper .bw-wrapped-slide {
-    align-items: center;
-    width: min(100%, 520px);
     padding-inline: 0;
   }
 
@@ -881,23 +906,8 @@
 }
 
 @media (max-width: 640px) {
-  .bw-wrapped-tone-paper .bw-wrapped-slide {
-    width: 100%;
-    padding: 72px 18px 28px;
-    box-sizing: border-box;
-    align-items: center;
-    justify-content: stretch;
-  }
-
-  .bw-wrapped-summary-card {
-    min-height: auto;
-  }
-
   .bw-wrapped-summary-collage {
     width: min(82%, 340px);
-    height: 34vh;
-    min-height: 230px;
-    margin: 0 auto;
   }
 
   .bw-wrapped-summary-content {
@@ -909,9 +919,68 @@
     gap: 18px;
   }
 
-  .bw-wrapped-summary-footer {
-    margin-top: auto;
+}
+
+@media (max-height: 700px) {
+  .bw-wrapped-slide { gap: 12px; }
+  .bw-wrapped-title { font-size: clamp(32px, 10vw, 64px); }
+  .bw-wrapped-title.is-compact { font-size: clamp(28px, 8vw, 50px); }
+  .bw-wrapped-icon-orbit { width: 52px; height: 52px; }
+  .bw-wrapped-icon-orbit svg { font-size: 28px; }
+  .bw-wrapped-copy { font-size: 16px; }
+  .bw-wrapped-post-photo { max-height: 27dvh; }
+  .bw-wrapped-post-body { padding: 12px; gap: 8px; }
+  .bw-wrapped-post-title { font-size: 22px; }
+  .bw-wrapped-post-notes { font-size: 13px; }
+  .bw-wrapped-feature-list strong { padding: 8px; font-size: clamp(18px, 6vw, 30px); line-height: 1.08; }
+  .bw-wrapped-type-list, .bw-wrapped-hall-list { gap: 6px; }
+  .bw-wrapped-type-row, .bw-wrapped-hall-list li { min-height: 42px; padding: 5px 8px; }
+  .bw-wrapped-hall-list li { grid-template-columns: 24px minmax(0, 1fr); gap: 6px; }
+  .bw-wrapped-origin-grid div { min-height: 118px; }
+  .bw-wrapped-summary-collage { height: 24dvh; }
+  .bw-wrapped-summary-content { gap: 12px; padding: 12px 4px 0; }
+  .bw-wrapped-summary-grid { gap: 12px; }
+  .bw-wrapped-summary-metrics { gap: 6px; }
+  .bw-wrapped-summary-metrics strong { font-size: clamp(17px, 4.6vw, 26px); }
+  .bw-wrapped-summary-favorite strong { font-size: clamp(14px, 4vw, 20px); }
+  .bw-wrapped-summary-footer { font-size: 11px; }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .bw-wrapped-slide { gap: 8px; }
+  .bw-wrapped-icon-orbit { width: 36px; height: 36px; }
+  .bw-wrapped-icon-orbit svg { font-size: 21px; }
+  .bw-wrapped-type-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bw-wrapped-feature-list,
+  .bw-wrapped-hall-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bw-wrapped-feature-list strong,
+  .bw-wrapped-hall-list strong { font-size: clamp(14px, 2.5vw, 17px); }
+
+  .bw-wrapped-post-card,
+  .bw-wrapped-summary-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
   }
+
+  .bw-wrapped-post-card { max-width: none; }
+  .bw-wrapped-post-title { font-size: 17px; }
+  .bw-wrapped-post-notes { font-size: 12px; }
+
+  .bw-wrapped-summary-card { gap: 14px; }
+
+  .bw-wrapped-summary-collage {
+    width: 100%;
+    height: min(48dvh, 220px);
+  }
+
+  .bw-wrapped-summary-content { padding: 0; }
+  .bw-wrapped-summary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (orientation: portrait) and (max-height: 540px) {
+  .bw-wrapped-post-photo { max-height: 23dvh; }
+  .bw-wrapped-post-title { font-size: 18px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
