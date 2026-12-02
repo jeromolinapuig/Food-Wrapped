@@ -1,8 +1,10 @@
 import type { Session } from '@supabase/supabase-js';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { WrappedPreviewPage } from './WrappedPreviewPage';
+import { captureWrappedSummary } from '../../utils/captureWrappedSummary';
+import { downloadImageFile, shareImageFile } from '../../utils/imageSharing';
 
 const { from, eq, is } = vi.hoisted(() => ({ from: vi.fn(), eq: vi.fn(), is: vi.fn() }));
 vi.mock('@mui/icons-material', () => {
@@ -13,6 +15,13 @@ vi.mock('@mui/icons-material', () => {
   };
 });
 vi.mock('../../lib/supabaseClient', () => ({ supabase: { from } }));
+vi.mock('../../utils/captureWrappedSummary', () => ({
+  captureWrappedSummary: vi.fn().mockResolvedValue(new Blob(['image'], { type: 'image/png' })),
+}));
+vi.mock('../../utils/imageSharing', () => ({
+  shareImageFile: vi.fn().mockResolvedValue(true),
+  downloadImageFile: vi.fn(),
+}));
 vi.mock('../../context/PreferencesContext', () => ({
   usePreferences: () => ({
     language: 'en',
@@ -53,6 +62,27 @@ it('loads the signed-in user’s annual entries, navigates stories and closes ba
   await act(async () => finish({ data: [entry], error: null }));
   fireEvent.click(screen.getByRole('button', { name: 'wrapped.next' }));
   expect(screen.getByText('Double Smash')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'wrapped.previous' }));
+  fireEvent.click(screen.getByRole('button', { name: 'wrapped.previous' }));
+
+  const summary = within(screen.getByRole('article', { name: 'wrapped.summaryTitle' }));
+  const ranking = summary.getByRole('list');
+  expect(within(ranking).getByText('Double Smash').nextElementSibling).toHaveTextContent('Burger Bar');
+  const share = screen.getByRole('button', { name: 'wrapped.shareSummary' });
+  await waitFor(() => expect(share).toBeEnabled());
+  expect(captureWrappedSummary).toHaveBeenCalledWith(screen.getByRole('main'));
+  fireEvent.click(share);
+  const filename = `burger-wrapped-${new Date().getFullYear()}.png`;
+  await waitFor(() => expect(shareImageFile).toHaveBeenCalledWith(expect.any(Blob), filename));
+  expect(downloadImageFile).not.toHaveBeenCalled();
+  await waitFor(() => expect(share).toBeEnabled());
+  vi.mocked(shareImageFile).mockResolvedValueOnce(false);
+  fireEvent.click(share);
+  await waitFor(() => expect(downloadImageFile).toHaveBeenCalledWith(expect.any(Blob), filename));
+
+  fireEvent.click(screen.getByRole('button', { name: 'wrapped.previous' }));
+  const hall = screen.getByRole('list');
+  expect(within(hall).getByText('Double Smash').nextElementSibling).toHaveTextContent('Burger Bar');
   fireEvent.click(screen.getByRole('button', { name: 'wrapped.close' }));
   expect(screen.getByText('More tools')).toBeInTheDocument();
   expect(document.body).not.toHaveClass('bw-modal-open');

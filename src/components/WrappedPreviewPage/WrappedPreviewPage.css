@@ -121,6 +121,11 @@
   opacity: 0;
 }
 
+.bw-wrapped-nav-zone:disabled {
+  pointer-events: none;
+  opacity: 0;
+}
+
 .bw-wrapped-nav-zone.is-left {
   left: 0;
   justify-content: flex-start;
@@ -516,7 +521,7 @@
   animation: bw-wrapped-row-in 460ms ease both;
 }
 
-.bw-wrapped-hall-list span {
+.bw-wrapped-hall-list li > span {
   font-size: 24px;
   font-weight: 1000;
   opacity: 0.82;
@@ -528,6 +533,66 @@
   line-height: 1.12;
   font-weight: 1000;
   overflow-wrap: anywhere;
+}
+
+.bw-wrapped-ranked-burger,
+.bw-wrapped-summary-favorite {
+  min-width: 0;
+}
+
+.bw-wrapped-ranked-burger small,
+.bw-wrapped-summary-favorite small {
+  display: block;
+  margin-top: 3px;
+  color: rgb(255 255 255 / 88%);
+  font-size: 0.8em;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.bw-wrapped-ranked-burger small,
+.bw-wrapped-summary-favorite small {
+  line-height: 1.1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bw-wrapped-summary-list small,
+.bw-wrapped-summary-favorite small {
+  font-size: 11px;
+}
+
+.bw-wrapped-page.has-share {
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+}
+
+.bw-wrapped-share {
+  position: absolute;
+  z-index: 6;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 32px), 300px);
+  display: grid;
+  justify-items: stretch;
+  gap: 4px;
+  text-align: center;
+}
+
+.bw-wrapped-share > span {
+  padding: 2px 6px;
+  background: #32152a;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.bw-wrapped-share-button {
+  justify-content: center;
+  min-height: 44px;
+  background: #fff2df;
+  color: #38192b;
+  font-weight: 800;
 }
 
 .bw-wrapped-summary-card {
@@ -789,10 +854,6 @@
   font-weight: 950;
 }
 
-.bw-wrapped-summary-footer span:last-child {
-  text-align: right;
-}
-
 @keyframes bw-wrapped-progress {
   from {
     width: 0;
@@ -936,6 +997,12 @@
   .bw-wrapped-type-list, .bw-wrapped-hall-list { gap: 6px; }
   .bw-wrapped-type-row, .bw-wrapped-hall-list li { min-height: 42px; padding: 5px 8px; }
   .bw-wrapped-hall-list li { grid-template-columns: 24px minmax(0, 1fr); gap: 6px; }
+  .bw-wrapped-hall-list strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
   .bw-wrapped-origin-grid div { min-height: 118px; }
   .bw-wrapped-summary-collage { height: 24dvh; }
   .bw-wrapped-summary-content { gap: 12px; padding: 12px 4px 0; }

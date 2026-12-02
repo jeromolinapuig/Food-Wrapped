@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { ArrowBackIosNew, ArrowForwardIos, CalendarToday, Close, Euro, LocalDining, LunchDining, Star } from '@mui/icons-material';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -10,6 +10,7 @@ import { usePreferences } from '../../context/PreferencesContext';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { lockBodyScroll } from '../../utils/scrollLock';
 import { WrappedStoryFrame } from './WrappedStoryFrame';
+import { WrappedSummaryShare } from './WrappedSummaryShare';
 import './WrappedPreviewPage.css';
 
 type WrappedPreviewPageProps = {
@@ -287,6 +288,7 @@ function formatMonthValue(monthValue: string, locale: string | undefined) {
 
 export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps>) {
   const navigate = useNavigate();
+  const pageRef = useRef<HTMLElement>(null);
   const { state } = useLocation();
   const returnTo = state?.returnTo === '/' ? '/' : '/more';
   const { t } = useTranslation();
@@ -395,6 +397,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
   const summaryTopBurgers = stats.topRatedEntries.map((entry) => ({
     id: entry.id,
     name: entry.burger?.name ?? entry.restaurant?.name ?? t('wrapped.favoriteUnknown'),
+    restaurant: getEntryRestaurant(entry, t),
   }));
   const summarySpent = formatCurrency(stats.totalSpent, { fromCurrency: currency, toCurrency: currency });
 
@@ -436,7 +439,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
   const animatedSpent = useAnimatedNumber(stats.totalSpent);
   const maxTypeCount = Math.max(...typeRows.map((row) => row.value), 1);
   const closeButton = (
-    <button type="button" className="bw-wrapped-close" onClick={() => navigate(returnTo)}
+    <button type="button" className="bw-wrapped-close" data-html2canvas-ignore onClick={() => navigate(returnTo)}
       aria-label={t('wrapped.close')}>
       <Close />
     </button>
@@ -455,8 +458,8 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
   }
 
   return (
-    <main className={`bw-wrapped-page bw-wrapped-tone-${activeSlide.tone}`}>
-      <div className="bw-wrapped-progress" aria-hidden="true">
+    <main ref={pageRef} className={`bw-wrapped-page bw-wrapped-tone-${activeSlide.tone}${isFinalSlide ? ' has-share' : ''}`}>
+      <div className="bw-wrapped-progress" data-html2canvas-ignore aria-hidden="true">
         {slides.map((slide, index) => (
           <span key={slide.id} className="bw-wrapped-progress-track">
             <span
@@ -472,6 +475,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
       <button
         type="button"
         className="bw-wrapped-nav-zone is-left"
+        data-html2canvas-ignore
         onClick={goPrevious}
         aria-label={t('wrapped.previous')}
       >
@@ -480,6 +484,8 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
       <button
         type="button"
         className="bw-wrapped-nav-zone is-right"
+        data-html2canvas-ignore
+        disabled={isFinalSlide}
         onClick={goNext}
         aria-label={t('wrapped.next')}
       >
@@ -688,7 +694,10 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
               {summaryTopBurgers.length ? summaryTopBurgers.map((burger, index) => (
                 <li key={burger.id}>
                   <span>{index + 1}</span>
-                  <strong>{burger.name}</strong>
+                  <div className="bw-wrapped-ranked-burger">
+                    <strong title={burger.name}>{burger.name}</strong>
+                    <small title={burger.restaurant}>{burger.restaurant}</small>
+                  </div>
                 </li>
               )) : (
                 <li>
@@ -736,7 +745,10 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
                     {summaryTopBurgers.length ? summaryTopBurgers.map((burger, index) => (
                       <li key={burger.id}>
                         <span>{index + 1}</span>
-                        <strong title={burger.name}>{burger.name}</strong>
+                        <div className="bw-wrapped-ranked-burger">
+                          <strong title={burger.name}>{burger.name}</strong>
+                          <small title={burger.restaurant}>{burger.restaurant}</small>
+                        </div>
                       </li>
                     )) : (
                       <li>
@@ -773,6 +785,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
                     <div className="bw-wrapped-summary-favorite">
                       <span>{t('wrapped.summaryFavorite')}</span>
                       <strong title={favoriteEntry ? favoriteName : undefined}>{favoriteEntry ? favoriteName : '-'}</strong>
+                      {favoriteEntry && <small title={favoriteRestaurant}>{favoriteRestaurant}</small>}
                     </div>
                   </div>
                 </section>
@@ -780,13 +793,13 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
 
               <footer className="bw-wrapped-summary-footer">
                 <span>BURGER-WRAPPED</span>
-                <span>{t('wrapped.summaryShareHint')}</span>
               </footer>
             </div>
           </article>
         )}
 
       </WrappedStoryFrame>
+      {isFinalSlide && <WrappedSummaryShare key={language} pageRef={pageRef} year={year} />}
     </main>
   );
 }

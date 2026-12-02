@@ -2,7 +2,10 @@
 
 ## Unreleased
 
+## 1.15.0
+
 - Added Annual Wrapped Stories with animated highlights and a final annual summary that fit the visible screen without scrolling. Set `VITE_ANNUAL_WRAPPED_ENABLED=true` to enable the story route and its shortcut under More, and replace the Home calendar card with a Wrapped button.
+- Wrapped shows the restaurant under each ranked burger and lets users share the final overview as a PNG or download it.
 
 ## 1.14.0
 

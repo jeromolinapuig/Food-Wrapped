@@ -1,3 +1,5 @@
+import { downloadImageFile, shareImageFile } from './imageSharing';
+
 type DownloadEntryPostImageInput = {
   restaurantName: string;
   burgerName?: string | null;
@@ -143,17 +145,6 @@ function isMobileDevice() {
   const isIPadOS = platform === 'MacIntel' && touchPoints > 1;
   const isAndroid = /Android/i.test(ua);
   return isIOS || isIPadOS || isAndroid;
-}
-
-async function shareImageFile(blob: Blob, fileName: string) {
-  if (!('share' in navigator) || !('canShare' in navigator)) return false;
-  const file = new File([blob], fileName, { type: 'image/png' });
-  if (!navigator.canShare({ files: [file] })) return false;
-  await navigator.share({
-    files: [file],
-    title: fileName,
-  });
-  return true;
 }
 
 export async function downloadEntryPostImage({
@@ -319,15 +310,5 @@ export async function downloadEntryPostImage({
     }
   }
 
-  const link = document.createElement('a');
-  const objectUrl = URL.createObjectURL(blob);
-  link.href = objectUrl;
-  link.download = filename;
-  link.rel = 'noopener';
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => {
-    URL.revokeObjectURL(objectUrl);
-  }, 60_000);
+  downloadImageFile(blob, filename);
 }
