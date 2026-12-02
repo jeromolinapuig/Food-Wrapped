@@ -41,14 +41,12 @@
 }
 
 .bw-react-crop .ReactCrop {
-  width: 100%;
-  height: 100%;
+  flex: 0 0 auto;
 }
 
 .bw-react-crop img {
   width: 100%;
-  height: 100%;
-  object-fit: contain;
+  height: auto;
 }
 
 .bw-checkbox-row {

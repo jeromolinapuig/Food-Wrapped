@@ -25,7 +25,7 @@ describe('cropImage utils', () => {
     const out = await cropImageFile(input, { x: 1, y: 2, width: 10, height: 20 });
     expect(out.name).toBe('avatar.jpg');
     expect(out.type).toBe('image/jpeg');
-    expect(drawImage).toHaveBeenCalled();
+    expect(drawImage).toHaveBeenCalledWith(bitmap, 1, 2, 10, 20, 0, 0, 10, 20);
 
     createElementSpy.mockRestore();
   });

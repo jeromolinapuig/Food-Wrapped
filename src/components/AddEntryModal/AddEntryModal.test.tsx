@@ -155,15 +155,13 @@ vi.mock('../../utils/entryDraft', () => ({
   deleteEntryDraftPhoto: entryDraftMock.deletePhoto,
 }));
 
-vi.mock('react-image-crop', () => ({
-  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  convertToPixelCrop: vi.fn(() => ({
-    x: 0,
-    y: 0,
-    width: 400,
-    height: 300,
-  })),
-}));
+vi.mock('react-image-crop', async (importOriginal) => {
+  const { convertToPixelCrop } = await importOriginal<typeof import('react-image-crop')>();
+  return {
+    default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    convertToPixelCrop,
+  };
+});
 
 vi.mock('@mui/material', () => ({
   Button: ({
@@ -535,6 +533,9 @@ describe('AddEntryModal wizard', () => {
       'fries.jpg',
       'dessert.jpg',
     ]);
+    for (const [, area] of cropImageMock.mock.calls) {
+      expect(area).toMatchObject({ x: 40, y: 30, width: 720, height: 540 });
+    }
     expect(document.getElementById('bw-datetime')).toHaveValue(datetime);
 
     const removals = await screen.findAllByRole('button', { name: 'addEntry.removeExtraPhoto' });

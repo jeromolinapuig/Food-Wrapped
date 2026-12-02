@@ -5,6 +5,7 @@ import {
   type SyntheticEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -30,8 +31,7 @@ import {
 } from '@mui/material';
 import ReactCrop, {
   convertToPixelCrop,
-  type Crop,
-  type PixelCrop,
+  type PercentCrop,
 } from 'react-image-crop';
 import { useTranslation } from 'react-i18next';
 import { usePreferences } from '../../context/PreferencesContext';
@@ -314,6 +314,7 @@ export function AddEntryModal({
   const [extraPhotos, setExtraPhotos] = useState<ExtraPhoto[]>([]);
   const [extraCropBatch, setExtraCropBatch] = useState<{ files: File[]; index: number } | null>(null);
   const cropDialogRef = useRef<HTMLDivElement>(null);
+  const cropStageRef = useRef<HTMLDivElement>(null);
   const draftExtraPaths = useRef<string[]>([]);
   const canEditExtraPhotos = mode === 'create' || entry?.extraPhotoPaths !== undefined;
   const [photoCropSrc, setPhotoCropSrc] = useState<string | null>(null);
@@ -321,8 +322,7 @@ export function AddEntryModal({
   const [pendingPhotoDateTime, setPendingPhotoDateTime] = useState<
     string | null
   >(null);
-  const [photoCrop, setPhotoCrop] = useState<Crop>();
-  const [photoCropArea, setPhotoCropArea] = useState<PixelCrop | null>(null);
+  const [photoCrop, setPhotoCrop] = useState<PercentCrop>();
   const [cropIsPortrait, setCropIsPortrait] = useState(false);
   const [photoStageHeight, setPhotoStageHeight] = useState(360);
   const [photoNaturalSize, setPhotoNaturalSize] = useState<{
@@ -416,6 +416,32 @@ export function AddEntryModal({
   const isBusy = formLoading || photoCompressing || draftSaving || Boolean(photoCropSrc || extraCropBatch);
   const showCropDialog = photoCompressing || Boolean(photoCropSrc);
   const isCropImageLoading = showCropDialog && (!photoCropSrc || !photoNaturalSize);
+  const photoCropArea = photoCrop && photoNaturalSize
+    ? convertToPixelCrop(photoCrop, photoNaturalSize.width, photoNaturalSize.height)
+    : null;
+  const photoDisplayWidth = photoNaturalSize
+    ? `min(${photoNaturalSize.width}px, 100%, calc(var(--bw-crop-stage-height, ${photoStageHeight}px) * ${photoNaturalSize.width / photoNaturalSize.height}))`
+    : undefined;
+
+  useLayoutEffect(() => {
+    const stage = cropStageRef.current;
+    if (!showCropDialog || !stage) return;
+
+    const measureHeight = () => {
+      if (stage.clientHeight > 0) {
+        stage.style.setProperty('--bw-crop-stage-height', `${stage.clientHeight}px`);
+      }
+    };
+    measureHeight();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measureHeight);
+      return () => window.removeEventListener('resize', measureHeight);
+    }
+    const observer = new ResizeObserver(measureHeight);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [photoStageHeight, showCropDialog]);
 
   useEffect(() => {
     if (showCropDialog) cropDialogRef.current?.focus();
@@ -454,7 +480,6 @@ export function AddEntryModal({
     setPhotoCropFile(null);
     setExtraCropBatch(null);
     setPendingPhotoDateTime(null);
-    setPhotoCropArea(null);
     setPhotoCrop(undefined);
     setCropIsPortrait(false);
     setPhotoStageHeight(360);
@@ -595,15 +620,6 @@ export function AddEntryModal({
       active = false;
     };
   }, [mode, open, session.user.id, t]);
-
-  useEffect(() => {
-    if (!photoCropSrc) {
-      setCropIsPortrait(false);
-      setPhotoCrop(undefined);
-      setPhotoCropArea(null);
-      setPhotoStageHeight(360);
-    }
-  }, [photoCropSrc]);
 
   useEffect(
     () => () => {
@@ -957,7 +973,6 @@ export function AddEntryModal({
     setPhotoCropSrc(null);
     setPhotoCropFile(null);
     setPendingPhotoDateTime(null);
-    setPhotoCropArea(null);
     setPhotoCrop(undefined);
     setCropIsPortrait(false);
     setPhotoStageHeight(360);
@@ -1238,7 +1253,6 @@ export function AddEntryModal({
       setPhotoCropSrc(src);
       setPhotoCropFile(preparedFile);
       setPhotoCrop(undefined);
-      setPhotoCropArea(null);
       setPhotoStageHeight(360);
       setPhotoNaturalSize(null);
     } catch (error) {
@@ -1259,6 +1273,7 @@ export function AddEntryModal({
 
   const handleCropImageLoad = (event: SyntheticEvent<HTMLImageElement>) => {
     const { naturalWidth, naturalHeight } = event.currentTarget;
+    if (!naturalWidth || !naturalHeight) return;
     const isPortrait = naturalHeight >= naturalWidth;
     setCropIsPortrait(isPortrait);
     setPhotoNaturalSize({ width: naturalWidth, height: naturalHeight });
@@ -1277,7 +1292,7 @@ export function AddEntryModal({
     setPhotoStageHeight(
       Math.max(260, Math.round(naturalHeight * scale)),
     );
-    const defaultCrop: Crop = {
+    const defaultCrop: PercentCrop = {
       unit: '%',
       width: 90,
       height: 90,
@@ -1285,9 +1300,6 @@ export function AddEntryModal({
       y: 5,
     };
     setPhotoCrop(defaultCrop);
-    setPhotoCropArea(
-      convertToPixelCrop(defaultCrop, naturalWidth, naturalHeight),
-    );
   };
 
   const handleCropImageError = () => {
@@ -3132,6 +3144,7 @@ export function AddEntryModal({
             )}
             {formError && <p className="bw-error" role="alert">{formError}</p>}
             <div
+              ref={cropStageRef}
               className={`bw-cropper-stage ${cropIsPortrait ? 'is-portrait' : ''}`}
               style={{ height: photoStageHeight }}
             >
@@ -3143,29 +3156,8 @@ export function AddEntryModal({
               {photoCropSrc && <div className="bw-react-crop">
                 <ReactCrop
                   crop={photoCrop}
-                  onChange={(_nextCrop, percentCrop) => {
-                    setPhotoCrop(percentCrop);
-                    if (photoNaturalSize) {
-                      setPhotoCropArea(
-                        convertToPixelCrop(
-                          percentCrop,
-                          photoNaturalSize.width,
-                          photoNaturalSize.height,
-                        ),
-                      );
-                    }
-                  }}
-                  onComplete={() => {
-                    if (photoNaturalSize && photoCrop) {
-                      setPhotoCropArea(
-                        convertToPixelCrop(
-                          photoCrop,
-                          photoNaturalSize.width,
-                          photoNaturalSize.height,
-                        ),
-                      );
-                    }
-                  }}
+                  style={{ width: photoDisplayWidth }}
+                  onChange={(_nextCrop, percentCrop) => setPhotoCrop(percentCrop)}
                   minHeight={80}
                   minWidth={80}
                   keepSelection
