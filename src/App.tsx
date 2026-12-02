@@ -27,6 +27,7 @@ import { SearchPage } from './components/SearchPage/SearchPage';
 import { LoadingSpinner } from './components/common/LoadingSpinner';
 import { BurgerDetailPage } from './components/BurgerCatalog/BurgerCatalog';
 import { MyTopBurgersPage } from './components/MyTopBurgersPage/MyTopBurgersPage';
+import { WrappedPreviewPage } from './components/WrappedPreviewPage/WrappedPreviewPage';
 import { MorePage } from './components/MorePage/MorePage';
 import { FeatureAnnouncementModal } from './components/FeatureAnnouncementModal/FeatureAnnouncementModal';
 import { PushNotificationPrompt } from './components/PushNotifications/PushNotificationPrompt';
@@ -35,6 +36,7 @@ import { PageHeader } from './components/common/PageHeader';
 import { LockedContent } from './components/common/LoginOverlay';
 import { FeedPlaceholder, GroupsPlaceholder, ProfilePlaceholder } from './components/common/LockedPlaceholders';
 import { getLandingLanguage } from './lib/language';
+import { isAnnualWrappedEnabled } from './constants/featureFlags';
 import './styles/shared.css';
 
 type Session = Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'];
@@ -95,6 +97,8 @@ function App() {
   const isLoginRoute = location.pathname === '/login' ||
     location.pathname === '/reset-password' ||
     location.pathname === '/setup-username';
+  const wrappedEnabled = isAnnualWrappedEnabled();
+  const isFullScreenRoute = wrappedEnabled && Boolean(session) && /^\/wrapped\/?$/i.test(location.pathname);
 
   // Aplicar tema al <html> y guardar
   useEffect(() => {
@@ -671,6 +675,21 @@ function App() {
           }
         />
         <Route
+          path="/wrapped"
+          element={
+            !wrappedEnabled ? <Navigate to="/" replace /> : session ? (
+              <WrappedPreviewPage key={session.user.id} session={session} />
+            ) : (
+              <LockedPage
+                title={t('common.wrapped', { defaultValue: 'Wrapped' })}
+                subtitle={t('locked.section')}
+                onLogin={handleLogin}
+                preview={<FeedPlaceholder />}
+              />
+            )
+          }
+        />
+        <Route
           path="/login"
           element={session ? <Navigate to="/" replace /> : <AuthScreen />}
         />
@@ -699,7 +718,7 @@ function App() {
         <Route path="/auth" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      {!isLoginRoute && (
+      {!isLoginRoute && !isFullScreenRoute && (
         <BottomNav
           session={session}
           onRequireLogin={handleLogin}

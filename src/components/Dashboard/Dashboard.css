@@ -191,6 +191,63 @@
   margin-bottom: 16px;
 }
 
+.bw-dashboard-wrapped-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: clamp(16px, 4vw, 26px);
+  background: linear-gradient(115deg, #32152a, #872139);
+  color: #fff;
+}
+
+.bw-dashboard-wrapped-card h2 {
+  margin: 0;
+  font-size: clamp(21px, 5vw, 32px);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.bw-dashboard-wrapped-icon {
+  display: grid;
+  place-items: center;
+  width: clamp(48px, 13vw, 88px);
+  aspect-ratio: 1;
+  border-radius: 24px;
+  background: #ffc09a;
+  color: #592536;
+  transform: rotate(8deg);
+}
+
+.bw-dashboard-wrapped-icon svg {
+  font-size: clamp(27px, 7vw, 48px);
+}
+
+.bw-dashboard-wrapped-description {
+  margin: 7px 0 14px;
+  color: #ffe8e9;
+  font-size: 14px;
+}
+
+.bw-dashboard-wrapped-cta {
+  min-height: 44px;
+  gap: 8px;
+  border: 0;
+  background: #fff2df;
+  color: #38192b;
+  font-weight: 800;
+}
+
+.bw-dashboard-wrapped-cta:hover {
+  background: #ffdbb9;
+}
+
+.bw-dashboard-wrapped-cta:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
 .bw-burger-calendar-home-card {
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr);

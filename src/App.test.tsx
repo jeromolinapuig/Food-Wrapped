@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
 type MockSession = {
@@ -57,6 +57,7 @@ vi.mock('./components/PostPage/PostPage', () => ({ PostPage: () => <div>post-pag
 vi.mock('./components/SearchPage/SearchPage', () => ({ SearchPage: () => <div>search-page</div> }));
 vi.mock('./components/MyTopBurgersPage/MyTopBurgersPage', () => ({ MyTopBurgersPage: () => <div>my-top-burgers-page</div> }));
 vi.mock('./components/MorePage/MorePage', () => ({ MorePage: () => <div>more-page</div> }));
+vi.mock('./components/WrappedPreviewPage/WrappedPreviewPage', () => ({ WrappedPreviewPage: () => <div>wrapped-page</div> }));
 vi.mock('./components/PushNotifications/PushNotificationPrompt', () => ({ PushNotificationPrompt: () => null }));
 vi.mock('./components/FeatureAnnouncementModal/FeatureAnnouncementModal', () => ({ FeatureAnnouncementModal: () => null }));
 vi.mock('./components/common/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
@@ -118,7 +119,30 @@ beforeEach(() => {
   mockProfileQuery();
 });
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe('App functional flows', () => {
+  it.each([
+    { flag: undefined, target: 'dashboard-page' },
+    { flag: 'false', target: 'dashboard-page' },
+    { flag: 'true', target: 'wrapped-page' },
+  ])('routes signed-in visitors at /wrapped according to the flag $flag', async ({ flag, target }) => {
+    vi.stubEnv('VITE_ANNUAL_WRAPPED_ENABLED', flag);
+    supabaseMock.auth.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: {}, app_metadata: {} } } },
+    });
+    renderAppAt('/wrapped');
+    expect(await screen.findByText(target)).toBeInTheDocument();
+    if (flag === 'true') expect(screen.queryByText('bottom-nav')).not.toBeInTheDocument();
+  });
+
+  it('requires login for Wrapped even when enabled', async () => {
+    vi.stubEnv('VITE_ANNUAL_WRAPPED_ENABLED', 'true');
+    renderAppAt('/wrapped');
+    expect(await screen.findByText('locked-content')).toBeInTheDocument();
+    expect(screen.queryByText('wrapped-page')).not.toBeInTheDocument();
+  });
+
   it.each(['/en', '/en/', '/ja/', '/es/'])('renders the localized landing at %s', async path => {
     renderAppAt(path);
     expect(await screen.findByText('landing-page')).toBeInTheDocument();

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added Annual Wrapped Stories with animated highlights and a final annual summary that fit the visible screen without scrolling. Set `VITE_ANNUAL_WRAPPED_ENABLED=true` to enable the story route and its shortcut under More, and replace the Home calendar card with a Wrapped button.
+
 ## 1.14.0
 
 - Posts can include up to three extra photos for sides, drinks or other details. The photo picker shows a loader and prevents duplicate selections while preparing a photo. Crop or skip each photo individually when adding a batch. Extra photos start loading as the post approaches the viewport. Swipe or use the arrows to browse photos in the feed and post detail. After inactivity, the arrows shrink and the photo count fades while the dots stay visible.

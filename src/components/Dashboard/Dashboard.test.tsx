@@ -389,7 +389,27 @@ describe('Dashboard', () => {
     });
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it.each(['false', 'true'])('shows Wrapped or Calendar on Home when the flag is %s', async (flag) => {
+    vi.stubEnv('VITE_ANNUAL_WRAPPED_ENABLED', flag);
+    render(<Dashboard session={{ user: { id: 'viewer-1', email: 'viewer@example.com', user_metadata: {} } } as never} theme="light" />);
+    const shortcut = screen.queryByRole('button', { name: 'wrapped.homeCta' });
+    const calendar = screen.queryByRole('button', { name: 'burgerCalendar.homeCardCta' });
+    if (flag === 'false') {
+      expect(shortcut).not.toBeInTheDocument();
+      expect(calendar).toBeInTheDocument();
+    } else {
+      expect(calendar).not.toBeInTheDocument();
+      expect(shortcut).toBeInTheDocument();
+      fireEvent.click(shortcut!);
+      expect(navigateMock).toHaveBeenCalledWith('/wrapped', { state: { returnTo: '/' } });
+    }
+    await waitFor(() => expect(entryQueries.length).toBeGreaterThan(0));
+  });
 
   it('en 2026 consulta el año actual y oculta la navegación anual', async () => {
     render(<Dashboard session={{ user: { id: 'viewer-1', email: 'viewer@example.com', user_metadata: {} } } as never} theme="light" />);

@@ -191,6 +191,13 @@ import frMyTopBurgers from '../locales/fr/myTopBurgers.json';
 import itMyTopBurgers from '../locales/it/myTopBurgers.json';
 import deMyTopBurgers from '../locales/de/myTopBurgers.json';
 import jaMyTopBurgers from '../locales/ja/myTopBurgers.json';
+import enWrapped from '../locales/en/wrapped.json';
+import esWrapped from '../locales/es/wrapped.json';
+import thWrapped from '../locales/th/wrapped.json';
+import frWrapped from '../locales/fr/wrapped.json';
+import itWrapped from '../locales/it/wrapped.json';
+import deWrapped from '../locales/de/wrapped.json';
+import jaWrapped from '../locales/ja/wrapped.json';
 import enBurgerWishlist from '../locales/en/burgerWishlist.json';
 import esBurgerWishlist from '../locales/es/burgerWishlist.json';
 import thBurgerWishlist from '../locales/th/burgerWishlist.json';
@@ -255,6 +262,7 @@ const resources = {
     comments: enComments,
     restaurantSearch: enRestaurantSearch,
     myTopBurgers: enMyTopBurgers,
+    wrapped: enWrapped,
     burgerWishlist: enBurgerWishlist,
     burgerCalendar: enBurgerCalendar,
     featureAnnouncement: enFeatureAnnouncement,
@@ -286,6 +294,7 @@ const resources = {
     comments: esComments,
     restaurantSearch: esRestaurantSearch,
     myTopBurgers: esMyTopBurgers,
+    wrapped: esWrapped,
     burgerWishlist: esBurgerWishlist,
     burgerCalendar: esBurgerCalendar,
     featureAnnouncement: esFeatureAnnouncement,
@@ -317,6 +326,7 @@ const resources = {
     comments: thComments,
     restaurantSearch: thRestaurantSearch,
     myTopBurgers: thMyTopBurgers,
+    wrapped: thWrapped,
     burgerWishlist: thBurgerWishlist,
     burgerCalendar: thBurgerCalendar,
     featureAnnouncement: thFeatureAnnouncement,
@@ -348,6 +358,7 @@ const resources = {
     comments: frComments,
     restaurantSearch: frRestaurantSearch,
     myTopBurgers: frMyTopBurgers,
+    wrapped: frWrapped,
     burgerWishlist: frBurgerWishlist,
     burgerCalendar: frBurgerCalendar,
     featureAnnouncement: frFeatureAnnouncement,
@@ -379,6 +390,7 @@ const resources = {
     comments: itComments,
     restaurantSearch: itRestaurantSearch,
     myTopBurgers: itMyTopBurgers,
+    wrapped: itWrapped,
     burgerWishlist: itBurgerWishlist,
     burgerCalendar: itBurgerCalendar,
     featureAnnouncement: itFeatureAnnouncement,
@@ -410,6 +422,7 @@ const resources = {
     comments: deComments,
     restaurantSearch: deRestaurantSearch,
     myTopBurgers: deMyTopBurgers,
+    wrapped: deWrapped,
     burgerWishlist: deBurgerWishlist,
     burgerCalendar: deBurgerCalendar,
     featureAnnouncement: deFeatureAnnouncement,
@@ -441,6 +454,7 @@ const resources = {
     comments: jaComments,
     restaurantSearch: jaRestaurantSearch,
     myTopBurgers: jaMyTopBurgers,
+    wrapped: jaWrapped,
     burgerWishlist: jaBurgerWishlist,
     burgerCalendar: jaBurgerCalendar,
     featureAnnouncement: jaFeatureAnnouncement,
@@ -481,6 +495,7 @@ i18n
       'comments',
       'restaurantSearch',
       'myTopBurgers',
+      'wrapped',
       'burgerWishlist',
       'burgerCalendar',
       'featureAnnouncement',

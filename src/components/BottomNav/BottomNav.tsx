@@ -67,6 +67,7 @@ export function BottomNav({
     if (location.pathname.startsWith('/search')) return 'search';
     if (location.pathname.startsWith('/groups')) return 'more';
     if (location.pathname.startsWith('/ranking')) return 'more';
+    if (location.pathname.startsWith('/wrapped')) return 'more';
     if (location.pathname.startsWith('/burger-wishlist')) return 'more';
     if (location.pathname.startsWith('/burger-calendar')) return 'more';
     if (location.pathname.startsWith('/my-top-burgers')) return 'more';

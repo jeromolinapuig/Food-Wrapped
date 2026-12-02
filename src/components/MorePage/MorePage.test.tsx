@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MorePage } from './MorePage';
 
 const { supabaseMock } = vi.hoisted(() => ({
@@ -17,6 +17,7 @@ vi.mock('@mui/icons-material', () => ({
   ChevronRight: () => null,
   EmojiEventsOutlined: () => null,
   GroupsOutlined: () => null,
+  LunchDining: () => null,
   PlaylistAddOutlined: () => null,
   WorkspacePremiumOutlined: () => null,
 }));
@@ -62,6 +63,16 @@ function renderMore(inviteCount = 0) {
 describe('MorePage', () => {
   beforeEach(() => {
     supabaseMock.from.mockReset();
+    vi.stubEnv('VITE_ANNUAL_WRAPPED_ENABLED', 'true');
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('hides Wrapped when its flag is missing', () => {
+    vi.stubEnv('VITE_ANNUAL_WRAPPED_ENABLED', undefined);
+    renderMore();
+    expect(screen.queryByRole('link', { name: /common.wrapped/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /more.calendarTitle/ })).toBeInTheDocument();
   });
 
   it('renders the personal and social categories with every main access', () => {
@@ -70,6 +81,7 @@ describe('MorePage', () => {
     expect(screen.getByRole('heading', { name: 'more.personalSection' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'more.socialSection' })).toBeInTheDocument();
     [
+      'common.wrapped',
       'more.calendarTitle',
       'more.topBurgersTitle',
       'more.wishlistTitle',
@@ -81,11 +93,12 @@ describe('MorePage', () => {
     });
 
     const links = screen.getAllByRole('link');
-    expect(links[4]).toHaveTextContent('more.rankingTitle');
-    expect(links[5]).toHaveTextContent('more.groupsTitle');
+    expect(links[5]).toHaveTextContent('more.rankingTitle');
+    expect(links[6]).toHaveTextContent('more.groupsTitle');
   });
 
   it.each([
+    ['common.wrapped', '/wrapped'],
     ['more.calendarTitle', '/burger-calendar'],
     ['more.topBurgersTitle', '/my-top-burgers'],
     ['more.wishlistTitle', '/burger-wishlist'],
@@ -107,9 +120,11 @@ describe('MorePage', () => {
     expect(await screen.findByLabelText('more.pendingInvitations')).toHaveTextContent('3');
   });
 
-  it('does not render a New badge on the tools', () => {
+  it('marks only Wrapped as new', () => {
     renderMore();
 
-    expect(screen.queryByText('more.newBadge')).not.toBeInTheDocument();
+    const badges = screen.getAllByText('more.newBadge');
+    expect(badges).toHaveLength(1);
+    expect(badges[0].closest('a')).toHaveAttribute('href', '/wrapped');
   });
 });
