@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.15.2
+
+- Other users' profiles now show their stats before the burger collection and omit the standalone posts feed in the regular profile view.
+- The burger collection opens on Posts, the renamed Diary tab, in your own profile and other users' profiles.
+
 ## 1.15.1
 
 - Photo crops now match the visible selection on portrait, landscape and square images, including extra photos.

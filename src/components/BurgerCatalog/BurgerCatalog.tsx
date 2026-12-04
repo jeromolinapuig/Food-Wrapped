@@ -70,27 +70,27 @@ function Cover({ src, name }: { src: string | null; name: string }) {
 export function BurgerCollection({ userId, viewerId, own = false }: { userId: string; viewerId?: string | null; own?: boolean }) {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
-  const [mode, setMode] = useState<'collection'|'diary'|'top'>('collection');
+  const [mode, setMode] = useState<'collection'|'posts'|'top'>('posts');
   const { entries, likes, loading, error, retry } = useBurgerEntries({ userId, viewerId });
   const groups = useMemo(() => groupEntries(entries, likes, t('burgerCatalog.unknownBurger'), t('burgerCatalog.unknownRestaurant')), [entries, likes, t]);
   const sorted = useMemo(() => mode === 'top'
     ? [...groups].sort((a,b)=>(b.average ?? -1)-(a.average ?? -1)) : groups, [groups,mode]);
-  const displayed = mode === 'diary'
+  const displayed = mode === 'posts'
     ? entries.filter(e=>e.burger_id && e.restaurant_id).map(e=>({ entry:e, group:groups.find(g=>g.key===e.restaurant_id+':'+e.burger_id) }))
     : [];
   return <section className="bw-catalog-section">
     <div className="bw-catalog-heading"><h2>{t(own ? 'burgerCatalog.ownCollection' : 'burgerCatalog.collection')}</h2>
       <span>{groups.length} {t('burgerCatalog.different',{defaultValue:'diferentes'})} · {entries.length} {t('burgerCatalog.experiences',{defaultValue:'experiencias'})}</span></div>
     <div className="bw-catalog-tabs" role="tablist" aria-label={t('burgerCatalog.collectionLabel')}>
-      {(['collection','diary','top'] as const).map(item=><button type="button" role="tab" aria-selected={mode===item}
+      {(['posts','collection','top'] as const).map(item=><button type="button" role="tab" aria-selected={mode===item}
         className={mode===item?'is-active':''} key={item} onClick={()=>setMode(item)}>
-        {item==='collection'?t('burgerCatalog.burgers',{defaultValue:'Burgers'}):item==='diary'?t('burgerCatalog.diary',{defaultValue:'Diario'}):t('burgerCatalog.top',{defaultValue:'Top'})}
+        {item==='posts'?t('burgerCatalog.postsTab',{defaultValue:'Posts'}):item==='collection'?t('burgerCatalog.burgers',{defaultValue:'Burgers'}):t('burgerCatalog.top',{defaultValue:'Top'})}
       </button>)}
     </div>
     {loading ? <LoadingSpinner label={t('common.loading',{defaultValue:'Cargando...'})} /> : error ? <CatalogError onRetry={retry} /> :
       entries.length===0 ? <p>{t('burgerCatalog.empty',{defaultValue:'Todavía no hay hamburguesas registradas.'})}</p> :
       <div className="bw-catalog-grid">
-        {mode==='diary'?displayed.map(({entry,group})=>entry.isLocked ? <PrivatePost key={entry.id} /> : <button type="button" className="bw-catalog-tile" key={entry.id}
+        {mode==='posts'?displayed.map(({entry,group})=>entry.isLocked ? <PrivatePost key={entry.id} /> : <button type="button" className="bw-catalog-tile" key={entry.id}
           onClick={()=>navigate('/posts/'+entry.id,{state:{returnTo:own?'/profile':'/users/'+userId}})}>
           <Cover src={entry.photo_url} name={rel(entry.burger)||t('burgerCatalog.unknownBurger')} />
           {entry.isPrivate && <PrivateBadge />}<strong>{rel(entry.burger)||t('burgerCatalog.unknownBurger')}</strong><small>{new Date(entry.datetime).toLocaleDateString(i18n.language)}</small>

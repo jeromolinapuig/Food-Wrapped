@@ -159,7 +159,10 @@ describe('UserDashboardPage', () => {
     expect(await screen.findByText('Este perfil es privado.')).toBeInTheDocument();
   });
 
-  it('muestra estadísticas públicas y navega al abrir un post', async () => {
+  it.each([
+    { view: 'perfil público', isAdminView: false },
+    { view: 'vista de moderación', isAdminView: true },
+  ])('ordena el resumen y la colección en $view', async ({ isAdminView }) => {
     setTableResponses('profiles', [
       {
         data: {
@@ -213,6 +216,7 @@ describe('UserDashboardPage', () => {
         onNavigate={() => {}}
         userId="u-public"
         onBack={() => {}}
+        isAdminView={isAdminView}
       />
     );
 
@@ -222,12 +226,22 @@ describe('UserDashboardPage', () => {
     expect(screen.getByTestId('stat-dashboard.avgRating')).toHaveTextContent('4.5');
     expect(screen.getByTestId('stat-dashboard.favorite')).toHaveTextContent('Burger Bar');
     expect(screen.getByTestId('stat-Hamburguesas caseras')).toHaveTextContent('1');
-    expect(screen.getByTestId('feed-month-filter')).toHaveTextContent('all');
+    const profile = screen.getByRole('heading', { name: 'Public User' });
+    const summary = screen.getByTestId('stat-dashboard.totalSpent');
+    const collection = screen.getByText('burger-collection');
+    expect(profile.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(summary.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'open-user-entry' }));
-    expect(navigateMock).toHaveBeenCalledWith('/posts/entry-55', {
-      state: { returnTo: '/users/u-public' },
-    });
+    if (isAdminView) {
+      expect(screen.getByTestId('feed-month-filter')).toHaveTextContent('all');
+      fireEvent.click(screen.getByRole('button', { name: 'open-user-entry' }));
+      expect(navigateMock).toHaveBeenCalledWith('/posts/entry-55', {
+        state: { returnTo: '/users/u-public' },
+      });
+    } else {
+      expect(screen.queryByTestId('feed-month-filter')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'open-user-entry' })).not.toBeInTheDocument();
+    }
   });
 
   it('muestra Mis Top Burgers en el perfil propio y navega al acceso', async () => {

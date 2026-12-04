@@ -204,6 +204,7 @@ describe('Consistent burger covers and exact rating distribution', () => {
     mockLikes(posts.map(row => ({ entry_id: row.id, user_id: 'fan' })));
     const { container } = render(view === 'detail' ? detail() : <MemoryRouter>{view === 'collection'
       ? <BurgerCollection userId="author" viewerId="viewer" /> : <BurgerExplore viewerId="viewer" />}</MemoryRouter>);
+    if (view === 'collection') fireEvent.click(screen.getByRole('tab', { name: 'Burgers' }));
     await screen.findAllByText('Classic');
     expect(container.querySelector(view === 'detail' ? '.bw-catalog-summary img' : '.bw-catalog-tile img')).toHaveAttribute('src', '/b.jpg');
   });
@@ -213,6 +214,7 @@ describe('Consistent burger covers and exact rating distribution', () => {
     override = request => request.table === 'entry_likes' ? likes.promise : undefined;
     const { container } = render(<MemoryRouter>{view === 'collection'
       ? <BurgerCollection userId="author" viewerId="viewer" /> : <BurgerExplore viewerId="viewer" />}</MemoryRouter>);
+    if (view === 'collection') fireEvent.click(screen.getByRole('tab', { name: 'Burgers' }));
     await waitFor(() => expect(requests.some(request => request.table === 'entry_likes')).toBe(true));
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(container.querySelector('.bw-catalog-tile')).toBeNull();

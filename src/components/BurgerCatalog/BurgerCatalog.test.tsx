@@ -224,11 +224,13 @@ describe('Burger privacy', () => {
     expect(screen.queryByRole('img', { name: 'Classic' })).not.toBeInTheDocument();
   });
 
-  it('marks private posts in the owner’s collection diary', async () => {
-    mockData([entry({ user_id: 'owner', visibility: 'private' })]);
-    render(<BurgerCollection userId="owner" viewerId="owner" own />);
+  it.each([true, false])('opens the collection on Posts (own profile: %s)', async own => {
+    mockData([entry({ user_id: 'owner', visibility: own ? 'private' : 'public' })]);
+    render(<BurgerCollection userId="owner" viewerId={own ? 'owner' : 'viewer'} own={own} />);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map(tab => tab.textContent)).toEqual(['Posts', 'Burgers', 'Top']);
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     await screen.findByText('Classic');
-    fireEvent.click(screen.getByRole('tab', { name: 'Diario' }));
-    expect(await screen.findByText('burgerCatalog.privatePost')).toBeInTheDocument();
+    if (own) expect(screen.getByText('burgerCatalog.privatePost')).toBeInTheDocument();
   });
 });

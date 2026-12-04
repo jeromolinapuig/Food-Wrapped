@@ -659,7 +659,6 @@ export function UserDashboardPage({
               </section>
               )}
 
-              <BurgerCollection userId={userId} viewerId={viewerId} own={isOwnProfile} />
               {!isOwnProfile ? (
                 <>
               <section className="bw-stats-grid">
@@ -721,7 +720,11 @@ export function UserDashboardPage({
               </section>
 
               {error && <p style={{ color: 'red', fontSize: 12 }}>{error}</p>}
+                </>
+              ) : null}
 
+              <BurgerCollection userId={userId} viewerId={viewerId} own={isOwnProfile} />
+              {!isOwnProfile && isAdminView ? (
               <section className="bw-history">
                 <div className="bw-section-header">
                   <h2 className="bw-section-title">{t('dashboard.posts')} ({postsCount})</h2>
@@ -769,7 +772,6 @@ export function UserDashboardPage({
                 onOpenEntry={(entryId) => navigate(`/posts/${entryId}`, { state: { returnTo: `/users/${userId}` } })}
               />
             </section>
-                </>
               ) : null}
             </>
           )}
