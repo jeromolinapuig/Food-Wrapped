@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.15.3
+
+- Other users' profiles now convert each post's price to your selected currency before calculating total spending.
+
 ## 1.15.2
 
 - Other users' profiles now show their stats before the burger collection and omit the standalone posts feed in the regular profile view.

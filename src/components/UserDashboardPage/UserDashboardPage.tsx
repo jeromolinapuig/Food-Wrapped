@@ -358,7 +358,9 @@ export function UserDashboardPage({
     const burgerTypes: BurgerTypeStats = { beef: 0, chicken: 0, vegan: 0 };
 
     for (const entry of entries) {
-      if (entry.price != null) totalSpent += entry.price;
+      if (entry.price != null) {
+        totalSpent += convertAmount(entry.price, entry.currency ?? 'EUR', viewerCurrency);
+      }
       if (entry.is_burger && entry.burger_origin === 'homemade') {
         homemadeBurgers++;
       }
@@ -422,7 +424,7 @@ export function UserDashboardPage({
       homemadeBurgers,
       burgerTypes,
     };
-  }, [entries]);
+  }, [entries, convertAmount, viewerCurrency]);
 
   const titleHandle = profile?.username ?? profile?.displayName ?? 'usuario';
   const headerAvatar = profile?.avatarUrl ?? null;
@@ -674,7 +676,7 @@ export function UserDashboardPage({
                   <>
                   <StatCard
                     icon={<Euro fontSize="small" />}
-                    value={formatCurrency(stats.totalSpent, { fromCurrency: 'EUR', toCurrency: viewerCurrency })}
+                    value={formatCurrency(stats.totalSpent, { fromCurrency: viewerCurrency, toCurrency: viewerCurrency })}
                     label={t('dashboard.totalSpent')}
                   />
                     <StatCard icon={<LunchDining fontSize="small" />} value={`${stats.totalBurgers}`} label={t('dashboard.burgers')} />

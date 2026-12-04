@@ -63,11 +63,20 @@ vi.mock('../../utils/useRevalidateOnFocus', () => ({
 }));
 
 vi.mock('../../context/PreferencesContext', () => ({
-  usePreferences: () => ({
-    currency: 'EUR',
-    formatCurrency: (amount: number) => `EUR ${amount.toFixed(2)}`,
-    convertAmount: (amount: number) => amount,
-  }),
+  usePreferences: () => {
+    const currency = 'USD';
+    const rates: Record<string, number> = { 'EUR->USD': 1.2, 'JPY->USD': 0.01 };
+    const convertAmount = (amount: number, from: string, to: string) =>
+      amount * (rates[`${from}->${to}`] ?? 1);
+    return {
+      currency,
+      convertAmount,
+      formatCurrency: (
+        amount: number,
+        { fromCurrency = currency, toCurrency = currency } = {},
+      ) => `${toCurrency} ${convertAmount(amount, fromCurrency, toCurrency).toFixed(2)}`,
+    };
+  },
 }));
 
 vi.mock('../common/AppShell', () => ({
@@ -194,7 +203,8 @@ describe('UserDashboardPage', () => {
             id: 'e2',
             datetime: '2026-02-11T10:00:00.000Z',
             rating: 5,
-            price: 6,
+            price: 2000,
+            currency: 'JPY',
             is_burger: true,
             burger_origin: 'homemade',
             meat_type: 'chicken',
@@ -228,6 +238,7 @@ describe('UserDashboardPage', () => {
     expect(screen.getByTestId('stat-Hamburguesas caseras')).toHaveTextContent('1');
     const profile = screen.getByRole('heading', { name: 'Public User' });
     const summary = screen.getByTestId('stat-dashboard.totalSpent');
+    expect(summary).toHaveTextContent('USD 30.80');
     const collection = screen.getByText('burger-collection');
     expect(profile.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(summary.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
