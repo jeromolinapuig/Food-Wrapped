@@ -13,28 +13,19 @@ export function WrappedSummaryShare({ pageRef, year }: Readonly<Props>) {
   const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
-    let revision = 0;
-    let timer: ReturnType<typeof setTimeout>;
-    const scheduleCapture = () => {
-      clearTimeout(timer);
-      const current = ++revision;
-      timer = setTimeout(() => {
-        if (!pageRef.current) return;
-        setImage(null);
-        void captureWrappedSummary(pageRef.current).then(
-          (blob) => { if (current === revision) setImage(blob); },
-          () => { if (current === revision) setImage('error'); },
-        );
-      }, 120);
-    };
-    scheduleCapture();
-    window.addEventListener('resize', scheduleCapture);
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!pageRef.current) return;
+      void captureWrappedSummary(pageRef.current).then(
+        (blob) => { if (!cancelled) setImage(blob); },
+        () => { if (!cancelled) setImage('error'); },
+      );
+    }, 120);
     return () => {
-      revision += 1;
+      cancelled = true;
       clearTimeout(timer);
-      window.removeEventListener('resize', scheduleCapture);
     };
-  }, [pageRef, retry]);
+  }, [pageRef, retry, year]);
 
   const handleShare = async () => {
     if (!image || sharing) return;

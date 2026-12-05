@@ -86,8 +86,9 @@
 }
 
 .bw-wrapped-close {
+  --bw-wrapped-control-top: calc(23px + env(safe-area-inset-top));
   position: absolute;
-  top: calc(23px + env(safe-area-inset-top));
+  top: var(--bw-wrapped-control-top);
   right: max(14px, env(safe-area-inset-right));
   z-index: 6;
   width: 44px;
@@ -101,6 +102,51 @@
   justify-content: center;
   cursor: pointer;
   backdrop-filter: blur(14px);
+}
+
+.bw-wrapped-close.is-edit {
+  top: calc(var(--bw-wrapped-control-top) + 52px);
+}
+
+.bw-wrapped-summary-editor {
+  width: min(360px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  padding: 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--bw-surface);
+  color: var(--bw-text);
+}
+
+.bw-wrapped-summary-editor::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.bw-wrapped-summary-editor .bw-modal-actions {
+  width: auto;
+  margin-inline: -16px;
+  flex-wrap: wrap;
+}
+
+.bw-wrapped-editor-fields {
+  margin-top: 12px;
+}
+
+.bw-wrapped-editor-fields label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.bw-wrapped-editor-fields input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--bw-accent);
 }
 
 .bw-wrapped-nav-zone {
@@ -342,6 +388,7 @@
 .bw-wrapped-type-row strong {
   text-align: right;
   font-size: 18px;
+  font-variant-numeric: tabular-nums;
 }
 
 .bw-wrapped-post-card {
@@ -616,19 +663,21 @@
   opacity: 0.18;
 }
 
-.bw-wrapped-summary-pattern span:first-child {
+.bw-wrapped-summary-year {
   position: absolute;
-  top: 18px;
-  left: 18px;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font-size: 58px;
-  line-height: 0.78;
-  font-weight: 1000;
-  color: #ffffff;
+  top: 15px;
+  right: calc(100% + var(--bw-wrapped-collage-border));
+  width: min(50px, 8vw);
+  opacity: 0.18;
 }
 
-.bw-wrapped-summary-pattern span:last-child {
+.bw-wrapped-summary-year svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.bw-wrapped-summary-word {
   position: absolute;
   top: 18px;
   right: 4px;
@@ -641,24 +690,22 @@
 }
 
 .bw-wrapped-summary-collage {
+  --bw-wrapped-collage-border: 3px;
   position: relative;
   width: min(78%, 380px);
   height: min(29vh, 300px);
   height: min(29dvh, 300px);
   margin: 0 auto;
-  border: 3px solid rgba(255, 255, 255, 0.9);
+  border: var(--bw-wrapped-collage-border) solid rgba(255, 255, 255, 0.9);
   border-radius: 8px;
   background:
     linear-gradient(45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25% 50%, rgba(255, 255, 255, 0.12) 50% 75%, transparent 75%),
     rgba(255, 255, 255, 0.1);
   background-size: 18px 18px, 100% 100%;
   backdrop-filter: blur(10px);
-  box-shadow: 0 26px 80px rgba(0, 0, 0, 0.38);
 }
 
-.bw-wrapped-summary-collage::before,
-.bw-wrapped-summary-collage::after {
-  content: "";
+.bw-wrapped-summary-tape {
   position: absolute;
   width: 72px;
   height: 22px;
@@ -668,13 +715,13 @@
   z-index: 3;
 }
 
-.bw-wrapped-summary-collage::before {
+.bw-wrapped-summary-tape.is-top {
   top: 12px;
   left: 30px;
   transform: rotate(-9deg);
 }
 
-.bw-wrapped-summary-collage::after {
+.bw-wrapped-summary-tape.is-bottom {
   right: 30px;
   bottom: 14px;
   transform: rotate(8deg);
@@ -683,10 +730,12 @@
 .bw-wrapped-summary-photo {
   position: absolute;
   display: block;
-  object-fit: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
   border: 3px solid #f8fafc;
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.3);
-  background: #111827;
+  background-color: #111827;
 }
 
 .bw-wrapped-summary-photo.is-1 {
@@ -779,6 +828,14 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px;
+}
+
+.bw-wrapped-summary-grid:empty {
+  display: none;
+}
+
+.bw-wrapped-summary-grid > :only-child {
+  grid-column: 1 / -1;
 }
 
 .bw-wrapped-summary-grid h2 {
@@ -947,7 +1004,7 @@
   }
 
   .bw-wrapped-close {
-    top: 32px;
+    --bw-wrapped-control-top: 32px;
     right: calc(50% - 260px);
   }
 
@@ -1037,9 +1094,12 @@
   .bw-wrapped-summary-card { gap: 14px; }
 
   .bw-wrapped-summary-collage {
-    width: 100%;
+    width: calc(100% - 32px);
     height: min(48dvh, 220px);
+    margin-left: 32px;
   }
+
+  .bw-wrapped-summary-year { width: 32px; }
 
   .bw-wrapped-summary-content { padding: 0; }
   .bw-wrapped-summary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }

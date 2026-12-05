@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { ArrowBackIosNew, ArrowForwardIos, CalendarToday, Close, Euro, LocalDining, LunchDining, Star } from '@mui/icons-material';
+import { ArrowBackIosNew, ArrowForwardIos, CalendarToday, Close, Edit, Euro, LocalDining, LunchDining, Star } from '@mui/icons-material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -68,6 +68,13 @@ type WrappedTypeRow = {
 };
 
 const SLIDE_DURATION_MS = 6500;
+const MINIMUM_WRAPPED_BURGERS = 5;
+const SUMMARY_METRICS = [
+  'summaryBurgers', 'summarySpent', 'summaryTopType',
+  'summaryRestaurants', 'summaryOrigin', 'summaryFavorite',
+] as const;
+const SUMMARY_FIELDS = ['summaryTopBurgers', ...SUMMARY_METRICS] as const;
+type SummaryField = typeof SUMMARY_FIELDS[number];
 
 const emptyStats: WrappedStats = {
   totalBurgers: 0,
@@ -289,6 +296,7 @@ function formatMonthValue(monthValue: string, locale: string | undefined) {
 export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps>) {
   const navigate = useNavigate();
   const pageRef = useRef<HTMLElement>(null);
+  const editDialogRef = useRef<HTMLDialogElement>(null);
   const { state } = useLocation();
   const returnTo = state?.returnTo === '/' ? '/' : '/more';
   const { t } = useTranslation();
@@ -297,6 +305,8 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [hiddenFields, setHiddenFields] = useState<SummaryField[]>([]);
+  const [draftHiddenFields, setDraftHiddenFields] = useState<SummaryField[]>([]);
   const year = new Date().getFullYear();
 
   useEffect(() => lockBodyScroll(), []);
@@ -424,13 +434,14 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
     [stats.monthHighlight, stats.mostExpensiveEntry, stats.restaurantHighlight, stats.worstEntry]
   );
 
+  const canViewWrapped = stats.totalBurgers >= MINIMUM_WRAPPED_BURGERS;
   useEffect(() => {
-    if (loading || error || slides[activeIndex]?.id === 'summary') return;
+    if (loading || error || !canViewWrapped || slides[activeIndex]?.id === 'summary') return;
     const timeoutId = window.setTimeout(() => {
       setActiveIndex((current) => (current + 1) % slides.length);
     }, SLIDE_DURATION_MS);
     return () => window.clearTimeout(timeoutId);
-  }, [activeIndex, error, loading, slides]);
+  }, [activeIndex, canViewWrapped, error, loading, slides]);
 
   const goPrevious = () => setActiveIndex((current) => current === 0 ? slides.length - 1 : current - 1);
   const goNext = () => setActiveIndex((current) => current === slides.length - 1 ? current : current + 1);
@@ -438,6 +449,17 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
   const isFinalSlide = activeSlide.id === 'summary';
   const animatedSpent = useAnimatedNumber(stats.totalSpent);
   const maxTypeCount = Math.max(...typeRows.map((row) => row.value), 1);
+  const typeCountWidth = `${String(maxTypeCount).length}ch`;
+  const showRanking = !hiddenFields.includes('summaryTopBurgers');
+  const visibleMetrics = SUMMARY_METRICS.filter((field) => !hiddenFields.includes(field));
+  const metricValues = {
+    summaryBurgers: stats.totalBurgers,
+    summarySpent,
+    summaryTopType: topType?.label ?? '-',
+    summaryRestaurants: stats.discoveredRestaurants,
+    summaryOrigin: `${stats.restaurantBurgers}/${stats.homemadeBurgers}`,
+    summaryFavorite: favoriteEntry ? favoriteName : '-',
+  };
   const closeButton = (
     <button type="button" className="bw-wrapped-close" data-html2canvas-ignore onClick={() => navigate(returnTo)}
       aria-label={t('wrapped.close')}>
@@ -445,13 +467,23 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
     </button>
   );
 
-  if (loading || error) {
+  if (loading || error || !canViewWrapped) {
     return (
       <main className="bw-wrapped-page bw-wrapped-tone-coral">
         {closeButton}
         <section className="bw-wrapped-slide">
-          {loading ? <LoadingSpinner large label={t('wrapped.loading')} />
-            : <p className="bw-wrapped-status is-error" role="alert">{t('wrapped.error')}</p>}
+          {loading ? <LoadingSpinner large label={t('wrapped.loading')} /> : error ? (
+            <p className="bw-wrapped-status is-error" role="alert">{t('wrapped.error')}</p>
+          ) : (
+            <>
+              <h1 className="bw-wrapped-title is-compact">{t('wrapped.summaryTitle', { year })}</h1>
+              <p className="bw-wrapped-copy">{t('wrapped.minimumBurgers', {
+                year,
+                minimum: MINIMUM_WRAPPED_BURGERS,
+                current: stats.totalBurgers,
+              })}</p>
+            </>
+          )}
         </section>
       </main>
     );
@@ -471,6 +503,21 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
       </div>
 
       {closeButton}
+      {isFinalSlide && (
+        <button
+          type="button"
+          className="bw-wrapped-close is-edit"
+          data-html2canvas-ignore
+          aria-label={t('wrapped.editSummary')}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setDraftHiddenFields(hiddenFields);
+            editDialogRef.current?.showModal();
+          }}
+        >
+          <Edit />
+        </button>
+      )}
 
       <button
         type="button"
@@ -647,7 +694,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
                   <span className="bw-wrapped-type-bar">
                     <span style={{ width: `${Math.max((row.value / maxTypeCount) * 100, row.value ? 12 : 0)}%` }} />
                   </span>
-                  <strong>{row.value}</strong>
+                  <strong style={{ width: typeCountWidth }}>{row.value}</strong>
                 </div>
               ))}
             </div>
@@ -712,17 +759,30 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
         {activeSlide.id === 'summary' && (
           <article className="bw-wrapped-summary-card" aria-label={t('wrapped.summaryTitle', { year })}>
             <div className="bw-wrapped-summary-pattern" aria-hidden="true">
-              <span>{year}</span>
-              <span>BURGERS</span>
+              <span className="bw-wrapped-summary-word">BURGERS</span>
             </div>
             <div className="bw-wrapped-summary-collage" aria-hidden="true">
+              <span className="bw-wrapped-summary-tape is-top" />
+              <span className="bw-wrapped-summary-year">
+                <svg width="50" height="166" viewBox="0 0 50 166">
+                  <text
+                    transform="translate(49 83) rotate(-90)"
+                    textAnchor="middle"
+                    fontFamily="system-ui, sans-serif"
+                    fontSize="58"
+                    fontWeight="1000"
+                    fill="#fff"
+                  >
+                    {year}
+                  </text>
+                </svg>
+              </span>
               {summaryPhotos.length ? (
                 summaryPhotos.map((photoUrl, index) => (
-                  <img
+                  <div
                     key={`${photoUrl}-${index}`}
-                    src={photoUrl}
-                    alt=""
                     className={`bw-wrapped-summary-photo is-${index + 1}`}
+                    style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }}
                   />
                 ))
               ) : (
@@ -730,6 +790,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
                   <LunchDining />
                 </div>
               )}
+              <span className="bw-wrapped-summary-tape is-bottom" />
             </div>
 
             <div className="bw-wrapped-summary-content">
@@ -739,7 +800,7 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
               </div>
 
               <div className="bw-wrapped-summary-grid">
-                <section>
+                {showRanking && <section>
                   <h2>{t('wrapped.summaryTopBurgers')}</h2>
                   <ol className="bw-wrapped-summary-list">
                     {summaryTopBurgers.length ? summaryTopBurgers.map((burger, index) => (
@@ -757,49 +818,75 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
                       </li>
                     )}
                   </ol>
-                </section>
+                </section>}
 
-                <section>
+                {visibleMetrics.length > 0 && <section>
                   <h2>{t('wrapped.summaryNumbers')}</h2>
                   <div className="bw-wrapped-summary-metrics">
-                    <div>
-                      <span>{t('wrapped.summaryBurgers')}</span>
-                      <strong>{stats.totalBurgers}</strong>
-                    </div>
-                    <div>
-                      <span>{t('wrapped.summarySpent')}</span>
-                      <strong>{summarySpent}</strong>
-                    </div>
-                    <div>
-                      <span>{t('wrapped.summaryTopType')}</span>
-                      <strong>{topType?.label ?? '-'}</strong>
-                    </div>
-                    <div>
-                      <span>{t('wrapped.summaryRestaurants')}</span>
-                      <strong>{stats.discoveredRestaurants}</strong>
-                    </div>
-                    <div>
-                      <span>{t('wrapped.summaryOrigin')}</span>
-                      <strong>{stats.restaurantBurgers}/{stats.homemadeBurgers}</strong>
-                    </div>
-                    <div className="bw-wrapped-summary-favorite">
-                      <span>{t('wrapped.summaryFavorite')}</span>
-                      <strong title={favoriteEntry ? favoriteName : undefined}>{favoriteEntry ? favoriteName : '-'}</strong>
-                      {favoriteEntry && <small title={favoriteRestaurant}>{favoriteRestaurant}</small>}
-                    </div>
+                    {visibleMetrics.map((field) => {
+                      const isFavorite = field === 'summaryFavorite';
+                      return (
+                        <div key={field} className={isFavorite ? 'bw-wrapped-summary-favorite' : undefined}>
+                          <span>{t(`wrapped.${field}`)}</span>
+                          <strong title={isFavorite && favoriteEntry ? favoriteName : undefined}>{metricValues[field]}</strong>
+                          {isFavorite && favoriteEntry && <small title={favoriteRestaurant}>{favoriteRestaurant}</small>}
+                        </div>
+                      );
+                    })}
                   </div>
-                </section>
+                </section>}
               </div>
 
               <footer className="bw-wrapped-summary-footer">
-                <span>BURGER-WRAPPED</span>
+                <span>burger-wrapped.es</span>
               </footer>
             </div>
           </article>
         )}
 
       </WrappedStoryFrame>
-      {isFinalSlide && <WrappedSummaryShare key={language} pageRef={pageRef} year={year} />}
+      {isFinalSlide && (
+        <>
+          <WrappedSummaryShare key={`${language}:${hiddenFields.join(',')}`} pageRef={pageRef} year={year} />
+          <dialog
+            ref={editDialogRef}
+            className="bw-wrapped-summary-editor"
+            data-html2canvas-ignore
+            aria-labelledby="bw-wrapped-editor-title"
+          >
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              setHiddenFields(SUMMARY_FIELDS.filter((field) => draftHiddenFields.includes(field)));
+              editDialogRef.current?.close();
+            }}>
+              <h2 id="bw-wrapped-editor-title" className="bw-modal-title">{t('wrapped.editSummary')}</h2>
+              <div className="bw-wrapped-editor-fields">
+                {SUMMARY_FIELDS.map((field) => (
+                  <label key={field}>
+                    <input
+                      type="checkbox"
+                      checked={!draftHiddenFields.includes(field)}
+                      onChange={(event) => {
+                        const visible = event.currentTarget.checked;
+                        setDraftHiddenFields((previous) => visible
+                          ? previous.filter((item) => item !== field)
+                          : [...previous, field]);
+                      }}
+                    />
+                    {t(`wrapped.${field}`)}
+                  </label>
+                ))}
+              </div>
+              <div className="bw-modal-actions">
+                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => editDialogRef.current?.close()}>
+                  {t('common.cancel')}
+                </button>
+                <button type="submit" className="bw-btn bw-btn-primary">{t('common.save')}</button>
+              </div>
+            </form>
+          </dialog>
+        </>
+      )}
     </main>
   );
 }

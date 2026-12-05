@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.15.4
+
+- Wrapped summaries are always shared as 1080 × 1920 portrait PNGs for Instagram Stories. Photos retain their crop, the decorative year reads from bottom to top against the collage frame, and the large shadow behind the frame has been removed.
+- Annual Wrapped unlocks after five burger entries in the current year. Until then, Wrapped shows how many burgers the user has recorded toward the minimum.
+- Aligned the bars in Wrapped's burger type breakdown, including when the counts have different numbers of digits.
+- The Wrapped summary footer now displays burger-wrapped.es in the preview and shared PNG.
+- The final Wrapped screen lets users choose which statistics and ranking to include in the preview and shared PNG. Both editor actions fit without horizontal scrolling on narrow screens.
+
 ## 1.15.3
 
 - Other users' profiles now convert each post's price to your selected currency before calculating total spending.
