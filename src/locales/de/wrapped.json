@@ -38,7 +38,6 @@
   "burgersIntroSuspense": "Dieses {{year}} hast du {{count}} Burger gegessen, und dein Favorit war...",
   "burgersIntroBefore": "Dieses {{year}} hast du",
   "burgersIntroAfter": "Burger gegessen, und dein Favorit war...",
-  "summaryEyebrow": "Story-Zusammenfassung",
   "summaryTitle": "Burger Wrapped {{year}}",
   "summaryTopBurgers": "Top Burger",
   "summaryNumbers": "Deine Zahlen",

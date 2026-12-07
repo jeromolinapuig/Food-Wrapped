@@ -795,7 +795,6 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
 
             <div className="bw-wrapped-summary-content">
               <div className="bw-wrapped-summary-brand">
-                <span>{t('wrapped.summaryEyebrow')}</span>
                 <strong>{t('wrapped.summaryTitle', { year })}</strong>
               </div>
 

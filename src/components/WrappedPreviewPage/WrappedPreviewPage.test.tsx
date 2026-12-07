@@ -89,6 +89,8 @@ it('unlocks Wrapped at five burgers, navigates stories and closes back to More',
 
   const summaryArticle = screen.getByRole('article', { name: 'wrapped.summaryTitle' });
   const summary = within(summaryArticle);
+  expect(summary.queryByText('wrapped.summaryEyebrow')).not.toBeInTheDocument();
+  expect(summary.getByText('wrapped.summaryTitle')).toBeInTheDocument();
   const ranking = summary.getByRole('list');
   expect(within(ranking).getByText('Double Smash').nextElementSibling).toHaveTextContent('Burger Bar');
   expect(summaryArticle.querySelector('.bw-wrapped-summary-photo.is-1')).toHaveStyle({
