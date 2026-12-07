@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.15.5
+
+- Removed the redundant story summary label from the final Wrapped screen and shared PNG.
+
 ## 1.15.4
 
 - Wrapped summaries are always shared as 1080 × 1920 portrait PNGs for Instagram Stories. Photos retain their crop, the decorative year reads from bottom to top against the collage frame, and the large shadow behind the frame has been removed.
