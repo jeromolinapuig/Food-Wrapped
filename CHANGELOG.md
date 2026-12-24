@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Annual Wrapped is available from December 15 through January 31. January keeps the previous year's entries, story titles and shared summary.
+- Profile saves retain language and currency when retrying without burger preference columns, avoiding a false unsaved-changes prompt. Saving preferences alone skips the auth metadata update and session refresh.
+
 ## 1.15.5
 
 - Removed the redundant story summary label from the final Wrapped screen and shared PNG.
