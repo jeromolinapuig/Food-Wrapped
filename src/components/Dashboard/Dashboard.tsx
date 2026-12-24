@@ -2,7 +2,7 @@ import { LoadingSpinner } from '../common/LoadingSpinner';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ADD_ENTRY_NOTIFICATION_TARGET } from '../../constants/notificationTargets';
-import { isAnnualWrappedEnabled } from '../../constants/featureFlags';
+import { useAnnualWrappedYear } from '../../constants/featureFlags';
 import type { Session } from '@supabase/supabase-js';
 import { EmojiEvents, Euro, House, LunchDining, Notifications, Star } from '@mui/icons-material';
 import { supabase } from '../../lib/supabaseClient';
@@ -197,6 +197,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
   const profileCacheKey = `bw-profile-${session.user.id}`;
   const [headerUsername, setHeaderUsername] = useState<string | null>(null);
   const [entries, setEntries] = useState<DbEntryRow[]>([]);
+  const wrappedYear = useAnnualWrappedYear();
   const [activeYear, setActiveYear] = useState(() => new Date().getFullYear());
   const [entriesYear, setEntriesYear] = useState(() => new Date().getFullYear());
   const [historicalAvailability, setHistoricalAvailability] = useState<{ userId: string; earliestYear: number | null } | null>(null);
@@ -912,10 +913,10 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
             </section>
           </AnnualSummaryCollapse>
 
-          {isAnnualWrappedEnabled() ? (
+          {wrappedYear !== null ? (
             <section className="bw-card bw-dashboard-wrapped-card" aria-labelledby="bw-dashboard-wrapped-title">
               <div>
-                <h2 id="bw-dashboard-wrapped-title">{t('wrapped.burgersKicker', { year: new Date().getFullYear() })}</h2>
+                <h2 id="bw-dashboard-wrapped-title">{t('wrapped.burgersKicker', { year: wrappedYear })}</h2>
                 <p className="bw-dashboard-wrapped-description">{t('wrapped.moreDescription')}</p>
                 <button type="button" className="bw-btn bw-dashboard-wrapped-cta"
                   onClick={() => navigate('/wrapped', { state: { returnTo: '/' } })}>

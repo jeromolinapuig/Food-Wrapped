@@ -48,7 +48,7 @@ function renderWrapped(result: Promise<{ data: typeof entry[]; error: null }>) {
   render(
     <MemoryRouter initialEntries={['/wrapped']}>
       <Routes>
-        <Route path="/wrapped" element={<WrappedPreviewPage session={{ user: { id: 'user-1' } } as Session} />} />
+        <Route path="/wrapped" element={<WrappedPreviewPage year={new Date().getFullYear()} session={{ user: { id: 'user-1' } } as Session} />} />
         <Route path="/more" element={<p>More tools</p>} />
       </Routes>
     </MemoryRouter>,

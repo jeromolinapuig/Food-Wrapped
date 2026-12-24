@@ -36,7 +36,7 @@ import { PageHeader } from './components/common/PageHeader';
 import { LockedContent } from './components/common/LoginOverlay';
 import { FeedPlaceholder, GroupsPlaceholder, ProfilePlaceholder } from './components/common/LockedPlaceholders';
 import { getLandingLanguage } from './lib/language';
-import { isAnnualWrappedEnabled } from './constants/featureFlags';
+import { useAnnualWrappedYear } from './constants/featureFlags';
 import './styles/shared.css';
 
 type Session = Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'];
@@ -97,8 +97,8 @@ function App() {
   const isLoginRoute = location.pathname === '/login' ||
     location.pathname === '/reset-password' ||
     location.pathname === '/setup-username';
-  const wrappedEnabled = isAnnualWrappedEnabled();
-  const isFullScreenRoute = wrappedEnabled && Boolean(session) && /^\/wrapped\/?$/i.test(location.pathname);
+  const wrappedYear = useAnnualWrappedYear();
+  const isFullScreenRoute = wrappedYear !== null && Boolean(session) && /^\/wrapped\/?$/i.test(location.pathname);
 
   // Aplicar tema al <html> y guardar
   useEffect(() => {
@@ -677,8 +677,8 @@ function App() {
         <Route
           path="/wrapped"
           element={
-            !wrappedEnabled ? <Navigate to="/" replace /> : session ? (
-              <WrappedPreviewPage key={session.user.id} session={session} />
+            wrappedYear === null ? <Navigate to="/" replace /> : session ? (
+              <WrappedPreviewPage year={wrappedYear} key={`${session.user.id}:${wrappedYear}`} session={session} />
             ) : (
               <LockedPage
                 title={t('common.wrapped', { defaultValue: 'Wrapped' })}

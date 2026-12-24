@@ -110,6 +110,8 @@ const renderAppAt = (path: string) =>
   );
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2027, 0, 1));
   vi.clearAllMocks();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   supabaseMock.auth.getSession.mockResolvedValue({ data: { session: null } });
@@ -119,7 +121,7 @@ beforeEach(() => {
   mockProfileQuery();
 });
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe('App functional flows', () => {
   it.each([
