@@ -395,6 +395,7 @@ describe('Dashboard', () => {
   });
 
   it.each(['false', 'true'])('shows Wrapped or Calendar on Home when the flag is %s', async (flag) => {
+    vi.setSystemTime(new Date(2026, 11, 15));
     vi.stubEnv('VITE_ANNUAL_WRAPPED_ENABLED', flag);
     render(<Dashboard session={{ user: { id: 'viewer-1', email: 'viewer@example.com', user_metadata: {} } } as never} theme="light" />);
     const shortcut = screen.queryByRole('button', { name: 'wrapped.homeCta' });
