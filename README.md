@@ -73,6 +73,8 @@ Seguridad:
 
 ## Arranque De La App
 
+`index.html` aplica `bw-theme` antes del primer render. El logo permanece mientras se resuelve la sesión. El generador conserva el contenido localizado en `#bw-static`, visible sin JavaScript o si el paquete inicial tarda más de 10 segundos en arrancar. Las rutas secundarias se cargan con `React.lazy` y `Suspense`.
+
 Entrada principal:
 
 - `src/main.tsx`

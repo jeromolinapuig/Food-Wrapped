@@ -50,7 +50,9 @@ for (const locale of locales) {
     + [ ['dashboardTitle','dashboardDesc'],['feedTitle','feedDesc'],['groupsTitle','groupsDesc'],['wrappedTitle','wrappedDesc'] ]
       .map(([a,b]) => '<section><h3>' + escape(landing[a]) + '</h3><p>' + escape(landing[b]) + '</p></section>').join('')
     + '</main>';
-  html = html.replace('<div id="root"></div>', '<div id="root">' + staticLanding + '</div>');
+  const root = '<div id="root">';
+  if (!html.includes(root)) throw new Error('Missing app root for ' + locale);
+  html = html.replace(root, () => root + '<div id="bw-static">' + staticLanding + '</div>');
   const target = locale === 'es' ? 'dist/index.html' : join('dist', locale, 'index.html');
   if (locale !== 'es') mkdirSync(join('dist', locale), { recursive:true });
   writeFileSync(target, html);
