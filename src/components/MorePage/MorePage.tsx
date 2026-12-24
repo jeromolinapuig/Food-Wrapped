@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient';
-import { isAnnualWrappedEnabled } from '../../constants/featureFlags';
+import { useAnnualWrappedYear } from '../../constants/featureFlags';
 import { useRevalidateOnFocus } from '../../utils/useRevalidateOnFocus';
 import { AppShell } from '../common/AppShell';
 import { PageHeader } from '../common/PageHeader';
@@ -128,7 +128,7 @@ function MoreCard({ item, variant, inviteCount }: Readonly<MoreCardProps>) {
 
 export function MorePage({ session }: Readonly<MorePageProps>) {
   const { t } = useTranslation();
-  const personalItems = isAnnualWrappedEnabled() ? [WRAPPED_ITEM, ...PERSONAL_ITEMS] : PERSONAL_ITEMS;
+  const personalItems = useAnnualWrappedYear() !== null ? [WRAPPED_ITEM, ...PERSONAL_ITEMS] : PERSONAL_ITEMS;
   const [inviteCount, setInviteCount] = useState(0);
 
   const loadInvites = useCallback(async () => {
