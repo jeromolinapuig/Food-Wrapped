@@ -113,7 +113,7 @@ vi.mock('react-easy-crop', () => ({
   default: () => null,
 }));
 
-const setupSupabase = () => {
+const setupSupabase = (missingFavoriteColumns = false) => {
   const channelStub = {
     on: vi.fn().mockReturnThis(),
     subscribe: vi.fn().mockReturnValue({}),
@@ -153,10 +153,12 @@ const setupSupabase = () => {
             }),
           };
         },
-        update: () => ({
+        update: (body: Record<string, unknown>) => ({
           eq: () => ({
             select: () => ({
-              single: async () => ({
+              single: async () => missingFavoriteColumns && 'favorite_burger_type' in body
+                ? { data: null, error: { code: '42703' } }
+                : ({
                 data: {
                   username: 'newuser',
                   display_name: 'newuser',
@@ -165,6 +167,7 @@ const setupSupabase = () => {
                   is_private: false,
                   preferred_language: 'en',
                   preferred_currency: 'USD',
+                  ...body,
                 },
                 error: null,
               }),
@@ -249,6 +252,7 @@ describe('ProfilePage functional flows', () => {
     supabaseMock.removeChannel.mockReset();
     supabaseMock.auth.signOut.mockClear();
     supabaseMock.auth.updateUser.mockClear();
+    supabaseMock.auth.refreshSession.mockClear();
     prefsMock.setLanguage.mockClear();
     prefsMock.setCurrency.mockClear();
     setupSupabase();
@@ -275,6 +279,31 @@ describe('ProfilePage functional flows', () => {
       expect(supabaseMock.auth.updateUser).toHaveBeenCalled();
       expect(prefsMock.setLanguage).toHaveBeenCalledWith('en');
       expect(prefsMock.setCurrency).toHaveBeenCalledWith('USD');
+    });
+  });
+
+  it.each([false, true])('saves language once without a leave prompt (missing favorite columns: %s)', async (missing) => {
+    setupSupabase(missing);
+    const user = userEvent.setup();
+    renderProfilePage();
+
+    const language = await screen.findByLabelText('common.language');
+    await user.selectOptions(language, 'es');
+    await user.click(screen.getByRole('button', { name: 'profile.saveChanges' }));
+
+    await waitFor(() => expect(prefsMock.setLanguage).toHaveBeenCalledWith('es'));
+    const event = new CustomEvent('bw-bottom-nav-before-navigate', {
+      cancelable: true,
+      detail: { path: '/feed' },
+    });
+    act(() => { window.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(false);
+    expect(supabaseMock.auth.updateUser).not.toHaveBeenCalled();
+    expect(supabaseMock.auth.refreshSession).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'profile.saveChanges' })).toBeDisabled();
+    expect(language).toHaveValue('es');
+    expect(JSON.parse(sessionStorage.getItem('bw-profile-user-1')!)).toMatchObject({
+      preferred_language: 'es',
     });
   });
 

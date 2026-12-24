@@ -738,17 +738,21 @@ export function ProfilePage({
           display_name: nextUsername,
           bio: bioInput.trim(),
           is_private: isPrivate,
+          preferred_language: languageInput,
+          preferred_currency: currencyInput,
         }));
       }
 
       if (updateError) throw updateError;
 
-      const { error: authError } = await supabase.auth.updateUser({
-        data: { username: nextUsername, display_name: nextUsername, username_set: true },
-      });
-      if (authError) throw authError;
+      if (nextUsername !== profile?.username) {
+        const { error: authError } = await supabase.auth.updateUser({
+          data: { username: nextUsername, display_name: nextUsername, username_set: true },
+        });
+        if (authError) throw authError;
 
-      await supabase.auth.refreshSession().catch(() => {});
+        await supabase.auth.refreshSession().catch(() => {});
+      }
 
       setProfile(data as ProfileData);
       syncBurgerPreferenceInputs(data as ProfileData);
