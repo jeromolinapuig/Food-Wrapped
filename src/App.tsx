@@ -1,34 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { supabase } from './lib/supabaseClient';
 import { AuthScreen } from './components/AuthScreen/AuthScreen';
-import { ResetPasswordScreen } from './components/AuthScreen/ResetPasswordScreen';
-import { UsernameSetupScreen } from './components/AuthScreen/UsernameSetupScreen';
 import { BottomNav } from './components/BottomNav/BottomNav';
 import { Dashboard } from './components/Dashboard/Dashboard';
-import { FeedPage } from './components/FeedPage/FeedPage';
-import { GlobalRankingPage } from './components/GlobalRankingPage/GlobalRankingPage';
-import { GroupsPage } from './components/GroupsPage/GroupsPage';
-import { GroupPage } from './components/GroupPage/GroupPage';
 import { LandingPage } from './components/LandingPage/LandingPage';
-import { ProfilePage } from './components/ProfilePage/ProfilePage';
-import { PrivacyPage } from './components/PrivacyPage/PrivacyPage';
-import { UserDashboardPage } from './components/UserDashboardPage/UserDashboardPage';
-import { AdminFeedPage } from './components/AdminFeedPage/AdminFeedPage';
-import { AdminNotificationsPage } from './components/AdminNotificationsPage/AdminNotificationsPage';
-import { AdminReportsPage } from './components/AdminReportsPage/AdminReportsPage';
-import { AdminUsersPage } from './components/AdminUsersPage/AdminUsersPage';
-import { SavedPostsPage } from './components/SavedPostsPage/SavedPostsPage';
-import { BurgerWishlistPage } from './components/BurgerWishlistPage/BurgerWishlistPage';
-import { BurgerCalendarPage } from './components/BurgerCalendarPage/BurgerCalendarPage';
-import { PostPage } from './components/PostPage/PostPage';
-import { SearchPage } from './components/SearchPage/SearchPage';
-import { LoadingSpinner } from './components/common/LoadingSpinner';
-import { BurgerDetailPage } from './components/BurgerCatalog/BurgerCatalog';
-import { MyTopBurgersPage } from './components/MyTopBurgersPage/MyTopBurgersPage';
-import { WrappedPreviewPage } from './components/WrappedPreviewPage/WrappedPreviewPage';
-import { MorePage } from './components/MorePage/MorePage';
 import { FeatureAnnouncementModal } from './components/FeatureAnnouncementModal/FeatureAnnouncementModal';
 import { PushNotificationPrompt } from './components/PushNotifications/PushNotificationPrompt';
 import { AppShell } from './components/common/AppShell';
@@ -38,6 +15,37 @@ import { FeedPlaceholder, GroupsPlaceholder, ProfilePlaceholder } from './compon
 import { getLandingLanguage } from './lib/language';
 import { useAnnualWrappedYear } from './constants/featureFlags';
 import './styles/shared.css';
+
+const ResetPasswordScreen = lazy(() => import('./components/AuthScreen/ResetPasswordScreen').then(m => ({ default: m.ResetPasswordScreen })));
+const UsernameSetupScreen = lazy(() => import('./components/AuthScreen/UsernameSetupScreen').then(m => ({ default: m.UsernameSetupScreen })));
+const FeedPage = lazy(() => import('./components/FeedPage/FeedPage').then(m => ({ default: m.FeedPage })));
+const GlobalRankingPage = lazy(() => import('./components/GlobalRankingPage/GlobalRankingPage').then(m => ({ default: m.GlobalRankingPage })));
+const GroupsPage = lazy(() => import('./components/GroupsPage/GroupsPage').then(m => ({ default: m.GroupsPage })));
+const GroupPage = lazy(() => import('./components/GroupPage/GroupPage').then(m => ({ default: m.GroupPage })));
+const ProfilePage = lazy(() => import('./components/ProfilePage/ProfilePage').then(m => ({ default: m.ProfilePage })));
+const PrivacyPage = lazy(() => import('./components/PrivacyPage/PrivacyPage').then(m => ({ default: m.PrivacyPage })));
+const UserDashboardPage = lazy(() => import('./components/UserDashboardPage/UserDashboardPage').then(m => ({ default: m.UserDashboardPage })));
+const AdminFeedPage = lazy(() => import('./components/AdminFeedPage/AdminFeedPage').then(m => ({ default: m.AdminFeedPage })));
+const AdminNotificationsPage = lazy(() => import('./components/AdminNotificationsPage/AdminNotificationsPage').then(m => ({ default: m.AdminNotificationsPage })));
+const AdminReportsPage = lazy(() => import('./components/AdminReportsPage/AdminReportsPage').then(m => ({ default: m.AdminReportsPage })));
+const AdminUsersPage = lazy(() => import('./components/AdminUsersPage/AdminUsersPage').then(m => ({ default: m.AdminUsersPage })));
+const SavedPostsPage = lazy(() => import('./components/SavedPostsPage/SavedPostsPage').then(m => ({ default: m.SavedPostsPage })));
+const BurgerWishlistPage = lazy(() => import('./components/BurgerWishlistPage/BurgerWishlistPage').then(m => ({ default: m.BurgerWishlistPage })));
+const BurgerCalendarPage = lazy(() => import('./components/BurgerCalendarPage/BurgerCalendarPage').then(m => ({ default: m.BurgerCalendarPage })));
+const PostPage = lazy(() => import('./components/PostPage/PostPage').then(m => ({ default: m.PostPage })));
+const SearchPage = lazy(() => import('./components/SearchPage/SearchPage').then(m => ({ default: m.SearchPage })));
+const BurgerDetailPage = lazy(() => import('./components/BurgerCatalog/BurgerCatalog').then(m => ({ default: m.BurgerDetailPage })));
+const MyTopBurgersPage = lazy(() => import('./components/MyTopBurgersPage/MyTopBurgersPage').then(m => ({ default: m.MyTopBurgersPage })));
+const WrappedPreviewPage = lazy(() => import('./components/WrappedPreviewPage/WrappedPreviewPage').then(m => ({ default: m.WrappedPreviewPage })));
+const MorePage = lazy(() => import('./components/MorePage/MorePage').then(m => ({ default: m.MorePage })));
+
+function StartupLogo() {
+  return (
+    <div className="bw-boot-screen" role="status">
+      <img src="/logo.png" width={88} height={88} alt="Burger Wrapped" />
+    </div>
+  );
+}
 
 type Session = Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'];
 type Theme = 'light' | 'dark';
@@ -326,11 +334,7 @@ function App() {
   }, [location.pathname, location.state, navigate]);
 
   if (session === undefined) {
-    return (
-      <div className="bw-loader-overlay">
-        <LoadingSpinner large />
-      </div>
-    );
+    return <StartupLogo />;
   }
 
   const handleNavigate = (page: 'dashboard' | 'feed' | 'profile' | 'groups' | 'ranking') => {
@@ -443,6 +447,7 @@ function App() {
 
   return (
     <>
+      <Suspense fallback={<StartupLogo />}>
       <Routes>
         <Route
           path="/"
@@ -718,6 +723,7 @@ function App() {
         <Route path="/auth" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
       {!isLoginRoute && !isFullScreenRoute && (
         <BottomNav
           session={session}

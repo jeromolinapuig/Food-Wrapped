@@ -2,6 +2,31 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      const html = document.documentElement;
+      try {
+        html.dataset.theme = localStorage.getItem('bw-theme') === 'dark' ? 'dark' : 'light';
+      } catch {
+        html.dataset.theme = 'light';
+      }
+      html.classList.add('bw-starting');
+      // Restore the static landing if the application bundle cannot load.
+      setTimeout(() => html.classList.remove('bw-starting'), 10000);
+    </script>
+    <style>
+      html { background: #f3f3f7; }
+      html[data-theme="dark"] { background: #050509; color: #f5f5ff; }
+      .bw-starting #bw-static { display: none; }
+      #bw-boot { display: none; }
+      .bw-starting #bw-boot, .bw-boot-screen {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        margin: 0;
+      }
+    </style>
+    <link rel="preload" as="image" href="/logo.png" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" href="/logo.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -44,7 +69,7 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="bw-boot" role="status"><img src="/logo.png" width="88" height="88" alt="Burger Wrapped" /></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.15.7
+
+- Apply the saved theme before first paint and show the Burger Wrapped logo during startup. Keep localized landing content available without JavaScript.
+- Load secondary routes on demand to reduce initial JavaScript.
+
 ## 1.15.6
 
 - Annual Wrapped is available from December 15 through January 31. January keeps the previous year's entries, story titles and shared summary.
