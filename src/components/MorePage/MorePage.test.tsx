@@ -62,11 +62,13 @@ function renderMore(inviteCount = 0) {
 
 describe('MorePage', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 0, 1));
     supabaseMock.from.mockReset();
     vi.stubEnv('VITE_ANNUAL_WRAPPED_ENABLED', 'true');
   });
 
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
   it('hides Wrapped when its flag is missing', () => {
     vi.stubEnv('VITE_ANNUAL_WRAPPED_ENABLED', undefined);
