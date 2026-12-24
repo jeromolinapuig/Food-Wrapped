@@ -15,6 +15,7 @@ import './WrappedPreviewPage.css';
 
 type WrappedPreviewPageProps = {
   session: Session;
+  year: number;
 };
 
 type MeatType = 'beef' | 'chicken' | 'vegan' | 'other';
@@ -293,7 +294,7 @@ function formatMonthValue(monthValue: string, locale: string | undefined) {
   return date.toLocaleString(locale, { month: 'long' });
 }
 
-export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps>) {
+export function WrappedPreviewPage({ session, year }: Readonly<WrappedPreviewPageProps>) {
   const navigate = useNavigate();
   const pageRef = useRef<HTMLElement>(null);
   const editDialogRef = useRef<HTMLDialogElement>(null);
@@ -307,7 +308,6 @@ export function WrappedPreviewPage({ session }: Readonly<WrappedPreviewPageProps
   const [activeIndex, setActiveIndex] = useState(0);
   const [hiddenFields, setHiddenFields] = useState<SummaryField[]>([]);
   const [draftHiddenFields, setDraftHiddenFields] = useState<SummaryField[]>([]);
-  const year = new Date().getFullYear();
 
   useEffect(() => lockBodyScroll(), []);
 
