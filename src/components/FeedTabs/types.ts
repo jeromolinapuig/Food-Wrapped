@@ -19,6 +19,7 @@ export type FeedEntry = {
   restaurantName: string | null;
   burgerName: string | null;
   photoUrl: string | null;
+  cacheablePhoto?: boolean;
   extraPhotoPaths?: string[];
   burgerOrigin: 'restaurant' | 'homemade' | null;
   ingredients: string | null;

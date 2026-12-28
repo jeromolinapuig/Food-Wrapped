@@ -1,3 +1,5 @@
+import { CachedImage } from './CachedImage';
+
 type AvatarProps = {
   url?: string | null;
   alt?: string;
@@ -36,7 +38,7 @@ export function Avatar({
     <span className={wrapClassName}>
       <div className={avatarClassName}>
         {url ? (
-          <img src={url} alt={alt} className={imgClassName} loading={loading} />
+          <CachedImage kind="avatar" src={url} alt={alt} className={imgClassName} loading={loading} />
         ) : (
           <div className="bw-avatar-placeholder">{initial}</div>
         )}

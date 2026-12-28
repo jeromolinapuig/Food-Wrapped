@@ -1,3 +1,4 @@
+import { CachedImage } from '../common/CachedImage';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -13,7 +14,7 @@ import { BurgerRatingChart } from './BurgerRatingChart';
 import './BurgerCatalog.css';
 
 type Group = { key: string; burgerId: string; restaurantId: string; name: string; restaurant: string;
-  entries: Entry[]; average: number | null; photo: string | null; last: string };
+  entries: Entry[]; average: number | null; photo: string | null; photoPublic?: boolean; last: string };
 const rel = (r: Entry['burger']) => Array.isArray(r) ? r[0]?.name ?? null : r?.name ?? null;
 const mostLikedPhoto = (entries: Entry[], likes: Record<string, number>) => entries
   .filter(entry => !entry.isLocked && entry.photo_url)
@@ -34,7 +35,7 @@ const groupEntries = (entries: Entry[], likes: Record<string, number>, unknownBu
     const notes = g.entries.map(e => e.rating).filter((n): n is number => n !== null && Number.isFinite(n));
     const photo = mostLikedPhoto(g.entries.filter(entry => !entry.isPrivate), likes)
       ?? mostLikedPhoto(g.entries, likes);
-    return { ...g, photo: photo?.photo_url ?? null, average: notes.length ? notes.reduce((a,b)=>a+b,0)/notes.length : null };
+    return { ...g, photo: photo?.photo_url ?? null, photoPublic: photo?.isPrivate === false, average: notes.length ? notes.reduce((a,b)=>a+b,0)/notes.length : null };
   });
 };
 function CatalogError({ onRetry }: { onRetry: () => void }) {
@@ -62,9 +63,9 @@ function PrivatePost() {
     <small>{t('burgerCatalog.privateDescription')}</small>
   </div>;
 }
-function Cover({ src, name }: { src: string | null; name: string }) {
+function Cover({ src, name, allowForeign = false }: { src: string | null; name: string; allowForeign?: boolean }) {
   return <div className="bw-catalog-cover">
-    {src ? <img src={src} alt={name} loading="lazy" /> : <span aria-hidden="true">🍔</span>}
+    {src ? <CachedImage kind="photo" allowForeign={allowForeign} src={src} alt={name} loading="lazy" /> : <span aria-hidden="true">🍔</span>}
   </div>;
 }
 export function BurgerCollection({ userId, viewerId, own = false }: { userId: string; viewerId?: string | null; own?: boolean }) {
@@ -92,12 +93,12 @@ export function BurgerCollection({ userId, viewerId, own = false }: { userId: st
       <div className="bw-catalog-grid">
         {mode==='posts'?displayed.map(({entry,group})=>entry.isLocked ? <PrivatePost key={entry.id} /> : <button type="button" className="bw-catalog-tile" key={entry.id}
           onClick={()=>navigate('/posts/'+entry.id,{state:{returnTo:own?'/profile':'/users/'+userId}})}>
-          <Cover src={entry.photo_url} name={rel(entry.burger)||t('burgerCatalog.unknownBurger')} />
+          <Cover allowForeign={!entry.isPrivate} src={entry.photo_url} name={rel(entry.burger)||t('burgerCatalog.unknownBurger')} />
           {entry.isPrivate && <PrivateBadge />}<strong>{rel(entry.burger)||t('burgerCatalog.unknownBurger')}</strong><small>{new Date(entry.datetime).toLocaleDateString(i18n.language)}</small>
           <Rating value={entry.rating}/>{group && <small>{group.restaurant}</small>}
         </button>) : sorted.map(g=><button className="bw-catalog-tile" type="button" key={g.key}
           onClick={()=>navigate('/burgers/'+g.restaurantId+'/'+g.burgerId)}>
-          <Cover src={g.photo} name={g.name}/><strong>{g.name}</strong><small>{g.restaurant}</small>
+          <Cover allowForeign={g.photoPublic} src={g.photo} name={g.name}/><strong>{g.name}</strong><small>{g.restaurant}</small>
           {g.entries.some(entry => entry.isPrivate) && <PrivateBadge group />}
           <Rating value={g.average}/><small>{g.entries.length} {t('burgerCatalog.reviews',{defaultValue:'valoraciones'})}</small>
         </button>)}
@@ -157,7 +158,7 @@ export function BurgerExplore({ searchTerm = '', hideSearch = false, viewerId }:
     {loading ? <LoadingSpinner label={t('common.loading', { defaultValue: 'Cargando...' })} /> : error ? <CatalogError onRetry={retry} /> : <>
       <div className="bw-catalog-grid">{visibleBurgers.map(g => <button key={g.key} type="button" className="bw-catalog-tile"
         onClick={() => navigate('/burgers/' + g.restaurantId + '/' + g.burgerId)}>
-        <Cover src={g.photo} name={g.name}/><strong>{g.name}</strong><small>{g.restaurant}</small>
+        <Cover allowForeign={g.photoPublic} src={g.photo} name={g.name}/><strong>{g.name}</strong><small>{g.restaurant}</small>
         {g.entries.some(entry => entry.isPrivate) && <PrivateBadge group />}
         <Rating value={g.average}/><small>{g.entries.length} {t('burgerCatalog.reviews', { defaultValue: 'valoraciones' })}</small>
       </button>)}</div>
@@ -198,7 +199,7 @@ export function BurgerDetailPage({ viewerId }: { viewerId?: string | null }) {
       {!loading && (error || !source) && wishlistLink}
       {loading ? <LoadingSpinner label={t('common.loading')} /> : error ? <CatalogError onRetry={retry} /> : !summary ? <p>{t('burgerCatalog.noReviews')}</p> : <>
         <div className="bw-catalog-summary">
-          <Cover src={featured?.photo_url ?? summary.photo} name={summary.name} />
+          <Cover allowForeign={featured ? !featured.isPrivate : summary.photoPublic} src={featured?.photo_url ?? summary.photo} name={summary.name} />
           <div><h2>{summary.name}</h2><p>{summary.restaurant}</p><Rating value={summary.average} />
             <p>{t('burgerCatalog.reviewSummary', { count: rated.length, users: new Set(visible.map(entry => entry.user_id)).size })}</p>
           </div>
@@ -210,14 +211,14 @@ export function BurgerDetailPage({ viewerId }: { viewerId?: string | null }) {
         <BurgerRatingChart ratings={rated.map(entry => entry.rating)} average={summary.average} />
         {featured && <section className="bw-catalog-featured"><h3>{t('burgerCatalog.popularPhoto', { count: likes[featured.id] ?? 0 })}</h3>
           <button type="button" onClick={() => openPost(featured.id)}>
-            <img src={featured.photo_url ?? ''} alt={summary.name} /><span>{t('burgerCatalog.viewPost')}</span>
+            <CachedImage kind="photo" allowForeign={!featured.isPrivate} src={featured.photo_url ?? ''} alt={summary.name} /><span>{t('burgerCatalog.viewPost')}</span>
           </button>
         </section>}
         <section><h3>{t('burgerCatalog.posts', { count: entries.length })}</h3><div className="bw-catalog-posts">
           {entries.map(entry => entry.isLocked ? <PrivatePost key={entry.id} /> :
             <button type="button" key={entry.id} onClick={() => openPost(entry.id)}
               className={viewerId && entry.user_id === viewerId ? 'is-own-post' : undefined}>
-              <Cover src={entry.photo_url} name={summary.name} />
+              <Cover allowForeign={!entry.isPrivate} src={entry.photo_url} name={summary.name} />
               {viewerId && entry.user_id === viewerId && <span className="bw-catalog-own-badge">{t('burgerCatalog.ownPost')}</span>}
               {entry.isPrivate && <PrivateBadge />}
               <span>{new Date(entry.datetime).toLocaleDateString(i18n.language)}</span><Rating value={entry.rating} />

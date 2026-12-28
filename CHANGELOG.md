@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.16.2
+
+- Native Android/iOS builds retain the signed-in user's profile and annual statistics locally while refreshing them from Supabase. Previously viewed avatars and eligible burger thumbnails use an on-device cache (100 MiB, oldest unused images removed first); missing files fall back to their remote source. Signing out or changing accounts discards the previous account's cache. Web behavior is unchanged.
+
 ## 1.16.1
 
 - Fixed sharing Wrapped summaries and post images on native Android and iOS by handing temporary PNGs to the system share sheet. Native post links no longer depend on browser clipboard access; sharing failures are shown and cancellation leaves the app unchanged.

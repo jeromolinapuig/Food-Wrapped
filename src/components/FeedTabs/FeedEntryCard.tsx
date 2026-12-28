@@ -1,3 +1,4 @@
+import { CachedImage } from '../common/CachedImage';
 import {
   Bookmark,
   ChatBubbleOutline,
@@ -145,7 +146,7 @@ export function FeedEntryCard({
   const cover = photoUrl && (
     <button type="button" className="bw-feed-photo" onClick={() => onPreviewPhoto(photoUrl)}
       aria-label={t('common.viewPhoto')}>
-      <img src={photoUrl} alt={photoAlt} draggable={false} loading="lazy" />
+      <CachedImage kind="photo" allowForeign={entry.cacheablePhoto === true} src={photoUrl} alt={photoAlt} draggable={false} loading="lazy" />
       <span className="bw-feed-photo-affordance" aria-hidden="true">
         <OpenInFull fontSize="small" />
       </span>
