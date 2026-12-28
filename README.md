@@ -44,7 +44,7 @@ La primera integracion nativa empaqueta el mismo frontend React localmente, sin 
 
 ### Compilar Android (debug)
 
-Requisitos: Node.js 22 o superior, Android Studio, JDK 21, Android SDK Platform 36 y Build Tools 36.0.0. Configurar el SDK en Android Studio o mediante `ANDROID_HOME`. Copiar la configuracion publica de Supabase a `.env.local` (ver Variables De Entorno). No incluir claves privadas.
+Requisitos: Node.js 22 o superior, Android Studio, JDK 21, Android SDK Platform 36 y Build Tools 35.0.0. Configurar el SDK en Android Studio o mediante `ANDROID_HOME`. Copiar la configuracion publica de Supabase a `.env.local` (ver Variables De Entorno). No incluir claves privadas.
 
 ```bash
 npm ci
@@ -79,7 +79,7 @@ Configurar Signing & Capabilities en Xcode con el equipo apropiado. Los permisos
 - El login con email y contrasena utiliza el mismo cliente Supabase. La confirmacion y recuperacion por correo siguen pasando por la web hasta activar el flujo nativo.
 - Google OAuth nativo requiere configurar primero los callbacks exactos `es.burgerwrapped.app://auth/login` y `es.burgerwrapped.app://auth/reset-password` en Supabase Authentication > URL Configuration > Redirect URLs. Despues establecer `VITE_NATIVE_AUTH_ENABLED=true` en `.env.local` y recompilar. El flujo nativo usa el navegador del sistema y PKCE; comprobar login, registro, reset y arranque en frio en dispositivos reales antes de activar la variable para usuarios. Web mantiene sus redirects y autenticacion actuales.
 - El registro del Service Worker y Vercel Analytics se mantienen en web y se omiten en la app nativa. Las notificaciones in-app no cambian. Native Push requiere un trabajo posterior con FCM/APNs, registro de tokens y adaptacion de las Edge Functions; no se ha cambiado el backend.
-- El enlace para compartir un post apunta al dominio publico y abre el dialogo de compartir nativo. La exportacion nativa de PNG (Wrapped y fotos de posts), los selectores de fotos, teclado, barras del sistema, permisos y sesiones deben verificarse en dispositivos reales.
+- El enlace para compartir un post apunta al dominio publico y abre el dialogo de compartir nativo. Los PNG de Wrapped y fotos de posts se escriben en la cache privada mediante Capacitor Filesystem y se comparten con el selector nativo. Se conservan temporalmente para que la app receptora pueda leerlos y se limpian los archivos de mas de 24 horas cuando se vuelve a compartir. El manifiesto de privacidad iOS declara el acceso a fechas de archivos propios. Validar estos flujos, los selectores de fotos, teclado, barras del sistema, permisos y sesiones en dispositivos reales.
 - `dist/`, los assets copiados por `cap sync`, los archivos locales de SDK, keystores, configuracion Firebase y artefactos de compilacion no deben subirse al repositorio.
 
 La web sigue usando `npm run build` y Vercel; no hay cambios de despliegue. Para sincronizar ambas plataformas tras un build ejecutar `npm run mobile:sync`.

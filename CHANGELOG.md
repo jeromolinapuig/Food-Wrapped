@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.16.1
+
+- Fixed sharing Wrapped summaries and post images on native Android and iOS by handing temporary PNGs to the system share sheet. Native post links no longer depend on browser clipboard access; sharing failures are shown and cancellation leaves the app unchanged.
+
 ## 1.16.0
 
 - Added native Android and iOS projects using Capacitor, with the shared React build, branded launch assets and Android system back navigation. The initial debug build supports email sign-in; mobile Google sign-in is gated until its Supabase callbacks are configured, and native push is marked unavailable while preserving the web push flow. Shared post links use the public website in native builds.

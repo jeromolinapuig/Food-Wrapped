@@ -1,4 +1,5 @@
 import { downloadImageFile, shareImageFile } from './imageSharing';
+import { isNativeApp } from '../lib/platform';
 
 type DownloadEntryPostImageInput = {
   restaurantName: string;
@@ -300,6 +301,11 @@ export async function downloadEntryPostImage({
   const restaurant = safeFilenamePart(restaurantName || 'restaurant');
   const burger = safeFilenamePart(burgerName || 'burger');
   const filename = `burger-wrapped-${restaurant}-${burger}.png`;
+
+  if (isNativeApp()) {
+    await shareImageFile(blob, filename);
+    return;
+  }
 
   if (isMobileDevice()) {
     try {

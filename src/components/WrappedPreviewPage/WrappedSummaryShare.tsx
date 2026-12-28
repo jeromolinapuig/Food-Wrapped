@@ -2,6 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { captureWrappedSummary } from '../../utils/captureWrappedSummary';
 import { downloadImageFile, shareImageFile } from '../../utils/imageSharing';
+import { isNativeApp } from '../../lib/platform';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 
 type Props = { pageRef: RefObject<HTMLElement | null>; year: number };
@@ -11,6 +12,7 @@ export function WrappedSummaryShare({ pageRef, year }: Readonly<Props>) {
   const [image, setImage] = useState<Blob | 'error' | null>(null);
   const [retry, setRetry] = useState(0);
   const [sharing, setSharing] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,12 +38,15 @@ export function WrappedSummaryShare({ pageRef, year }: Readonly<Props>) {
     }
 
     const fileName = `burger-wrapped-${year}.png`;
+    setShareFailed(false);
     setSharing(true);
     try {
       if (await shareImageFile(image, fileName)) return;
       downloadImageFile(image, fileName);
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+      if (isNativeApp()) {
+        setShareFailed(true);
+      } else if (!(error instanceof DOMException && error.name === 'AbortError')) {
         downloadImageFile(image, fileName);
       }
     } finally {
@@ -52,6 +57,7 @@ export function WrappedSummaryShare({ pageRef, year }: Readonly<Props>) {
   return (
     <div className="bw-wrapped-share" data-html2canvas-ignore>
       {image === 'error' && <span role="alert">{t('wrapped.shareError')}</span>}
+      {shareFailed && <span role="alert">{t('common.shareError')}</span>}
       <button type="button" className="bw-btn bw-wrapped-share-button" disabled={!image || sharing}
         aria-label={image === 'error' ? t('burgerCatalog.retry') : t('wrapped.shareSummary')}
         onClick={() => void handleShare()}>

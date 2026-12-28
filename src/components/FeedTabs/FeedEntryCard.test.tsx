@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Capacitor } from '@capacitor/core';
 import { FeedEntryCard } from './FeedEntryCard';
 import type { FeedEntry } from './types';
 
@@ -8,6 +9,9 @@ const navigateMock = vi.fn();
 const downloadMock = vi.fn().mockResolvedValue(undefined);
 const clipboardWriteTextMock = vi.fn().mockResolvedValue(undefined);
 const nativeShareMock = vi.fn().mockResolvedValue(undefined);
+const systemShareMock = vi.fn().mockResolvedValue(undefined);
+
+vi.mock('@capacitor/share', () => ({ Share: { share: (...args: unknown[]) => systemShareMock(...args) } }));
 
 vi.mock('@mui/icons-material', () => ({
   Bookmark: () => null,
@@ -92,6 +96,7 @@ describe('FeedEntryCard', () => {
     downloadMock.mockClear();
     clipboardWriteTextMock.mockClear();
     nativeShareMock.mockClear();
+    systemShareMock.mockClear();
     Object.defineProperty(window.navigator, 'clipboard', {
       configurable: true,
       value: { writeText: clipboardWriteTextMock },
@@ -101,6 +106,8 @@ describe('FeedEntryCard', () => {
       value: nativeShareMock,
     });
   });
+
+  afterEach(() => vi.restoreAllMocks());
 
   it('mantiene accesibles las acciones de perfil, restaurante y foto', () => {
     const onOpenProfile = vi.fn();
@@ -294,6 +301,48 @@ describe('FeedEntryCard', () => {
       expect(nativeShareMock).toHaveBeenCalledWith({
         title: 'Share post',
         url: 'http://localhost:3000/posts/e1',
+      });
+    });
+  });
+
+  it('comparte el enlace publico directamente en Android sin depender del portapapeles', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    render(
+      <FeedEntryCard
+        entry={baseEntry}
+        viewerId="u2"
+        isUserFeed={false}
+        isReadOnly={false}
+        showOwnerActions={false}
+        reactions={{ likeCount: 0, liked: false, saved: false }}
+        isLikePending={false}
+        isSavePending={false}
+        onToggleLike={() => {}}
+        onToggleSave={() => {}}
+        onPreviewPhoto={() => {}}
+        commentMode="preview"
+        comments={[]}
+        commentCount={0}
+        commentLoading={false}
+        commentError={null}
+        commentDraft=""
+        commentSubmitting={false}
+        maxCommentLength={250}
+        onCommentDraftChange={() => {}}
+        onSubmitComment={() => {}}
+        onRequestDeleteComment={() => {}}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share post' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Share link' }));
+
+    await waitFor(() => {
+      expect(clipboardWriteTextMock).not.toHaveBeenCalled();
+      expect(nativeShareMock).not.toHaveBeenCalled();
+      expect(systemShareMock).toHaveBeenCalledWith({
+        title: 'Share post',
+        url: 'https://burger-wrapped.es/posts/e1',
       });
     });
   });
