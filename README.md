@@ -38,6 +38,52 @@ Notas:
 - `npm run test:watch` mantiene Vitest abierto para desarrollo local.
 - `npm run lint` analiza todo el repo salvo `dist`.
 
+## Aplicaciones moviles (Capacitor)
+
+La primera integracion nativa empaqueta el mismo frontend React localmente, sin cargar la web remota como una pantalla del navegador. Los proyectos `android/` e `ios/` comparten el identificador `es.burgerwrapped.app`, el logo y Supabase. No hay un backend separado.
+
+### Compilar Android (debug)
+
+Requisitos: Node.js 22 o superior, Android Studio, JDK 21, Android SDK Platform 36 y Build Tools 36.0.0. Configurar el SDK en Android Studio o mediante `ANDROID_HOME`. Copiar la configuracion publica de Supabase a `.env.local` (ver Variables De Entorno). No incluir claves privadas.
+
+```bash
+npm ci
+npm run android:sync
+npm run android:open
+```
+
+En Android Studio, seleccionar un emulador o dispositivo y ejecutar Run. Para generar una APK de prueba sin abrir el IDE:
+
+```bash
+# Linux / macOS
+cd android
+./gradlew :app:assembleDebug
+```
+
+En Windows, desde `android/`, ejecutar `gradlew.bat :app:assembleDebug` (PowerShell: `./gradlew.bat :app:assembleDebug`). La salida es `android/app/build/outputs/apk/debug/app-debug.apk`. Es una compilacion de depuracion, no un lanzamiento firmado para Google Play. Las instalaciones futuras deben usar el mismo certificado de firma para actualizar sin desinstalar. Ejecutar `npm run android:sync` antes de recompilar cuando cambie el frontend.
+
+### Preparar iOS
+
+El proyecto Xcode y la integracion Swift Package Manager estan incluidos. Para compilar y probar se necesita macOS con Xcode compatible con la version de Capacitor, un dispositivo o simulador y, para distribucion, un equipo de firma de Apple.
+
+```bash
+npm ci
+npm run ios:sync
+npm run ios:open
+```
+
+Configurar Signing & Capabilities en Xcode con el equipo apropiado. Los permisos de seleccion de fotos y camara tienen descripciones iniciales; validar su comportamiento y localizar los mensajes nativos antes de publicar.
+
+### Alcance de la primera compilacion
+
+- El login con email y contrasena utiliza el mismo cliente Supabase. La confirmacion y recuperacion por correo siguen pasando por la web hasta activar el flujo nativo.
+- Google OAuth nativo requiere configurar primero los callbacks exactos `es.burgerwrapped.app://auth/login` y `es.burgerwrapped.app://auth/reset-password` en Supabase Authentication > URL Configuration > Redirect URLs. Despues establecer `VITE_NATIVE_AUTH_ENABLED=true` en `.env.local` y recompilar. El flujo nativo usa el navegador del sistema y PKCE; comprobar login, registro, reset y arranque en frio en dispositivos reales antes de activar la variable para usuarios. Web mantiene sus redirects y autenticacion actuales.
+- El registro del Service Worker y Vercel Analytics se mantienen en web y se omiten en la app nativa. Las notificaciones in-app no cambian. Native Push requiere un trabajo posterior con FCM/APNs, registro de tokens y adaptacion de las Edge Functions; no se ha cambiado el backend.
+- El enlace para compartir un post apunta al dominio publico y abre el dialogo de compartir nativo. La exportacion nativa de PNG (Wrapped y fotos de posts), los selectores de fotos, teclado, barras del sistema, permisos y sesiones deben verificarse en dispositivos reales.
+- `dist/`, los assets copiados por `cap sync`, los archivos locales de SDK, keystores, configuracion Firebase y artefactos de compilacion no deben subirse al repositorio.
+
+La web sigue usando `npm run build` y Vercel; no hay cambios de despliegue. Para sincronizar ambas plataformas tras un build ejecutar `npm run mobile:sync`.
+
 ## Integracion Continua
 
 El workflow `.github/workflows/ci.yml` se ejecuta en cada pull request y en los cambios de `main` con Node.js 22. Instala desde el lockfile mediante `npm ci`, ejecuta la suite completa con `npm run test` y solo construye la aplicacion con `npm run build` si los tests terminan correctamente.
@@ -63,6 +109,7 @@ Variables usadas:
 - `VITE_HEART_AVATAR`: feature flag opcional. Si es `true`, cambia la forma del avatar a corazon.
 - `VITE_ANNUAL_WRAPPED_ENABLED`: activa el acceso a Wrapped desde Inicio y Mas, y habilita `/wrapped` cuando su valor es `true` y la fecha local esta entre el 15 de diciembre y el 31 de enero, ambos incluidos. En enero se muestra la edición del año anterior. Fuera de temporada, `/wrapped` redirige al inicio. En Inicio, Wrapped sustituye temporalmente al acceso al calendario. El valor por defecto es desactivado.
 - `VITE_VAPID_PUBLIC_KEY`: clave publica VAPID usada por el navegador para crear la suscripcion Web Push.
+- `VITE_NATIVE_AUTH_ENABLED`: opcional (por defecto `false`); activa PKCE y callbacks de auth nativos tras configurar los redirect URLs de Supabase. No afecta al flujo web.
 
 Seguridad:
 
@@ -85,8 +132,8 @@ Responsabilidades:
 - Inicializa i18n.
 - Lee `VITE_HEART_AVATAR`.
 - Monta `App` dentro de `BrowserRouter` y `PreferencesProvider`.
-- Activa Vercel Analytics.
-- Registra `/sw.js` al cargar la pagina.
+- En web, activa Vercel Analytics y registra `/sw.js` al cargar la pagina.
+- En Android/iOS, monta el puente de Capacitor para navegacion y callbacks de auth (si estan configurados).
 - El Service Worker recibe eventos `push`, muestra la notificacion del sistema y abre el deep link al pulsarla.
 
 Cliente Supabase:

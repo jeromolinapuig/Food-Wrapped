@@ -31,6 +31,7 @@
     "inactive": "Inactivas",
     "configurationMissing": "El envío push todavía no está configurado en este entorno.",
     "iosRequiresUpdate": "Las notificaciones web requieren iOS o iPadOS 16.4 o posterior. Actualiza el dispositivo y vuelve a abrir Burger Wrapped desde su icono de la pantalla de inicio.",
+    "nativePending": "Las notificaciones push nativas aún no están disponibles en esta versión.",
     "unsupported": "Este navegador no admite notificaciones push.",
     "activateDevice": "Activar en este dispositivo",
     "deactivateDevice": "Desactivar en este dispositivo",

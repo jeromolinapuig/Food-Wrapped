@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Burger Wrapped</string>
+    <string name="title_activity_main">Burger Wrapped</string>
+    <string name="package_name">es.burgerwrapped.app</string>
+    <string name="custom_url_scheme">es.burgerwrapped.app</string>
+</resources>

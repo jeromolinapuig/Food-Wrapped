@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.16.0
+
+- Added native Android and iOS projects using Capacitor, with the shared React build, branded launch assets and Android system back navigation. The initial debug build supports email sign-in; mobile Google sign-in is gated until its Supabase callbacks are configured, and native push is marked unavailable while preserving the web push flow. Shared post links use the public website in native builds.
+
 ## 1.15.7
 
 - Apply the saved theme before first paint and show the Burger Wrapped logo during startup. Keep localized landing content available without JavaScript.

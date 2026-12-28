@@ -30,6 +30,7 @@
     "active": "Attive",
     "inactive": "Disattive",
     "configurationMissing": "L'invio push non è ancora configurato in questo ambiente.",
+    "nativePending": "Le notifiche push native non sono ancora disponibili in questa versione.",
     "unsupported": "Questo browser non supporta le notifiche push.",
     "activateDevice": "Attiva su questo dispositivo",
     "deactivateDevice": "Disattiva su questo dispositivo",

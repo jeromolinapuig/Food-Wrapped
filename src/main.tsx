@@ -7,6 +7,8 @@ import './lib/i18n';
 import App from './App.tsx';
 import { Analytics } from '@vercel/analytics/react';
 import { PreferencesProvider } from './context/PreferencesProvider';
+import { isNativeApp } from './lib/platform';
+import { NativeAppBridge } from './components/common/NativeAppBridge';
 
 const heartAvatarEnabled = String(import.meta.env.VITE_HEART_AVATAR ?? '').toLowerCase() === 'true';
 if (heartAvatarEnabled) {
@@ -20,13 +22,13 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <PreferencesProvider>
         <App />
-        <Analytics />
+        {isNativeApp() ? <NativeAppBridge /> : <Analytics />}
       </PreferencesProvider>
     </BrowserRouter>
   </StrictMode>,
 )
 
-if ('serviceWorker' in navigator) {
+if (!isNativeApp() && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch((err) => {
       console.error('Service worker registration failed:', err);

@@ -30,6 +30,7 @@
     "active": "オン",
     "inactive": "オフ",
     "configurationMissing": "この環境ではプッシュ送信がまだ設定されていません。",
+    "nativePending": "このバージョンではネイティブのプッシュ通知はまだ利用できません。",
     "unsupported": "このブラウザはプッシュ通知に対応していません。",
     "activateDevice": "この端末でオンにする",
     "deactivateDevice": "この端末でオフにする",

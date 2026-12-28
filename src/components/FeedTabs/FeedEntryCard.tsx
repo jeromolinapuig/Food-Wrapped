@@ -22,6 +22,8 @@ import { IconButton, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/mat
 import { useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Share as NativeShare } from '@capacitor/share';
+import { getPublicOrigin, isNativeApp } from '../../lib/platform';
 import { UserAvatar } from '../common/UserAvatar';
 import { EntryComments } from '../Comments/EntryComments';
 import type { CommentMode, EntryComment } from '../Comments/types';
@@ -185,7 +187,7 @@ export function FeedEntryCard({
     handleCloseMenu();
     onToggleSave(entry.id);
   };
-  const getPostShareUrl = () => `${window.location.origin}/posts/${entry.id}`;
+  const getPostShareUrl = () => `${getPublicOrigin()}/posts/${entry.id}`;
   const handleShareLink = async () => {
     handleCloseShareMenu();
     if (!canSharePost) return;
@@ -200,7 +202,9 @@ export function FeedEntryCard({
       console.error('Error copying post link', error);
     }
     try {
-      if (navigator.share) {
+      if (isNativeApp()) {
+        await NativeShare.share(shareData);
+      } else if (navigator.share) {
         await navigator.share(shareData);
       }
     } catch (error) {
