@@ -30,6 +30,7 @@
     "active": "Aktiv",
     "inactive": "Inaktiv",
     "configurationMissing": "Push-Versand ist in dieser Umgebung noch nicht konfiguriert.",
+    "nativePending": "Native Push-Benachrichtigungen sind in dieser Version noch nicht verfügbar.",
     "unsupported": "Dieser Browser unterstützt keine Push-Benachrichtigungen.",
     "activateDevice": "Auf diesem Gerät aktivieren",
     "deactivateDevice": "Auf diesem Gerät deaktivieren",

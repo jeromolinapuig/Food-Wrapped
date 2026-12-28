@@ -1,3 +1,5 @@
+import { useNativeCache } from '../../context/NativeCacheContext';
+import type { NativeProfile } from '../../lib/nativeCache';
 import { useCallback, useEffect, useMemo, useState, startTransition } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
@@ -71,6 +73,21 @@ type UserDashboardPageProps = {
   onOpenSettings?: () => void;
 };
 
+function toProfile(data: Partial<NativeProfile>) {
+  return {
+    username: data.username ?? null,
+    displayName: data.display_name ?? null,
+    avatarUrl: data.avatar_url ?? null,
+    avatarFrame: data.equipped_frame ?? null,
+    isPrivate: data.is_private ?? null,
+    bio: data.bio ?? null,
+    favoriteBurgerType: data.favorite_burger_type ?? null,
+    favoriteSauce: data.favorite_sauce ?? null,
+    favoriteDoneness: data.favorite_doneness ?? null,
+    favoriteBread: data.favorite_bread ?? null,
+  };
+}
+
 export function UserDashboardPage({
   session,
   userId,
@@ -92,18 +109,12 @@ export function UserDashboardPage({
   const [priceFilter, setPriceFilter] = useState<FeedPriceFilter[]>(['all']);
   const [meatTypeFilter, setMeatTypeFilter] = useState<(MeatType | 'all')[]>(['all']);
   const [openFilterCount, setOpenFilterCount] = useState(0);
-  const [profile, setProfile] = useState<{
-    username: string | null;
-    displayName: string | null;
-    avatarUrl: string | null;
-    avatarFrame: 'gold' | 'silver' | 'bronze' | null;
-    isPrivate?: boolean | null;
-    bio?: string | null;
-    favoriteBurgerType?: string | null;
-    favoriteSauce?: string | null;
-    favoriteDoneness?: string | null;
-    favoriteBread?: string | null;
-  } | null>(null);
+  const availableCache = useNativeCache();
+  const nativeCache = isOwnProfile && !isAdminView && availableCache?.accountId === userId ? availableCache : null;
+  const [profile, setProfile] = useState<ReturnType<typeof toProfile> | null>(() => {
+    const saved = nativeCache?.readProfile();
+    return saved ? toProfile(saved) : null;
+  });
   const [privacyBlocked, setPrivacyBlocked] = useState(false);
   const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
   const [followLists, setFollowLists] = useState<Record<FollowListMode, FollowListItem[]>>({
@@ -180,23 +191,15 @@ export function UserDashboardPage({
 
     if (error) {
       console.error('Error loading profile', error);
-      setProfile({ username: null, displayName: null, avatarUrl: null, avatarFrame: null });
+      if (error.code === 'PGRST116') nativeCache?.clearProfile();
+      if (!nativeCache?.readProfile()) setProfile(toProfile({}));
       return;
     }
 
-    setProfile({
-      username: (data as { username: string | null }).username,
-      displayName: (data as { display_name: string | null }).display_name,
-      avatarUrl: (data as { avatar_url: string | null }).avatar_url,
-      avatarFrame: ((data as { equipped_frame?: 'gold' | 'silver' | 'bronze' | null }).equipped_frame ?? null),
-      isPrivate: (data as { is_private: boolean | null }).is_private,
-      bio: (data as { bio?: string | null }).bio ?? null,
-      favoriteBurgerType: (data as { favorite_burger_type?: string | null }).favorite_burger_type ?? null,
-      favoriteSauce: (data as { favorite_sauce?: string | null }).favorite_sauce ?? null,
-      favoriteDoneness: (data as { favorite_doneness?: string | null }).favorite_doneness ?? null,
-      favoriteBread: (data as { favorite_bread?: string | null }).favorite_bread ?? null,
-    });
-  }, [userId]);
+    const next = data as NativeProfile;
+    nativeCache?.writeProfile(next);
+    setProfile(toProfile(next));
+  }, [nativeCache, userId]);
 
   useEffect(() => {
     startTransition(() => {

@@ -1,3 +1,5 @@
+import { useNativeCache } from '../../context/NativeCacheContext';
+import { CachedImage } from '../common/CachedImage';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -87,6 +89,8 @@ export function ProfilePage({
 }: Readonly<ProfilePageProps>) {
   const navigate = useNavigate();
   const username = (session.user.user_metadata as { username?: string } | null)?.username;
+  const availableCache = useNativeCache();
+  const nativeCache = availableCache?.accountId === session.user.id ? availableCache : null;
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +107,7 @@ export function ProfilePage({
   const [favoriteSauceInput, setFavoriteSauceInput] = useState<BurgerSaucePreference | ''>('');
   const [favoriteDonenessInput, setFavoriteDonenessInput] = useState<BurgerDonenessPreference | ''>('');
   const [favoriteBreadInput, setFavoriteBreadInput] = useState<BurgerBreadPreference | ''>('');
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(() => nativeCache?.readProfile()?.avatar_url ?? null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const BIO_LIMIT = 250;
   const [avatarCropSrc, setAvatarCropSrc] = useState<string | null>(null);
@@ -183,8 +187,10 @@ export function ProfilePage({
     if (error) {
       setError(error.message);
       setProfile(null);
+      if (error.code === "PGRST116") { nativeCache?.clearProfile(); setAvatarPreview(null); }
     } else {
       const nextProfile = data as ProfileData;
+      nativeCache?.writeProfile(nextProfile);
       setProfile(nextProfile);
 
       const incomingUsername = nextProfile?.username ?? username ?? '';
@@ -208,10 +214,10 @@ export function ProfilePage({
       setCurrencyInput((data as ProfileData)?.preferred_currency ?? currency);
     }
     if (showLoading) setLoading(false);
-  }, [currency, language, profileCacheKey, session.user.id, syncBurgerPreferenceInputs, username]);
+  }, [currency, language, nativeCache, profileCacheKey, session.user.id, syncBurgerPreferenceInputs, username]);
 
   useEffect(() => {
-    const cached = sessionStorage.getItem(profileCacheKey);
+    const cached = nativeCache ? null : sessionStorage.getItem(profileCacheKey);
     if (cached) {
       try {
         const parsed = JSON.parse(cached) as ProfileData;
@@ -234,7 +240,7 @@ export function ProfilePage({
     }
 
     loadProfile();
-  }, [currency, language, loadProfile, profileCacheKey, syncBurgerPreferenceInputs, username]);
+  }, [currency, language, loadProfile, nativeCache, profileCacheKey, syncBurgerPreferenceInputs, username]);
 
   const loadFollowCounts = useCallback(async () => {
     const { data: followRows, error } = await supabase
@@ -408,8 +414,9 @@ export function ProfilePage({
       return;
     }
 
+    nativeCache?.writeProfile(data as ProfileData);
     setProfile(data as ProfileData);
-  }, [session.user.id]);
+  }, [nativeCache, session.user.id]);
 
   useRevalidateOnFocus(() => {
     loadProfile({ showLoading: false, skipCache: true });
@@ -664,6 +671,7 @@ export function ProfilePage({
         .single();
       if (updateError) throw updateError;
 
+      nativeCache?.writeProfile(data as ProfileData);
       setProfile(data as ProfileData);
       setAvatarPreview(newUrl);
     } catch (err) {
@@ -686,6 +694,7 @@ export function ProfilePage({
   };
 
   const handleSave = async () => {
+    if (nativeCache && !profile) return;
     const nextUsername = usernameInput.trim();
 
     if (!nextUsername) {
@@ -754,6 +763,7 @@ export function ProfilePage({
         await supabase.auth.refreshSession().catch(() => {});
       }
 
+      nativeCache?.writeProfile(data as ProfileData);
       setProfile(data as ProfileData);
       syncBurgerPreferenceInputs(data as ProfileData);
       setUsernameInput(nextUsername);
@@ -874,7 +884,7 @@ export function ProfilePage({
                 <span className="bw-profile-avatar-shell">
                   <span className="bw-avatar bw-avatar-lg">
                     {currentAvatar ? (
-                      <img
+                      <CachedImage kind="avatar"
                         src={currentAvatar}
                         alt={profile?.username ?? username ?? session.user.email}
                         className="bw-avatar-image"
@@ -1166,7 +1176,7 @@ export function ProfilePage({
             type="button"
             className="bw-btn bw-btn-primary bw-profile-save-button"
             onClick={handleSave}
-            disabled={saving || !hasChanges}
+            disabled={saving || !hasChanges || Boolean(nativeCache && !profile)}
           >
             {saving ? <LoadingSpinner inline label={t('profile.saving')} /> : t('profile.saveChanges')}
           </button>
@@ -1306,7 +1316,7 @@ export function ProfilePage({
                 <span className="bw-profile-frame-preview-shell">
                   <span className="bw-profile-frame-preview">
                     {currentAvatar ? (
-                      <img
+                      <CachedImage kind="avatar"
                         src={currentAvatar}
                         alt=""
                         className="bw-profile-frame-preview-avatar"

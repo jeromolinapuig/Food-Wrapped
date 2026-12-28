@@ -1,3 +1,4 @@
+import { CachedImage } from '../common/CachedImage';
 import {
   Bookmark,
   ChatBubbleOutline,
@@ -22,6 +23,7 @@ import { IconButton, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/mat
 import { useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { getPublicOrigin, isNativeApp } from '../../lib/platform';
 import { UserAvatar } from '../common/UserAvatar';
 import { EntryComments } from '../Comments/EntryComments';
 import type { CommentMode, EntryComment } from '../Comments/types';
@@ -30,6 +32,7 @@ import { PostPhotoGallery } from './PostPhotoGallery';
 import type { BurgerWishlistStatus } from './useBurgerWishlist';
 import { usePreferences } from '../../context/PreferencesContext';
 import { downloadEntryPostImage } from '../../utils/downloadEntryPostImage';
+import { shareNativeContent } from '../../utils/imageSharing';
 
 type EntryReactions = { likeCount: number; liked: boolean; saved: boolean };
 
@@ -111,6 +114,7 @@ export function FeedEntryCard({
   const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLElement | null>(null);
   const [shareAnchorEl, setShareAnchorEl] = useState<HTMLElement | null>(null);
   const [isDownloadPending, setIsDownloadPending] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
   const navigate = useNavigate();
   const date = new Date(entry.datetime);
   const formattedDate = date.toLocaleString(undefined, {
@@ -142,7 +146,7 @@ export function FeedEntryCard({
   const cover = photoUrl && (
     <button type="button" className="bw-feed-photo" onClick={() => onPreviewPhoto(photoUrl)}
       aria-label={t('common.viewPhoto')}>
-      <img src={photoUrl} alt={photoAlt} draggable={false} loading="lazy" />
+      <CachedImage kind="photo" allowForeign={entry.cacheablePhoto === true} src={photoUrl} alt={photoAlt} draggable={false} loading="lazy" />
       <span className="bw-feed-photo-affordance" aria-hidden="true">
         <OpenInFull fontSize="small" />
       </span>
@@ -185,15 +189,25 @@ export function FeedEntryCard({
     handleCloseMenu();
     onToggleSave(entry.id);
   };
-  const getPostShareUrl = () => `${window.location.origin}/posts/${entry.id}`;
+  const getPostShareUrl = () => `${getPublicOrigin()}/posts/${entry.id}`;
   const handleShareLink = async () => {
     handleCloseShareMenu();
     if (!canSharePost) return;
+    setShareFailed(false);
     const url = getPostShareUrl();
     const shareData = {
       title: t('feed.sharePost', { defaultValue: 'Share post' }),
       url,
     };
+    if (isNativeApp()) {
+      try {
+        await shareNativeContent(shareData);
+      } catch (error) {
+        setShareFailed(true);
+        console.error('Error sharing post link', error);
+      }
+      return;
+    }
     try {
       await navigator.clipboard?.writeText(url);
     } catch (error) {
@@ -211,6 +225,7 @@ export function FeedEntryCard({
     handleCloseShareMenu();
     if (!canSharePost) return;
     if (!canSharePhoto || isDownloadPending) return;
+    setShareFailed(false);
     setIsDownloadPending(true);
     try {
       await downloadEntryPostImage({
@@ -221,6 +236,7 @@ export function FeedEntryCard({
         notes: entry.additionalNotes,
       });
     } catch (error) {
+      if (isNativeApp()) setShareFailed(true);
       console.error('Error sharing post image', error);
     } finally {
       setIsDownloadPending(false);
@@ -546,6 +562,7 @@ export function FeedEntryCard({
           </div>
         </div>
 
+        {shareFailed && <p className="bw-helper bw-error-text" role="alert">{t('common.shareError')}</p>}
         <EntryComments
           variant="inline"
           entryUserId={entry.userId}

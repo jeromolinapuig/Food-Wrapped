@@ -1,3 +1,4 @@
+import { useNativeCache } from '../../context/NativeCacheContext';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -195,8 +196,10 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
   const lastSeenKey = `bw-notify-last-seen-${session.user.id}`;
   const username = (session.user.user_metadata as { username?: string } | null)?.username;
   const profileCacheKey = `bw-profile-${session.user.id}`;
-  const [headerUsername, setHeaderUsername] = useState<string | null>(null);
-  const [entries, setEntries] = useState<DbEntryRow[]>([]);
+  const availableCache = useNativeCache();
+  const nativeCache = availableCache?.accountId === session.user.id ? availableCache : null;
+  const [headerUsername, setHeaderUsername] = useState<string | null>(() => nativeCache?.readProfile()?.username ?? null);
+  const [entries, setEntries] = useState<DbEntryRow[]>(() => nativeCache?.readStats<DbEntryRow>(new Date().getFullYear()) ?? []);
   const wrappedYear = useAnnualWrappedYear();
   const [activeYear, setActiveYear] = useState(() => new Date().getFullYear());
   const [entriesYear, setEntriesYear] = useState(() => new Date().getFullYear());
@@ -204,7 +207,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
   const earliestYear = historicalAvailability?.userId === session.user.id ? historicalAvailability.earliestYear : null;
   const entriesRequestRef = useRef(0);
   const historicalRequestRef = useRef(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !nativeCache?.readStats<DbEntryRow>(new Date().getFullYear()));
   const [error, setError] = useState<string | null>(null);
   const [monthFilter, setMonthFilter] = useState<string[]>(['all']);
   const [priceFilter, setPriceFilter] = useState<FeedPriceFilter[]>(['all']);
@@ -297,11 +300,13 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
     if (requestId !== entriesRequestRef.current) return;
 
     if (error) {
+      const saved = nativeCache?.readStats<DbEntryRow>(activeYear);
       setError(error.message);
-      setEntries([]);
+      setEntries(saved ?? []);
       setEntriesYear(activeYear);
     } else {
       const nextEntries = (data ?? []) as unknown as DbEntryRow[];
+      nativeCache?.writeStats(activeYear, nextEntries);
       setEntries(nextEntries);
       setEntriesYear(activeYear);
       try {
@@ -312,7 +317,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
     }
 
     setLoading(false);
-  }, [activeYear, cacheKey, session.user.id]);
+  }, [activeYear, cacheKey, nativeCache, session.user.id]);
 
   const loadHistoricalYear = useCallback(async () => {
     const requestId = ++historicalRequestRef.current;
@@ -515,8 +520,14 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
 
   useEffect(() => {
     entriesRequestRef.current += 1;
-    const cached = sessionStorage.getItem(cacheKey);
-    if (cached) {
+    const saved = nativeCache?.readStats<DbEntryRow>(activeYear);
+    const cached = nativeCache ? null : sessionStorage.getItem(cacheKey);
+    if (saved) {
+      setEntries(saved);
+      setEntriesYear(activeYear);
+      setLoading(false);
+      void loadEntries({ showLoading: false });
+    } else if (cached) {
       try {
         const parsed = JSON.parse(cached) as DbEntryRow[];
         if (Array.isArray(parsed)) {
@@ -555,7 +566,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
       entriesRequestRef.current += 1;
       supabase.removeChannel(channel);
     };
-  }, [activeYear, cacheKey, loadEntries, loadHistoricalYear, session.user.id]);
+  }, [activeYear, cacheKey, loadEntries, loadHistoricalYear, nativeCache, session.user.id]);
 
   useEffect(() => {
     if (new Date().getFullYear() <= FIRST_ENTRY_YEAR) return;

@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Capacitor } from '@capacitor/core';
+import { activateNativeCache, getActiveNativeCache } from './lib/nativeCache';
+import { NativeCacheContext } from './context/NativeCacheContext';
 import { supabase } from './lib/supabaseClient';
 import { AuthScreen } from './components/AuthScreen/AuthScreen';
 import { BottomNav } from './components/BottomNav/BottomNav';
@@ -301,9 +304,15 @@ function App() {
 
   // Auth
   useEffect(() => {
+    let active = true;
+    let receivedAuthEvent = false;
+    const applySession = (next: Session | null) => {
+      activateNativeCache(next?.user.id ?? null);
+      setSession(next);
+    };
     const init = async () => {
       const { data } = await supabase.auth.getSession();
-      setSession(data.session ?? null);
+      if (active && !receivedAuthEvent) applySession(data.session ?? null);
     };
 
     init();
@@ -311,13 +320,16 @@ function App() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, newSession) => {
-      setSession(newSession ?? null);
+      if (!active) return;
+      receivedAuthEvent = true;
+      applySession(newSession ?? null);
       if (event === 'PASSWORD_RECOVERY') {
         navigate('/reset-password', { replace: true });
       }
     });
 
     return () => {
+      active = false;
       subscription.unsubscribe();
     };
   }, [navigate]);
@@ -446,7 +458,10 @@ function App() {
   };
 
   return (
-    <>
+    <NativeCacheContext.Provider
+      key={Capacitor.isNativePlatform() ? session?.user.id ?? "guest" : "web"}
+      value={adminModeEnabled || location.pathname.startsWith("/admin") ? null : getActiveNativeCache(session?.user.id)}
+    >
       <Suspense fallback={<StartupLogo />}>
       <Routes>
         <Route
@@ -747,7 +762,7 @@ function App() {
           !location.pathname.startsWith('/admin')
         )}
       />
-    </>
+    </NativeCacheContext.Provider>
   );
 }
 

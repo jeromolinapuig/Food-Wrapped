@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 1.16.3
+
+- Added signed Android App Bundle builds for Google Play, with version consistency checks, automated tests and release artifacts. Version tags can trigger Google Play uploads once publishing is explicitly enabled and production credentials are configured. Debug APKs and web deployments remain independent.
+
+## 1.16.2
+
+- Native Android/iOS builds retain the signed-in user's profile and annual statistics locally while refreshing them from Supabase. Previously viewed avatars and eligible burger thumbnails use an on-device cache (100 MiB, oldest unused images removed first); missing files fall back to their remote source. Signing out or changing accounts discards the previous account's cache. Web behavior is unchanged.
+
+## 1.16.1
+
+- Fixed sharing Wrapped summaries and post images on native Android and iOS by handing temporary PNGs to the system share sheet. Native post links no longer depend on browser clipboard access; sharing failures are shown and cancellation leaves the app unchanged.
+
+## 1.16.0
+
+- Added native Android and iOS projects using Capacitor, with the shared React build, branded launch assets and Android system back navigation. The initial debug build supports email sign-in; mobile Google sign-in is gated until its Supabase callbacks are configured, and native push is marked unavailable while preserving the web push flow. Shared post links use the public website in native builds.
+
 ## 1.15.7
 
 - Apply the saved theme before first paint and show the Burger Wrapped logo during startup. Keep localized landing content available without JavaScript.

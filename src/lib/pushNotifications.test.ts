@@ -111,4 +111,20 @@ describe('pushNotifications Safari-compatible subscription flow', () => {
 
     expect(getPushEnvironment()).toBe('ios_requires_update');
   });
+
+  it('does not use browser push APIs in a native app', async () => {
+    const subscribe = vi.fn();
+    prepareBrowser(subscribe);
+    const { Capacitor } = await import('@capacitor/core');
+    const native = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    try {
+      const { getPushEnvironment, getCurrentPushSubscription, subscribeToPushNotifications } = await import('./pushNotifications');
+      expect(getPushEnvironment()).toBe('unsupported');
+      await expect(getCurrentPushSubscription()).resolves.toBeNull();
+      await expect(subscribeToPushNotifications('user-1')).rejects.toMatchObject({ code: 'unsupported' });
+      expect(subscribe).not.toHaveBeenCalled();
+    } finally {
+      native.mockRestore();
+    }
+  });
 });

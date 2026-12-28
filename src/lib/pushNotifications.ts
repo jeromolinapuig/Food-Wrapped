@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient';
+import { isNativeApp } from './platform';
 
 export const VAPID_PUBLIC_KEY = String(import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '').trim();
 export const PUSH_SUBSCRIPTION_CHANGED_EVENT = 'bw-push-subscription-changed';
@@ -41,7 +42,7 @@ export const isStandaloneApp = () => {
 };
 
 export const getPushEnvironment = (): PushEnvironment => {
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'unsupported';
+  if (isNativeApp() || typeof window === 'undefined' || typeof navigator === 'undefined') return 'unsupported';
   if (isIos() && !isStandaloneApp()) return 'ios_requires_install';
   if (isIos() && !hasPushApis()) return 'ios_requires_update';
   if (!hasPushApis()) {
@@ -66,7 +67,7 @@ const getReadyServiceWorker = () => {
 
 // Keep the registration ready before the user taps the activation button. WebKit
 // requires PushManager.subscribe() to be started directly from that user gesture.
-if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+if (!isNativeApp() && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   void getReadyServiceWorker().catch(() => undefined);
 }
 

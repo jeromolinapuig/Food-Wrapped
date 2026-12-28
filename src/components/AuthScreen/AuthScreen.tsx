@@ -3,13 +3,16 @@ import { type FormEvent, useState } from 'react';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import Close from '@mui/icons-material/Close';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient';
+import { Browser } from '@capacitor/browser';
+import { getAuthRedirect, isNativeApp, nativeAuthEnabled } from '../../lib/platform';
 import { useTranslation } from 'react-i18next';
 import './AuthScreen.css';
 
 export function AuthScreen() {
   const navigate = useNavigate();
+  const { search } = useLocation();
   const { t } = useTranslation();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
@@ -23,9 +26,15 @@ export function AuthScreen() {
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   const hasUsernameWhitespace = (value: string) => /\s/.test(value);
   const isBusy = loading || oauthLoading;
+  const nativeGooglePending = isNativeApp() && !nativeAuthEnabled();
+  const nativeCallbackError = isNativeApp() && new URLSearchParams(search).has('nativeAuthError');
+  const clearNativeCallbackError = () => {
+    if (nativeCallbackError) navigate('/login', { replace: true });
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    clearNativeCallbackError();
     setError(null);
     setResetNotice(null);
     setLoading(true);
@@ -53,6 +62,7 @@ export function AuthScreen() {
           email,
           password,
           options: {
+            ...(nativeAuthEnabled() ? { emailRedirectTo: getAuthRedirect('/login') } : {}),
             data: {
               username: trimmedUsername,
               username_set: true,
@@ -85,6 +95,7 @@ export function AuthScreen() {
   };
 
   const handleResetPassword = async () => {
+    clearNativeCallbackError();
     setError(null);
     setSignupNotice(null);
     setResetNotice(null);
@@ -95,7 +106,7 @@ export function AuthScreen() {
     setLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: getAuthRedirect('/reset-password'),
       });
       if (error) throw error;
       setResetNotice(t('auth.resetNotice'));
@@ -108,18 +119,27 @@ export function AuthScreen() {
   };
 
   const handleGoogleSignIn = async () => {
+    if (nativeGooglePending) return;
+    clearNativeCallbackError();
     setError(null);
     setSignupNotice(null);
     setResetNotice(null);
     setOauthLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
+      const native = nativeAuthEnabled();
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/login`,
+          redirectTo: getAuthRedirect('/login'),
+          ...(native ? { skipBrowserRedirect: true } : {}),
         },
       });
       if (error) throw error;
+      if (native) {
+        if (!data.url || new URL(data.url).protocol !== 'https:') throw new Error(t('auth.genericError'));
+        await Browser.open({ url: data.url });
+        setOauthLoading(false);
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('auth.resetError');
       setError(message);
@@ -183,11 +203,12 @@ export function AuthScreen() {
             type="button"
             className="auth-oauth-button"
             onClick={handleGoogleSignIn}
-            disabled={isBusy}
+            disabled={isBusy || nativeGooglePending}
           >
             <img src="/google.png" alt="" className="auth-oauth-icon" aria-hidden="true" />
             {oauthLoading ? <LoadingSpinner inline label={t('auth.connecting')} /> : t('auth.continueWithGoogle')}
           </button>
+          {nativeGooglePending && <p className="auth-notice">{t('auth.nativeGooglePending')}</p>}
         </div>
         <div className="auth-divider">
           <span>{t('auth.or')}</span>
@@ -249,7 +270,7 @@ export function AuthScreen() {
             )}
           </label>
 
-          {error && <p className="auth-error">{error}</p>}
+          {(error || nativeCallbackError) && <p className="auth-error">{error || t('auth.genericError')}</p>}
           {signupNotice && <p className="auth-notice">{signupNotice}</p>}
           {resetNotice && <p className="auth-notice">{resetNotice}</p>}
 

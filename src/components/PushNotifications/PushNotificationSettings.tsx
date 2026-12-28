@@ -3,6 +3,7 @@ import { NotificationsActive, NotificationsOff } from '@mui/icons-material';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabaseClient';
+import { isNativeApp } from '../../lib/platform';
 import {
   PUSH_SUBSCRIPTION_CHANGED_EVENT,
   PushNotificationError,
@@ -131,7 +132,7 @@ export function PushNotificationSettings({ userId }: Readonly<PushNotificationSe
   };
 
   const statusKey = subscribed ? 'active' : 'inactive';
-  const unavailableKey = !VAPID_PUBLIC_KEY
+  const unavailableKey = isNativeApp() ? 'nativePending' : !VAPID_PUBLIC_KEY
     ? 'configurationMissing'
     : environment === 'ios_requires_install'
       ? 'installDescription'

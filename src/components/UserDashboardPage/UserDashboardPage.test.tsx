@@ -1,3 +1,5 @@
+import { NativeCacheContext } from '../../context/NativeCacheContext';
+import type { NativeCache } from '../../lib/nativeCache';
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -253,6 +255,29 @@ describe('UserDashboardPage', () => {
       expect(screen.queryByTestId('feed-month-filter')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'open-user-entry' })).not.toBeInTheDocument();
     }
+  });
+
+  it('muestra el avatar propio local antes de que Supabase devuelva el perfil actualizado', async () => {
+    const savedAvatar = 'https://test.supabase.co/storage/v1/object/public/avatars/user-1/old.jpg';
+    const newAvatar = 'https://test.supabase.co/storage/v1/object/public/avatars/user-1/new.jpg';
+    const cache = {
+      accountId: 'user-1',
+      readProfile: vi.fn(() => ({ username: 'burger-fan', display_name: 'Burger Fan', avatar_url: savedAvatar })),
+      writeProfile: vi.fn(),
+      getImage: vi.fn((url: string) => url === savedAvatar ? 'https://localhost/_capacitor_file_/cached.jpg' : null),
+      rememberImage: vi.fn(),
+    };
+    setTableResponses('profiles', [{ data: { username: 'burger-fan', display_name: 'Burger Fan', avatar_url: newAvatar, is_private: false } }]);
+    setTableResponses('entries', [{ data: [] }]);
+
+    render(<NativeCacheContext.Provider value={cache as unknown as NativeCache}>
+      <UserDashboardPage session={{ user: { id: 'user-1' } } as never}
+        theme="light" onToggleTheme={() => {}} onNavigate={() => {}} userId="user-1" isOwnProfile />
+    </NativeCacheContext.Provider>);
+
+    expect(screen.getByAltText('Burger Fan')).toHaveAttribute('src', 'https://localhost/_capacitor_file_/cached.jpg');
+    await waitFor(() => expect(screen.getByAltText('Burger Fan')).toHaveAttribute('src', newAvatar));
+    expect(cache.writeProfile).toHaveBeenCalledWith(expect.objectContaining({ avatar_url: newAvatar }));
   });
 
   it('muestra Mis Top Burgers en el perfil propio y navega al acceso', async () => {
