@@ -37,5 +37,10 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ci-test-placeholder
         run: npm run test
 
+      - name: Test native release tooling
+        run: |
+          npm run test:release
+          python3 -m unittest discover -s scripts -p 'test_google_play_release.py'
+
       - name: Build application
         run: npm run build

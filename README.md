@@ -62,6 +62,87 @@ cd android
 
 En Windows, desde `android/`, ejecutar `gradlew.bat :app:assembleDebug` (PowerShell: `./gradlew.bat :app:assembleDebug`). La salida es `android/app/build/outputs/apk/debug/app-debug.apk`. Es una compilacion de depuracion, no un lanzamiento firmado para Google Play. Las instalaciones futuras deben usar el mismo certificado de firma para actualizar sin desinstalar. Ejecutar `npm run android:sync` antes de recompilar cuando cambie el frontend.
 
+### Generar un AAB firmado (Google Play)
+
+El AAB de lanzamiento usa el mismo codigo React y el mismo application ID (`es.burgerwrapped.app`), pero una clave de subida de produccion distinta de la firma debug. Google Play genera y firma los APKs que distribuye. No se puede actualizar directamente una APK debug instalada con el APK firmado por Play si los certificados son distintos; para migrar el dispositivo de pruebas, desinstalar la build debug (pierde su almacenamiento local) e instalar desde Play.
+
+1. Crear una clave de subida privada y guardar una copia segura fuera del repo. Ejemplo en PowerShell (JDK 21 en PATH; `keytool` solicita las contrasenas de forma interactiva):
+
+   ```powershell
+   $keyPath = "$env:USERPROFILE/.burger-wrapped/burger-wrapped-upload.jks"
+   New-Item -ItemType Directory -Force (Split-Path $keyPath) | Out-Null
+   keytool -genkeypair -storetype JKS -keystore $keyPath -alias burger-wrapped-upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
+
+2. Para compilar localmente, proporcionar estas variables de entorno en la terminal mediante tu gestor de secretos (no escribir las contrasenas en el repo ni en el historial):
+
+   | Variable | Contenido |
+   | --- | --- |
+   | `BW_ANDROID_KEYSTORE_PATH` | Ruta absoluta al JKS privado. |
+   | `BW_ANDROID_STORE_PASSWORD` | Contrasena del almacen. |
+   | `BW_ANDROID_KEY_ALIAS` | Alias de la clave (p. ej. `burger-wrapped-upload`). |
+   | `BW_ANDROID_KEY_PASSWORD` | Contrasena de la clave. |
+
+   Configurar tambien `.env.local` con los datos publicos del Supabase de produccion (ver Variables De Entorno).
+
+3. Ejecutar:
+
+   ```bash
+   npm ci
+   npm run android:check-release
+   npm run android:bundle
+   ```
+
+   El script compila y sincroniza Android, ejecuta `gradlew :app:bundleRelease` (tambien funciona en Windows con `gradlew.bat`) y verifica que el AAB este firmado con el certificado de subida. Salida: `android/app/build/outputs/bundle/release/app-release.aab`. Si faltan credenciales o no coinciden las versiones del paquete, Android e iOS, la compilacion se detiene. Las builds debug no requieren estos secretos.
+
+### GitHub Actions: compilacion y actualizaciones de Google Play
+
+El workflow `.github/workflows/android-release.yml` compila y verifica un AAB firmado, ejecuta la suite de aplicacion y las pruebas de release, y guarda el AAB y su SHA-256 en los artefactos de la ejecucion durante 30 dias. La subida a Play es un trabajo independiente y **esta desactivada por defecto**. No requiere cambiar Vercel ni tener otro repositorio.
+
+#### Configuracion inicial (solo una vez)
+
+- Crear la cuenta de desarrollador en [Play Console](https://play.google.com/console) y registrar la aplicacion con el ID existente. Completar la ficha, declaraciones de contenido y privacidad, configuracion de Play App Signing y requisitos de pruebas/revision. Generar el primer AAB con la clave real y subirlo manualmente al canal elegido para completar el alta inicial. Las cuentas personales nuevas deben cumplir los requisitos de pruebas cerradas antes de solicitar produccion.
+- En GitHub **Settings > Environments**, crear `android-release`. Limitar las ramas/etiquetas de despliegue a referencias de confianza (main y tags de version). Si se quiere firmar desde otra rama para pruebas, autorizarla expresamente.
+- Añadir los siguientes **environment secrets** a `android-release` (o repository secrets equivalentes):
+
+  | Secret | Contenido |
+  | --- | --- |
+  | `BW_ANDROID_KEYSTORE_B64` | Archivo JKS completo codificado en Base64 (no es cifrado). |
+  | `BW_ANDROID_STORE_PASSWORD` | Contrasena del JKS. |
+  | `BW_ANDROID_KEY_ALIAS` | Alias. |
+  | `BW_ANDROID_KEY_PASSWORD` | Contrasena de la clave. |
+  | `VITE_SUPABASE_URL` | URL HTTPS de Supabase de produccion. |
+  | `VITE_SUPABASE_ANON_KEY` | Clave publica anon o publishable (no service_role). |
+
+  Para copiar el JKS codificado al portapapeles desde PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes($keyPath)) | Set-Clipboard`. Pegar directamente en el secret de GitHub, vaciar el portapapeles despues y conservar el original y las contrasenas en un lugar seguro. No enviar el JKS, Base64 ni contrasenas por chat, issue o commit.
+- Configurar las variables opcionales `VITE_ANNUAL_WRAPPED_ENABLED`, `VITE_HEART_AVATAR` y `VITE_NATIVE_AUTH_ENABLED` en el entorno `android-release` o en las variables del repositorio, segun las funciones habilitadas; por defecto son `false`. Activar auth nativo solo despues de configurar y probar los callbacks de Supabase.
+- Para habilitar la subida automatica, en Google Cloud activar **Google Play Android Developer API**, crear una cuenta de servicio y autorizarla en **Play Console > Usuarios y permisos** con acceso unicamente a Burger Wrapped y al canal que deba gestionar. Crear una clave JSON y guardarla como secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` en un segundo entorno de GitHub denominado `google-play`. No compartir el JSON ni guardar su fichero en el repo. Restringir dicho entorno a `main` y a tags de version de confianza; configurar aprobaciones requeridas si se desea una confirmacion humana.
+- En **Settings > Secrets and variables > Actions > Variables** (variables de repositorio, no solo del entorno), crear:
+
+  | Variable | Valor |
+  | --- | --- |
+  | `GOOGLE_PLAY_AUTO_PUBLISH` | `false` inicialmente. `true` permite enviar el AAB al crear una etiqueta de version. |
+  | `GOOGLE_PLAY_TRACK` | `internal` por defecto. Se puede usar el ID de un canal cerrado existente; `production` debe elegirse explicitamente cuando Play conceda acceso y se quiera distribuir a todos los usuarios. |
+
+#### Publicar nuevas versiones
+
+Una vez integrado este workflow en `main`, para generar un AAB sin enviar nada a Play usar **Actions > Android release > Run workflow** y dejar `publish` desmarcado. Descargar el artefacto `burger-wrapped-<version>-aab`. La primera alta de la app y sus permisos se configuran manualmente en Play Console; no crear una cuenta, claves reales o una publicacion con el workflow.
+
+En las siguientes versiones, actualizar una sola vez `package.json`, `package-lock.json`, `android/app/build.gradle` (versionName y versionCode creciente), `ios/App/App.xcodeproj/project.pbxproj` y el changelog. Tras integrar el commit de release en `main`, crear una etiqueta que coincida con la version exacta. Ejemplo para esta version, **solo cuando se decida publicarla**:
+
+```bash
+git checkout main
+git pull --ff-only
+git tag -a v1.16.3 -m "Burger Wrapped 1.16.3"
+git push origin v1.16.3
+```
+
+La etiqueta activa las pruebas y genera un AAB firmado automaticamente. Si `GOOGLE_PLAY_AUTO_PUBLISH=true`, tambien lo envia a Google Play mediante su API oficial. Se puede solicitar esa subida explicitamente con el input manual `publish` desde main. Un tag que no pertenezca a main o que no coincida con la version no es valido. La subida valida la versionCode contra los bundles y todos los tracks de Play, no reemplaza borradores ni despliegues parciales en el destino y solicita que Google no cancele una revision existente. La API inicia la publicacion para el canal configurado con estado completed; la revision, el acceso a produccion y la disponibilidad final dependen de Google. Para produccion con porcentaje gradual usar Play Console manualmente. Promover el mismo AAB de una prueba a produccion se realiza desde Play Console, sin subir de nuevo el mismo versionCode.
+
+Si falla la publicacion, revisar Play Console antes de reintentar: si el versionCode ya existe, no se puede volver a subir; conservar la release existente o preparar una nueva version creciente. La version web sigue desplegandose independientemente en Vercel. No etiquetar cambios sin revisar en main. No hay automatizacion de iOS en este workflow.
+
+Referencias oficiales: [firma de apps Android](https://developer.android.com/studio/publish/app-signing), [Play Developer API](https://developers.google.com/android-publisher/getting_started), [canales de prueba de Play Console](https://support.google.com/googleplay/android-developer/answer/14151465), [GitHub Actions](https://docs.github.com/actions).
+
 ### Preparar iOS
 
 El proyecto Xcode y la integracion Swift Package Manager estan incluidos. Para compilar y probar se necesita macOS con Xcode compatible con la version de Capacitor, un dispositivo o simulador y, para distribucion, un equipo de firma de Apple.

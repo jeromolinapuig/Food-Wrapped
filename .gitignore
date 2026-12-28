@@ -35,3 +35,13 @@ supabase/README.md
 *.njsproj
 *.sln
 *.sw?
+
+# Private Android upload keys and Play service account credentials
+*.jks
+*.keystore
+*.p12
+*.pfx
+key.properties
+google-play*.json
+*-service-account.json
+__pycache__/

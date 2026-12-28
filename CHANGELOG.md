@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.16.3
+
+- Added signed Android App Bundle builds for Google Play, with version consistency checks, automated tests and release artifacts. Version tags can trigger Google Play uploads once publishing is explicitly enabled and production credentials are configured. Debug APKs and web deployments remain independent.
+
 ## 1.16.2
 
 - Native Android/iOS builds retain the signed-in user's profile and annual statistics locally while refreshing them from Supabase. Previously viewed avatars and eligible burger thumbnails use an on-device cache (100 MiB, oldest unused images removed first); missing files fall back to their remote source. Signing out or changing accounts discards the previous account's cache. Web behavior is unchanged.

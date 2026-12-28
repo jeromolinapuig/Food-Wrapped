@@ -1,0 +1,170 @@
+name: Android release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Also submit the signed AAB to the configured Play track (main only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Serialize Play edits; don't cancel a running build/upload.
+concurrency:
+  group: android-release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: android-release
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      version_code: ${{ steps.version.outputs.version_code }}
+
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Restrict publishing to main and its version tags
+        env:
+          REQUEST_PUBLISH: ${{ inputs.publish || false }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            git merge-base --is-ancestor HEAD origin/main || {
+              echo 'Version tags must point to a commit on main.'
+              exit 1
+            }
+          elif [[ "$REQUEST_PUBLISH" == true && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo 'Manual Play publishing must run from main.'
+            exit 1
+          fi
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check release version
+        id: version
+        run: npm run android:check-release
+
+      - name: Run application tests
+        env:
+          VITE_SUPABASE_URL: https://example.invalid
+          VITE_SUPABASE_ANON_KEY: ci-test-placeholder
+        run: npm test
+
+      - name: Test release scripts
+        run: |
+          npm run test:release
+          python3 -m unittest discover -s scripts -p 'test_google_play_release.py'
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install Android SDK packages
+        run: sdkmanager --install "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Build and verify signed AAB
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_ANNUAL_WRAPPED_ENABLED: ${{ vars.VITE_ANNUAL_WRAPPED_ENABLED || 'false' }}
+          VITE_HEART_AVATAR: ${{ vars.VITE_HEART_AVATAR || 'false' }}
+          VITE_NATIVE_AUTH_ENABLED: ${{ vars.VITE_NATIVE_AUTH_ENABLED || 'false' }}
+          BW_ANDROID_KEYSTORE_B64: ${{ secrets.BW_ANDROID_KEYSTORE_B64 }}
+          BW_ANDROID_STORE_PASSWORD: ${{ secrets.BW_ANDROID_STORE_PASSWORD }}
+          BW_ANDROID_KEY_ALIAS: ${{ secrets.BW_ANDROID_KEY_ALIAS }}
+          BW_ANDROID_KEY_PASSWORD: ${{ secrets.BW_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$BW_ANDROID_KEYSTORE_B64" ]]; then
+            echo 'Configure the android-release environment and upload signing secrets.'
+            exit 1
+          fi
+          export BW_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/bw-upload.jks"
+          trap 'rm -f "$BW_ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$BW_ANDROID_KEYSTORE_B64" | base64 --decode > "$BW_ANDROID_KEYSTORE_PATH"
+          unset BW_ANDROID_KEYSTORE_B64
+          npm run android:bundle
+
+      - name: Prepare release artifact
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp android/app/build/outputs/bundle/release/app-release.aab release/Burger-Wrapped.aab
+          cd release
+          sha256sum Burger-Wrapped.aab > SHA256SUMS
+          printf 'Burger Wrapped %s\n' "$RELEASE_VERSION" > version.txt
+
+      - name: Retain signed AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: burger-wrapped-${{ steps.version.outputs.version }}-aab
+          path: release/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: build
+    if: >-
+      (github.event_name == 'push' && vars.GOOGLE_PLAY_AUTO_PUBLISH == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: google-play
+    steps:
+      - name: Check out release scripts
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download verified AAB
+        uses: actions/download-artifact@v4
+        with:
+          name: burger-wrapped-${{ needs.build.outputs.version }}-aab
+          path: release
+
+      - name: Verify artifact checksum
+        working-directory: release
+        run: sha256sum --check SHA256SUMS
+
+      - name: Install Google API authentication dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/play-venv"
+          "$RUNNER_TEMP/play-venv/bin/python" -m pip install -r scripts/requirements-google-play.txt
+
+      - name: Submit AAB to Google Play
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_TRACK: ${{ vars.GOOGLE_PLAY_TRACK || 'internal' }}
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_VERSION_CODE: ${{ needs.build.outputs.version_code }}
+        run: |
+          "$RUNNER_TEMP/play-venv/bin/python" scripts/google_play_release.py \
+            --bundle release/Burger-Wrapped.aab \
+            --version "$RELEASE_VERSION" \
+            --version-code "$RELEASE_VERSION_CODE" \
+            --track "$PLAY_TRACK"
