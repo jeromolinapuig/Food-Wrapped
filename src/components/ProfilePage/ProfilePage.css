@@ -436,3 +436,6 @@
     padding: 8px 0 0;
   }
 }
+
+.bw-account-legal-links { display: grid; gap: 8px; margin-top: 16px; }
+.bw-account-legal-links .bw-btn { white-space: normal; }

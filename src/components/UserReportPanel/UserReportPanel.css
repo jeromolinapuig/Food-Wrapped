@@ -1,0 +1,8 @@
+.bw-user-report { margin: 12px 0 0; width: 100%; }
+.bw-user-report > button { font-size: .9rem; }
+.bw-user-report > p { font-size: .9rem; color: var(--bw-text-muted); margin: 0; }
+.bw-user-report-form { display: grid; gap: 12px; padding: 14px; background: var(--bw-surface); border: 1px solid var(--bw-border, #8884); border-radius: 12px; text-align: start; }
+.bw-user-report-form h3 { font-size: 1rem; margin: 0; }
+.bw-user-report-form .bw-field { margin: 0; }
+.bw-user-report-form .bw-textarea { width: 100%; }
+.bw-user-report-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }

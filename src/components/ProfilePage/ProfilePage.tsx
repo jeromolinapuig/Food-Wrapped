@@ -636,6 +636,15 @@ export function ProfilePage({
     navigate('/profile');
   };
 
+  const handleLegalNavigation = (path: string) => {
+    if (saving) return;
+    if (hasChanges) {
+      setPendingNavPath(path);
+      return;
+    }
+    navigate(path);
+  };
+
   const getStoragePathFromUrl = (url: string | null | undefined) => {
     if (!url) return null;
     const marker = '/storage/v1/object/public/avatars/';
@@ -1156,6 +1165,13 @@ export function ProfilePage({
                   </label>
                 </div>
               ) : null}
+
+              <nav className="bw-account-legal-links" aria-label={t('legal.documents')}>
+                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => handleLegalNavigation('/privacy')} disabled={saving}>{t('legal.privacyTitle')}</button>
+                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => handleLegalNavigation('/terms')} disabled={saving}>{t('legal.termsTitle')}</button>
+                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => handleLegalNavigation('/community-guidelines')} disabled={saving}>{t('legal.guidelinesTitle')}</button>
+                <button type="button" className="bw-btn bw-btn-danger-outline" onClick={() => handleLegalNavigation('/delete-account')} disabled={saving}>{t('legal.deleteTitle')}</button>
+              </nav>
 
               <div className="bw-profile-actions">
                 <button

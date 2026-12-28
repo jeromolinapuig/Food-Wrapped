@@ -307,6 +307,14 @@ describe('ProfilePage functional flows', () => {
     });
   });
 
+  it('offers the account deletion request in account settings', async () => {
+    const user = userEvent.setup();
+    renderProfilePage();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'profile.saveChanges' })).toBeDisabled());
+    await user.click(await screen.findByRole('button', { name: 'legal.deleteTitle' }));
+    expect(navigateMock).toHaveBeenCalledWith('/delete-account');
+  });
+
   it('signs out current user', async () => {
     const user = userEvent.setup();
     renderProfilePage();

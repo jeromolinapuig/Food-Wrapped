@@ -311,8 +311,8 @@ export function FeedTabs({
     isReadOnly && activeTab === 'following' && !focusUserId && !isCustomList && !hasEntryFilter;
 
   const handleReportEntry = async (entry: FeedEntry) => {
-    if (!viewerId) return;
-    await supabase
+    if (!viewerId || entry.userId === viewerId) throw new Error('Invalid report');
+    const { error } = await supabase
       .from('entry_reports')
       .upsert(
         {
@@ -323,6 +323,7 @@ export function FeedTabs({
         },
         { onConflict: 'entry_id,reporter_id' }
       );
+    if (error) throw error;
   };
 
   return (

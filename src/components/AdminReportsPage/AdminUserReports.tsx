@@ -1,0 +1,79 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../../lib/supabaseClient';
+import { LoadingSpinner } from '../common/LoadingSpinner';
+
+type UserReport = {
+  id: string;
+  reported_user_id: string;
+  reporter_id: string;
+  reason: string;
+  details: string | null;
+  created_at: string;
+};
+
+export function AdminUserReports() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [reports, setReports] = useState<UserReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [working, setWorking] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const { data, error: loadError } = await supabase.from('user_reports')
+        .select('id, reported_user_id, reporter_id, reason, details, created_at')
+        .eq('status', 'pending').order('created_at', { ascending: true }).limit(50);
+      if (loadError) throw loadError;
+      setReports((data ?? []) as UserReport[]);
+    } catch { setError(true); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [load]);
+
+  const update = async (id: string, status: 'resolved' | 'dismissed') => {
+    if (working) return;
+    setWorking(true);
+    setError(false);
+    try {
+      const { data, error: updateError } = await supabase.from('user_reports')
+        .update({ status }).eq('id', id).eq('status', 'pending').select('id').maybeSingle();
+      if (updateError || !data) throw new Error('Report status could not be verified');
+      await load();
+    } catch { setError(true); }
+    finally { setWorking(false); }
+  };
+
+  return (
+    <section className="bw-card" style={{ marginBottom: 12 }}>
+      <h3 style={{ margin: '0 0 8px' }}>{t('legal.adminUserReports')}</h3>
+      {error && <p role="alert">{t('legal.adminReportsError')}</p>}
+      <button type="button" className="bw-btn bw-btn-ghost" onClick={() => void load()} disabled={loading || working}>{t('legal.adminRefresh')}</button>
+      {loading ? <LoadingSpinner /> : !error && reports.length === 0 ? <p className="bw-helper">{t('legal.adminNoReports')}</p> : null}
+      {!loading && reports.map(report => (
+        <article className="bw-card" key={report.id} style={{ marginTop: 8, padding: 10, overflowWrap: 'anywhere' }}>
+          <strong>{t(`legal.reportReason.${report.reason}`)}</strong>
+          <p className="bw-helper">{new Date(report.created_at).toLocaleString()}</p>
+          <p>{t('legal.adminReportedUser')}: {report.reported_user_id}</p>
+          <p>{t('legal.adminReporter')}: {report.reporter_id}</p>
+          {report.details && <p>{t('legal.adminReportDetails')}: {report.details}</p>}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button type="button" className="bw-btn bw-btn-ghost" onClick={() => navigate(`/users/${report.reported_user_id}`, { state: { returnTo: '/admin/reports', adminView: true } })}>
+              {t('legal.adminReviewProfile')}
+            </button>
+            <button type="button" className="bw-btn bw-btn-primary" disabled={working} onClick={() => void update(report.id, 'resolved')}>{t('legal.adminResolve')}</button>
+            <button type="button" className="bw-btn bw-btn-ghost" disabled={working} onClick={() => void update(report.id, 'dismissed')}>{t('legal.adminDismiss')}</button>
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+}

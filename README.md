@@ -64,6 +64,8 @@ En Windows, desde `android/`, ejecutar `gradlew.bat :app:assembleDebug` (PowerSh
 
 ### Generar un AAB firmado (Google Play)
 
+Consultar también la [lista de preparación de Google Play](docs/google-play-readiness.md), que separa el código preparado de las validaciones de seguridad, moderación, eliminación y configuración pendientes.
+
 El AAB de lanzamiento usa el mismo codigo React y el mismo application ID (`es.burgerwrapped.app`), pero una clave de subida de produccion distinta de la firma debug. Google Play genera y firma los APKs que distribuye. No se puede actualizar directamente una APK debug instalada con el APK firmado por Play si los certificados son distintos; para migrar el dispositivo de pruebas, desinstalar la build debug (pierde su almacenamiento local) e instalar desde Play.
 
 1. Crear una clave de subida privada y guardar una copia segura fuera del repo. Ejemplo en PowerShell (JDK 21 en PATH; `keytool` solicita las contrasenas de forma interactiva):

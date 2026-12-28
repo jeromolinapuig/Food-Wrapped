@@ -16,6 +16,7 @@ import { PageHeader } from './components/common/PageHeader';
 import { LockedContent } from './components/common/LoginOverlay';
 import { FeedPlaceholder, GroupsPlaceholder, ProfilePlaceholder } from './components/common/LockedPlaceholders';
 import { getLandingLanguage } from './lib/language';
+import { hasAcceptedCommunityTerms, isPublicLegalPath } from './lib/legal';
 import { useAnnualWrappedYear } from './constants/featureFlags';
 import './styles/shared.css';
 
@@ -27,6 +28,10 @@ const GroupsPage = lazy(() => import('./components/GroupsPage/GroupsPage').then(
 const GroupPage = lazy(() => import('./components/GroupPage/GroupPage').then(m => ({ default: m.GroupPage })));
 const ProfilePage = lazy(() => import('./components/ProfilePage/ProfilePage').then(m => ({ default: m.ProfilePage })));
 const PrivacyPage = lazy(() => import('./components/PrivacyPage/PrivacyPage').then(m => ({ default: m.PrivacyPage })));
+const DeleteAccountPage = lazy(() => import('./components/LegalPages/LegalPages').then(m => ({ default: m.DeleteAccountPage })));
+const TermsPage = lazy(() => import('./components/LegalPages/LegalPages').then(m => ({ default: m.TermsPage })));
+const CommunityGuidelinesPage = lazy(() => import('./components/LegalPages/LegalPages').then(m => ({ default: m.CommunityGuidelinesPage })));
+const CommunityConsent = lazy(() => import('./components/LegalPages/LegalPages').then(m => ({ default: m.CommunityConsent })));
 const UserDashboardPage = lazy(() => import('./components/UserDashboardPage/UserDashboardPage').then(m => ({ default: m.UserDashboardPage })));
 const AdminFeedPage = lazy(() => import('./components/AdminFeedPage/AdminFeedPage').then(m => ({ default: m.AdminFeedPage })));
 const AdminNotificationsPage = lazy(() => import('./components/AdminNotificationsPage/AdminNotificationsPage').then(m => ({ default: m.AdminNotificationsPage })));
@@ -108,6 +113,8 @@ function App() {
   const isLoginRoute = location.pathname === '/login' ||
     location.pathname === '/reset-password' ||
     location.pathname === '/setup-username';
+  const isLegalRoute = isPublicLegalPath(location.pathname);
+  const requiresConsent = Boolean(session && !hasAcceptedCommunityTerms(session.user.user_metadata));
   const wrappedYear = useAnnualWrappedYear();
   const isFullScreenRoute = wrappedYear !== null && Boolean(session) && /^\/wrapped\/?$/i.test(location.pathname);
 
@@ -259,7 +266,7 @@ function App() {
   }, [adminModeEnabled, isAdmin, location.pathname, navigate, session]);
 
   useEffect(() => {
-    if (!session || isLoginRoute || requiresUsername || location.pathname.startsWith('/admin')) {
+    if (!session || isLoginRoute || isLegalRoute || requiresConsent || requiresUsername || location.pathname.startsWith('/admin')) {
       setShowFeatureAnnouncement(false);
       return;
     }
@@ -294,13 +301,13 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [isLoginRoute, location.pathname, requiresUsername, session]);
+  }, [isLoginRoute, isLegalRoute, location.pathname, requiresConsent, requiresUsername, session]);
 
   useEffect(() => {
-    if (!session || !requiresUsername) return;
-    if (location.pathname === '/setup-username') return;
+    if (!session || !requiresUsername || isLegalRoute || requiresConsent) return;
+    if (location.pathname === '/setup-username' || location.pathname === '/reset-password') return;
     navigate('/setup-username', { replace: true });
-  }, [location.pathname, navigate, requiresUsername, session]);
+  }, [isLegalRoute, location.pathname, navigate, requiresConsent, requiresUsername, session]);
 
   // Auth
   useEffect(() => {
@@ -345,9 +352,31 @@ function App() {
     navigate(location.pathname, { replace: true, state: {} });
   }, [location.pathname, location.state, navigate]);
 
+  // Public privacy resources must be available even without a session or app installation.
+  if (isLegalRoute) return (
+    <Suspense fallback={<StartupLogo />}>
+      <Routes>
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/delete-account" element={<DeleteAccountPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/community-guidelines" element={<CommunityGuidelinesPage />} />
+      </Routes>
+    </Suspense>
+  );
+
   if (session === undefined) {
     return <StartupLogo />;
   }
+
+  // Check authenticated users before mounting pages with publishing or profile editing controls.
+  // Recovery and public data-rights resources remain accessible without acceptance.
+  if (requiresConsent && session && location.pathname !== '/reset-password') return (
+    <Suspense fallback={<StartupLogo />}>
+      <CommunityConsent key={session.user.id} onAccepted={(user) =>
+        setSession(current => current?.user.id === user.id ? { ...current, user } : current)
+      } />
+    </Suspense>
+  );
 
   const handleNavigate = (page: 'dashboard' | 'feed' | 'profile' | 'groups' | 'ranking') => {
     const path = page === 'dashboard'
@@ -713,7 +742,6 @@ function App() {
           path="/login"
           element={session ? <Navigate to="/" replace /> : <AuthScreen />}
         />
-        <Route path="/privacy" element={<PrivacyPage />} />
         <Route
           path="/setup-username"
           element={session ? <UsernameSetupScreen /> : <Navigate to="/login" replace />}

@@ -1,3 +1,4 @@
+import { UserReportPanel } from '../UserReportPanel/UserReportPanel';
 import { useNativeCache } from '../../context/NativeCacheContext';
 import type { NativeProfile } from '../../lib/nativeCache';
 import { useCallback, useEffect, useMemo, useState, startTransition } from 'react';
@@ -553,6 +554,9 @@ export function UserDashboardPage({
         />
 
         <main className="bw-main">
+          {!isOwnProfile && !isAdminView && !loading && profile && viewerId && viewerId !== userId && (
+            <UserReportPanel key={`${viewerId}:${userId}`} reportedUserId={userId} viewerId={viewerId} />
+          )}
           {privacyBlocked ? (
             <div className="bw-card bw-private-card">
               Este perfil es privado.

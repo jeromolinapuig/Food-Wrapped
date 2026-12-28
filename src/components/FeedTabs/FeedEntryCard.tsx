@@ -56,7 +56,7 @@ type FeedEntryCardProps = {
   onOpenEntry?: (entryId: string) => void;
   onEditEntry?: (entry: FeedEntry) => void;
   onDeleteEntry?: (entry: FeedEntry) => void;
-  onReportEntry?: (entry: FeedEntry) => void;
+  onReportEntry?: (entry: FeedEntry) => Promise<void>;
   onPreviewPhoto: (url: string) => void;
   commentMode: CommentMode;
   comments: EntryComment[];
@@ -115,6 +115,7 @@ export function FeedEntryCard({
   const [shareAnchorEl, setShareAnchorEl] = useState<HTMLElement | null>(null);
   const [isDownloadPending, setIsDownloadPending] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
+  const [reportState, setReportState] = useState<'pending' | 'success' | 'error' | null>(null);
   const navigate = useNavigate();
   const date = new Date(entry.datetime);
   const formattedDate = date.toLocaleString(undefined, {
@@ -310,9 +311,17 @@ export function FeedEntryCard({
               )}
               {canReport && (
                 <MenuItem
-                  onClick={() => {
+                  disabled={reportState === 'pending' || reportState === 'success'}
+                  onClick={async () => {
                     handleCloseMenu();
-                    onReportEntry?.(entry);
+                    if (!onReportEntry || reportState === 'pending' || reportState === 'success') return;
+                    setReportState('pending');
+                    try {
+                      await onReportEntry(entry);
+                      setReportState('success');
+                    } catch {
+                      setReportState('error');
+                    }
                   }}
                 >
                   <ListItemText>
@@ -345,6 +354,11 @@ export function FeedEntryCard({
         </div>
 
         <div className="bw-feed-body">
+          {canReport && reportState && (
+            <p role={reportState === 'error' ? 'alert' : 'status'} className="bw-feed-notes">
+              {reportState === 'pending' ? t('common.loading') : t(`legal.reportUserStatus.${reportState}`)}
+            </p>
+          )}
           <div className="bw-feed-restaurant">
             <div className="bw-history-restaurant">
               {isHomemade ? (

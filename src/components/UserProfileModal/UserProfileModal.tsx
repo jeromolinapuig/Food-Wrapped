@@ -1,3 +1,4 @@
+import { UserReportPanel } from '../UserReportPanel/UserReportPanel';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
@@ -360,6 +361,9 @@ export function UserProfileModal({
                 </p>
               )}
             </div>
+            {session && session.user.id !== profile.id && (
+              <UserReportPanel key={`${session.user.id}:${profile.id}`} reportedUserId={profile.id} viewerId={session.user.id} />
+            )}
           </div>
         )}
       </ModalBase>

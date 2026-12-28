@@ -1,3 +1,4 @@
+import { AdminUserReports } from './AdminUserReports';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
@@ -119,6 +120,7 @@ export function AdminReportsPage({ session }: Readonly<AdminReportsPageProps>) {
             </div>
           )}
         </section>
+        <AdminUserReports />
       </main>
     </AppShell>
   );

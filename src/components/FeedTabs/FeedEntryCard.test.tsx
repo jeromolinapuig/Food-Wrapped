@@ -109,6 +109,28 @@ describe('FeedEntryCard', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('shows report errors and allows retry until submitted', async () => {
+    const report = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
+    render(<FeedEntryCard
+      entry={baseEntry} viewerId="u2" isUserFeed={false} isReadOnly={false}
+      showOwnerActions={false} reactions={{ likeCount: 0, liked: false, saved: false }}
+      isLikePending={false} isSavePending={false} onToggleLike={() => {}} onToggleSave={() => {}}
+      onReportEntry={report} onPreviewPhoto={() => {}} commentMode="preview" comments={[]}
+      commentCount={0} commentLoading={false} commentError={null} commentDraft=""
+      commentSubmitting={false} maxCommentLength={250} onCommentDraftChange={() => {}}
+      onSubmitComment={() => {}} onRequestDeleteComment={() => {}}
+    />);
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Report post' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('legal.reportUserStatus.error');
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Report post' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('legal.reportUserStatus.success'));
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    expect(screen.getByRole('button', { name: 'Report post' })).toBeDisabled();
+    expect(report).toHaveBeenCalledTimes(2);
+  });
+
   it('mantiene accesibles las acciones de perfil, restaurante y foto', () => {
     const onOpenProfile = vi.fn();
     const onPreviewPhoto = vi.fn();

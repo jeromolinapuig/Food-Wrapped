@@ -4,6 +4,9 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { COMMUNITY_TERMS_VERSION } from './lib/legal';
+
+const acceptedTerms = { community_terms_version: COMMUNITY_TERMS_VERSION, community_terms_accepted_at: '2026-12-28T12:00:00Z' };
 
 type MockSession = {
   user: {
@@ -17,6 +20,8 @@ type MockSession = {
 type MockSupabase = {
   auth: {
     getSession: ReturnType<typeof vi.fn>;
+    updateUser: ReturnType<typeof vi.fn>;
+    signOut: ReturnType<typeof vi.fn>;
     onAuthStateChange: ReturnType<typeof vi.fn>;
   };
   from: ReturnType<typeof vi.fn>;
@@ -26,6 +31,8 @@ const { supabaseMock } = vi.hoisted(() => ({
   supabaseMock: {
     auth: {
       getSession: vi.fn(),
+      updateUser: vi.fn(),
+      signOut: vi.fn(),
       onAuthStateChange: vi.fn(),
     },
     from: vi.fn(),
@@ -131,11 +138,45 @@ describe('App functional flows', () => {
   ])('routes signed-in visitors at /wrapped according to the flag $flag', async ({ flag, target }) => {
     vi.stubEnv('VITE_ANNUAL_WRAPPED_ENABLED', flag);
     supabaseMock.auth.getSession.mockResolvedValue({
-      data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: {}, app_metadata: {} } } },
+      data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: acceptedTerms, app_metadata: {} } } },
     });
     renderAppAt('/wrapped');
     expect(await screen.findByText(target)).toBeInTheDocument();
     if (flag === 'true') expect(screen.queryByText('bottom-nav')).not.toBeInTheDocument();
+  });
+
+  it('allows the public account deletion page without a session', async () => {
+    supabaseMock.auth.getSession.mockImplementation(() => new Promise(() => {}));
+    renderAppAt('/delete-account');
+    expect(await screen.findByRole('heading', { name: 'legal.deleteTitle' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'legal.sendRequest' })).toHaveAttribute('href', expect.stringContaining('mailto:burgerwrapped@gmail.com'));
+    expect(screen.queryByText('auth-screen')).not.toBeInTheDocument();
+  });
+
+  it('blocks authenticated publishing pages until the current terms are explicitly accepted', async () => {
+    const user = userEvent.setup();
+    const account = { id: 'user-1', email: 'user@example.com', user_metadata: {}, app_metadata: {} };
+    supabaseMock.auth.getSession.mockResolvedValue({ data: { session: { user: account } } });
+    supabaseMock.auth.updateUser.mockResolvedValue({ data: { user: { ...account, user_metadata: acceptedTerms } }, error: null });
+    renderAppAt('/feed');
+    expect(await screen.findByRole('heading', { name: 'legal.consentTitle' })).toBeVisible();
+    expect(screen.queryByText('feed-page')).not.toBeInTheDocument();
+    const accept = screen.getByRole('button', { name: 'legal.accept' });
+    expect(accept).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'legal.consentLabel' }));
+    await user.click(accept);
+    expect(supabaseMock.auth.updateUser).toHaveBeenCalledWith({ data: {
+      community_terms_version: COMMUNITY_TERMS_VERSION,
+      community_terms_accepted_at: expect.any(String),
+    } });
+    expect(await screen.findByText('feed-page')).toBeInTheDocument();
+  });
+
+  it('does not prevent an unconsented account from accessing deletion', async () => {
+    supabaseMock.auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: {}, app_metadata: {} } } } });
+    renderAppAt('/delete-account');
+    expect(await screen.findByRole('heading', { name: 'legal.deleteTitle' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'legal.consentTitle' })).not.toBeInTheDocument();
   });
 
   it('requires login for Wrapped even when enabled', async () => {
@@ -162,7 +203,7 @@ describe('App functional flows', () => {
       user: {
         id: 'user-1',
         email: 'user@example.com',
-        user_metadata: {},
+        user_metadata: acceptedTerms,
         app_metadata: {},
       },
     };
@@ -213,7 +254,7 @@ describe('App functional flows', () => {
       user: {
         id: 'user-2',
         email: 'member@example.com',
-        user_metadata: {},
+        user_metadata: acceptedTerms,
         app_metadata: {},
       },
     };
@@ -229,6 +270,7 @@ describe('App functional flows', () => {
         id: 'google-user',
         email: 'google@example.com',
         user_metadata: {
+          ...acceptedTerms,
           username: 'google',
           username_set: false,
         },

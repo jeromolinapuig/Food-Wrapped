@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added public privacy, account deletion request, terms and community safety pages, explicit versioned community consent and account settings links in all supported languages.
+- Added user reporting and an admin review queue with a pending database migration; post reports now show a result. Documented pending Google Play safety checks and the read-only Supabase schema inventory.
+
 ## 1.16.3
 
 - Added signed Android App Bundle builds for Google Play, with version consistency checks, automated tests and release artifacts. Version tags can trigger Google Play uploads once publishing is explicitly enabled and production credentials are configured. Debug APKs and web deployments remain independent.
