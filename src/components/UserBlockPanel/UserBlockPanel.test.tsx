@@ -28,6 +28,19 @@ describe('user block interface', () => {
       await waitFor(() => expect(callback).toHaveBeenCalled());
       expect(insert).toHaveBeenCalledWith({ blocked_user_id: 'target', label: 'Someone' });
       expect(refreshed).toHaveBeenCalledTimes(1);
+      expect(refreshed.mock.calls[0][0].detail).toBe('blocked');
+    } finally { window.removeEventListener('bw-user-blocks-updated', refreshed); }
+  });
+  it('confirms an existing block without pretending there is a new write', async () => {
+    insert.mockResolvedValue({ error: { code: '23505' } });
+    const callback = vi.fn(), refreshed = vi.fn();
+    window.addEventListener('bw-user-blocks-updated', refreshed);
+    try {
+      render(<UserBlockPanel viewerId="owner" targetId="target" onBlocked={callback} />);
+      fireEvent.click(screen.getByRole('button', { name: 'legal.blockUser' }));
+      fireEvent.click(screen.getByRole('button', { name: 'legal.blockConfirm' }));
+      await waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
+      expect(refreshed.mock.calls[0][0].detail).toBe('blocked');
     } finally { window.removeEventListener('bw-user-blocks-updated', refreshed); }
   });
   it('allows cancelling the block dialog without writing anything', async () => {

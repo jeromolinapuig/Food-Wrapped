@@ -74,6 +74,8 @@
   "blockExplanation": "Your profiles and activity will be mutually hidden when signed in. Previous relationships may reappear after unblocking. Public links may remain available outside the signed-in session.",
   "blockError": "Could not complete the action. Please try again.",
   "blockConfirm": "Confirm block",
+  "blockSuccess": "User blocked.",
+  "unblockSuccess": "User unblocked.",
   "blockedUsers": "Blocked users",
   "noBlockedUsers": "No blocked users.",
   "unblockUser": "Unblock",

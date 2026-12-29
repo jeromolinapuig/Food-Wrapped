@@ -74,6 +74,8 @@
   "blockExplanation": "Profili e attività saranno nascosti reciprocamente durante l’accesso. I rapporti precedenti possono riapparire dopo lo sblocco. I link pubblici possono restare accessibili senza accesso.",
   "blockError": "Operazione non riuscita. Riprova.",
   "blockConfirm": "Conferma blocco",
+  "blockSuccess": "Utente bloccato.",
+  "unblockSuccess": "Utente sbloccato.",
   "blockedUsers": "Utenti bloccati",
   "noBlockedUsers": "Nessun utente bloccato.",
   "unblockUser": "Sblocca",

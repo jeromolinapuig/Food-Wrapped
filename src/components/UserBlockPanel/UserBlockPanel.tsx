@@ -4,9 +4,8 @@ import Dialog from '@mui/material/Dialog';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabaseClient';
 import { LoadingSpinner } from '../common/LoadingSpinner';
+import { notifyUserBlocksChanged } from '../../lib/userBlockEvents';
 import '../UserReportPanel/UserReportPanel.css';
-
-export const USER_BLOCKS_CHANGED = 'bw-user-blocks-updated';
 
 type BlockedUser = { blocked_user_id: string; label: string | null };
 
@@ -35,9 +34,9 @@ export function UserBlockPanel({ viewerId, targetId, label, onBlocked }: Readonl
         blocked_user_id: targetId, label: label?.trim().slice(0, 80) || null,
       });
       if (result.error && result.error.code !== '23505') throw result.error;
-      window.dispatchEvent(new Event(USER_BLOCKS_CHANGED));
       setConfirm(false);
       onBlocked();
+      notifyUserBlocksChanged('blocked');
     } catch { setError(true); }
     finally { submitting.current = false; setBusy(false); }
   };
@@ -95,7 +94,7 @@ export function BlockedUsers({ viewerId }: Readonly<{ viewerId: string }>) {
         .eq('blocker_id', viewerId).eq('blocked_user_id', target).select('blocked_user_id').maybeSingle();
       if (result.error || !result.data) throw new Error('Unblock not confirmed');
       setItems(current => current.filter(item => item.blocked_user_id !== target));
-      window.dispatchEvent(new Event(USER_BLOCKS_CHANGED));
+      notifyUserBlocksChanged('unblocked');
     } catch { setError(true); }
     finally { setBusy(false); }
   };

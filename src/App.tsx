@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import Snackbar from '@mui/material/Snackbar';
+import { USER_BLOCKS_CHANGED, type UserBlockAction } from './lib/userBlockEvents';
+import './components/UserReportPanel/UserReportPanel.css';
 import { Capacitor } from '@capacitor/core';
 import { activateNativeCache, getActiveNativeCache } from './lib/nativeCache';
 import { NativeCacheContext } from './context/NativeCacheContext';
@@ -98,8 +101,11 @@ function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [requiresUsername, setRequiresUsername] = useState(false);
   const [socialRevision, setSocialRevision] = useState(0);
+  const [blockNotice, setBlockNotice] = useState<UserBlockAction | null>(null);
   useEffect(() => {
-    const refresh = () => {
+    const refresh = (event: Event) => {
+      const action = (event as CustomEvent<UserBlockAction>).detail;
+      if (action === 'blocked' || action === 'unblocked') setBlockNotice(action);
       try {
         for (const key of Object.keys(sessionStorage)) {
           if (/^bw-(feed-|search-follows-|groups-v2-|group-invites-|profile-follow-counts-)/.test(key)) sessionStorage.removeItem(key);
@@ -109,8 +115,8 @@ function App() {
       setFeedOpenProfileUserId(null);
       setSocialRevision(value => value + 1);
     };
-    window.addEventListener('bw-user-blocks-updated', refresh);
-    return () => window.removeEventListener('bw-user-blocks-updated', refresh);
+    window.addEventListener(USER_BLOCKS_CHANGED, refresh);
+    return () => window.removeEventListener(USER_BLOCKS_CHANGED, refresh);
   }, []);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminModeEnabled, setAdminModeEnabled] = useState(false);
@@ -799,6 +805,18 @@ function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
+      <Snackbar
+        open={blockNotice !== null}
+        autoHideDuration={5000}
+        onClose={(_event, reason) => { if (reason !== 'clickaway') setBlockNotice(null); }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        sx={{ '&.MuiSnackbar-root': { bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))', '@media (min-width: 900px)': { bottom: 24 } } }}
+      >
+        <div className="bw-report-snackbar" role="status" aria-live="polite">
+          <div>{t(blockNotice === 'unblocked' ? 'legal.unblockSuccess' : 'legal.blockSuccess')}</div>
+          <button type="button" className="bw-btn bw-btn-ghost" onClick={() => setBlockNotice(null)}>{t('common.close')}</button>
+        </div>
+      </Snackbar>
       {!isLoginRoute && !isFullScreenRoute && (
         <BottomNav
           session={session}

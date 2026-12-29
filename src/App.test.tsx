@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { COMMUNITY_TERMS_VERSION } from './lib/legal';
+import { notifyUserBlocksChanged } from './lib/userBlockEvents';
 
 const acceptedTerms = { community_terms_version: COMMUNITY_TERMS_VERSION, community_terms_accepted_at: '2026-12-28T12:00:00Z' };
 
@@ -134,6 +135,19 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe('App functional flows', () => {
+  it('keeps the confirmation visible after refreshing the social routes', async () => {
+    supabaseMock.auth.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: acceptedTerms, app_metadata: {} } } },
+    });
+    renderAppAt('/feed');
+    expect(await screen.findByText('feed-page')).toBeVisible();
+    act(() => notifyUserBlocksChanged('blocked'));
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.blockSuccess');
+    expect(await screen.findByText('feed-page')).toBeVisible();
+    act(() => notifyUserBlocksChanged('unblocked'));
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.unblockSuccess');
+  });
+
   it.each([
     { flag: undefined, target: 'dashboard-page' },
     { flag: 'false', target: 'dashboard-page' },

@@ -74,6 +74,8 @@
   "blockExplanation": "Vos profils et activités seront masqués mutuellement lorsque vous êtes connectés. Les relations antérieures peuvent réapparaître après déblocage. Les liens publics peuvent rester accessibles hors connexion.",
   "blockError": "Impossible de terminer cette action. Réessayez.",
   "blockConfirm": "Confirmer le blocage",
+  "blockSuccess": "Utilisateur bloqué.",
+  "unblockSuccess": "Utilisateur débloqué.",
   "blockedUsers": "Utilisateurs bloqués",
   "noBlockedUsers": "Aucun utilisateur bloqué.",
   "unblockUser": "Débloquer",

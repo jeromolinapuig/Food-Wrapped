@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Respect user blocks in the ordinary social experience even for administrator accounts; retain explicitly selected moderation access and compatibility with legacy releases. Show confirmed block and unblock feedback in a persistent app-level snackbar.
+
 - Align profile report and block actions as compact, themed, icon-labeled secondary buttons and use a consistent confirmation dialog before blocking. Keep comment reporting visually secondary.
 
 - Show post, profile and comment report forms in a modal and success or duplicate feedback in a snackbar above the mobile navigation. Keep failed reports open for retry and the child-safety contact visible when a duplicate blocks submission.

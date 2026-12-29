@@ -74,6 +74,8 @@
   "blockExplanation": "Profile und Aktivitäten werden gegenseitig ausgeblendet, wenn ihr angemeldet seid. Frühere Beziehungen können nach dem Entsperren wieder erscheinen. Öffentliche Links können ohne Anmeldung verfügbar bleiben.",
   "blockError": "Aktion fehlgeschlagen. Bitte erneut versuchen.",
   "blockConfirm": "Blockierung bestätigen",
+  "blockSuccess": "Benutzer blockiert.",
+  "unblockSuccess": "Benutzer entsperrt.",
   "blockedUsers": "Blockierte Benutzer",
   "noBlockedUsers": "Keine blockierten Benutzer.",
   "unblockUser": "Entsperren",

@@ -74,6 +74,8 @@
   "blockExplanation": "Ocultaréis mutuamente vuestros perfiles y actividad en la sesión. Al desbloquear, las relaciones anteriores pueden reaparecer. Los enlaces públicos pueden seguir disponibles fuera de la sesión.",
   "blockError": "No se ha podido completar la acción. Reintenta.",
   "blockConfirm": "Confirmar bloqueo",
+  "blockSuccess": "Usuario bloqueado.",
+  "unblockSuccess": "Usuario desbloqueado.",
   "blockedUsers": "Usuarios bloqueados",
   "noBlockedUsers": "No tienes usuarios bloqueados.",
   "unblockUser": "Desbloquear",
