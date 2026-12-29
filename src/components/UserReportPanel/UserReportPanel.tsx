@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import { supabase } from '../../lib/supabaseClient';
 import type { ReportOutcome, ReportReason } from '../../lib/reportReasons';
 import { ReportDialog } from './ReportDialog';
@@ -27,8 +28,11 @@ export function UserReportPanel({ reportedUserId, viewerId, commentId }: Readonl
   };
 
   return (
-    <div className="bw-user-report">
-      <button type="button" className="bw-btn bw-btn-ghost" onClick={() => setOpen(true)}>{t(titleKey)}</button>
+    <div className={commentId ? 'bw-comment-report' : 'bw-profile-safety-action'}>
+      <button type="button" className="bw-btn bw-btn-ghost bw-safety-button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <FlagOutlined aria-hidden="true" fontSize="small" />
+        <span>{t(titleKey)}</span>
+      </button>
       <ReportDialog key={`${commentId ?? reportedUserId}:${viewerId}`} open={open} onClose={() => setOpen(false)} titleKey={titleKey} includeDetails onSubmit={submit} />
     </div>
   );

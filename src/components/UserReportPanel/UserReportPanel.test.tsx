@@ -12,7 +12,10 @@ describe('profile reports', () => {
   async function fill() {
     const user = userEvent.setup();
     render(<UserReportPanel viewerId="reporter" reportedUserId="subject" />);
-    await user.click(screen.getByRole('button', { name: 'legal.reportUser' }));
+    const trigger = screen.getByRole('button', { name: 'legal.reportUser' });
+    expect(trigger).toHaveClass('bw-safety-button');
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    await user.click(trigger);
     expect(screen.getByRole('dialog', { name: 'legal.reportUser' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'legal.reportSend' })).toBeDisabled();
     await user.selectOptions(screen.getByLabelText('legal.reportReason'), 'child_safety');

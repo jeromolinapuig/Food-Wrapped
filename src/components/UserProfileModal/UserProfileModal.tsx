@@ -363,10 +363,10 @@ export function UserProfileModal({
               )}
             </div>
             {session && session.user.id !== profile.id && (
-              <>
-              <UserReportPanel key={`${session.user.id}:${profile.id}`} reportedUserId={profile.id} viewerId={session.user.id} />
-              <UserBlockPanel key={`block:${session.user.id}:${profile.id}`} viewerId={session.user.id} targetId={profile.id} label={profile.username ?? profile.display_name} onBlocked={() => { onFollowChange?.(profile.id, false); onClose(); }} />
-              </>
+              <div className="bw-profile-safety-actions bw-profile-safety-actions--center">
+                <UserReportPanel key={`${session.user.id}:${profile.id}`} reportedUserId={profile.id} viewerId={session.user.id} />
+                <UserBlockPanel key={`block:${session.user.id}:${profile.id}`} viewerId={session.user.id} targetId={profile.id} label={profile.username ?? profile.display_name} onBlocked={() => { onFollowChange?.(profile.id, false); onClose(); }} />
+              </div>
             )}
           </div>
         )}

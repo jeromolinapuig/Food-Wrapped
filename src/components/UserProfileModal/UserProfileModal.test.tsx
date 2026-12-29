@@ -84,7 +84,13 @@ describe('UserProfileModal', () => {
       />
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'userProfileModal.follow' }));
+    const report = await screen.findByRole('button', { name: 'legal.reportUser' });
+    const block = screen.getByRole('button', { name: 'legal.blockUser' });
+    const actions = report.closest('.bw-profile-safety-actions');
+    expect(actions).toContainElement(block);
+    expect(report).toHaveClass('bw-safety-button');
+    expect(block).toHaveClass('bw-safety-button');
+    fireEvent.click(screen.getByRole('button', { name: 'userProfileModal.follow' }));
 
     await waitFor(() => {
       expect(onFollowChange).toHaveBeenCalledWith('u2', true);
