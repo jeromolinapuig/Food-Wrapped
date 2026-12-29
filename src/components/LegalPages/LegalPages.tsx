@@ -1,11 +1,10 @@
 import { type ReactNode, useState } from 'react';
-import type { User } from '@supabase/supabase-js';
 import { Browser } from '@capacitor/browser';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabaseClient';
 import { unregisterCurrentPushSubscription } from '../../lib/pushNotifications';
-import { COMMUNITY_TERMS_VERSION, SUPPORT_EMAIL, accountDeletionMailto, hasAcceptedCommunityTerms } from '../../lib/legal';
+import { COMMUNITY_TERMS_VERSION, SUPPORT_EMAIL, accountDeletionMailto } from '../../lib/legal';
 import { isNativeApp, PUBLIC_WEB_ORIGIN } from '../../lib/platform';
 import { AppShell } from '../common/AppShell';
 import { PageHeader } from '../common/PageHeader';
@@ -156,8 +155,8 @@ export function CommunityGuidelinesPage() {
   );
 }
 
-// The acceptance records the version against the authenticated account. It is not an authorization claim.
-export function CommunityConsent({ onAccepted }: Readonly<{ onAccepted: (user: User) => void }>) {
+// The server generates the acceptance timestamp and uses the authenticated ID.
+export function CommunityConsent({ onAccepted }: Readonly<{ onAccepted: () => void }>) {
   const { t } = useTranslation();
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -167,12 +166,11 @@ export function CommunityConsent({ onAccepted }: Readonly<{ onAccepted: (user: U
     setBusy(true);
     setError(false);
     try {
-      const { data, error: saveError } = await supabase.auth.updateUser({ data: {
-        community_terms_version: COMMUNITY_TERMS_VERSION,
-        community_terms_accepted_at: new Date().toISOString(),
-      } });
-      if (saveError || !data.user || !hasAcceptedCommunityTerms(data.user.user_metadata)) throw new Error('Terms not saved');
-      onAccepted(data.user);
+      const { data, error: saveError } = await supabase.rpc('accept_community_terms', {
+        p_version: COMMUNITY_TERMS_VERSION,
+      });
+      if (saveError || data !== true) throw new Error('Terms not saved');
+      onAccepted();
     } catch { setError(true); }
     finally { setBusy(false); }
   };

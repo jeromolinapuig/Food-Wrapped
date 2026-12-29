@@ -40,16 +40,20 @@ export function storageOps(client: NonNullable<Awaited<ReturnType<typeof authent
       if (error) throw error;
     },
     exists: async (bucket: Bucket, name: string): Promise<boolean> => {
-      const { data, error } = await client.storage.from(bucket).exists(name);
-      // The pinned SDK returns a StorageUnknownError even for a missing object.
-      // Only a confirmed HTTP 404 counts as absence; other failures must not
-      // be interpreted as a successful removal.
-      if (error) {
-        const original = 'originalError' in error ? error.originalError as { status?: number } : null;
-        if (data === false && original?.status === 404) return false;
-        throw error;
+      // Storage HEAD may report absence as HTTP 400 or 404 depending on
+      // the gateway. A successful listing of the exact parent folder is
+      // unambiguous: match the entire filename, not a fuzzy search hit.
+      const lastSlash = name.lastIndexOf('/');
+      const prefix = name.slice(0, lastSlash);
+      const filename = name.slice(lastSlash + 1);
+      for (let offset = 0; ; offset += 100) {
+        const { data, error } = await client.storage.from(bucket).list(prefix, {
+          search: filename, limit: 100, offset, sortBy: { column: 'name', order: 'asc' },
+        });
+        if (error || !Array.isArray(data)) throw new Error('Storage listing unavailable');
+        if (data.some(item => item.name === filename)) return true;
+        if (data.length < 100) return false;
       }
-      return data === true;
     },
   };
 }

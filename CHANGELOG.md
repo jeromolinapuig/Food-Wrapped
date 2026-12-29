@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record versioned community consent on the server rather than trusting editable session metadata. Prepared database content-creation restrictions, disabled until compatible clients have been validated and distributed.
+
 - Added private comment reports and an audited moderation queue, with safety reports prioritized and withdrawal verified before closure. Hardened group membership RPCs and temporarily blocked new owner resources only after an administrator starts a verified account erasure. Added a disposable Auth/Storage integration workflow independent of hosted credentials.
 
 - Added reversible user blocking, restrictive database policies and owner-only media writes; restricted persistent native caching to the current account’s images. Added authenticated deletion requests and verified synthetic database erasure without removing shared catalog records. Prepared administrator-only media removal and account deletion Edge Functions; deployment and real Storage/Auth and Android verification remain pending.

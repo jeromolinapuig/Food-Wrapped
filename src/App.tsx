@@ -16,7 +16,7 @@ import { PageHeader } from './components/common/PageHeader';
 import { LockedContent } from './components/common/LoginOverlay';
 import { FeedPlaceholder, GroupsPlaceholder, ProfilePlaceholder } from './components/common/LockedPlaceholders';
 import { getLandingLanguage } from './lib/language';
-import { hasAcceptedCommunityTerms, isPublicLegalPath } from './lib/legal';
+import { isPublicLegalPath } from './lib/legal';
 import { useAnnualWrappedYear } from './constants/featureFlags';
 import './styles/shared.css';
 
@@ -129,7 +129,23 @@ function App() {
     location.pathname === '/reset-password' ||
     location.pathname === '/setup-username';
   const isLegalRoute = isPublicLegalPath(location.pathname);
-  const requiresConsent = Boolean(session && !hasAcceptedCommunityTerms(session.user.user_metadata));
+  const consentUserId = session?.user.id;
+  const [consentStatus, setConsentStatus] = useState<{ userId: string; accepted: boolean } | null>(null);
+  useEffect(() => {
+    if (!consentUserId) return;
+    let active = true;
+    const check = async () => {
+      try {
+        const { data, error } = await supabase.rpc('has_accepted_community_terms');
+        if (active) setConsentStatus({ userId: consentUserId, accepted: !error && data === true });
+      } catch {
+        if (active) setConsentStatus({ userId: consentUserId, accepted: false });
+      }
+    };
+    void check();
+    return () => { active = false; };
+  }, [consentUserId]);
+  const requiresConsent = Boolean(session && consentStatus && consentStatus.userId === consentUserId && !consentStatus.accepted);
   const wrappedYear = useAnnualWrappedYear();
   const isFullScreenRoute = wrappedYear !== null && Boolean(session) && /^\/wrapped\/?$/i.test(location.pathname);
 
@@ -385,10 +401,11 @@ function App() {
 
   // Check authenticated users before mounting pages with publishing or profile editing controls.
   // Recovery and public data-rights resources remain accessible without acceptance.
+  if (session && location.pathname !== '/reset-password' && consentStatus?.userId !== session.user.id) return <StartupLogo />;
   if (requiresConsent && session && location.pathname !== '/reset-password') return (
     <Suspense fallback={<StartupLogo />}>
-      <CommunityConsent key={session.user.id} onAccepted={(user) =>
-        setSession(current => current?.user.id === user.id ? { ...current, user } : current)
+      <CommunityConsent key={session.user.id} onAccepted={() =>
+        setConsentStatus({ userId: session.user.id, accepted: true })
       } />
     </Suspense>
   );

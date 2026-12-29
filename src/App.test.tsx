@@ -25,6 +25,7 @@ type MockSupabase = {
     onAuthStateChange: ReturnType<typeof vi.fn>;
   };
   from: ReturnType<typeof vi.fn>;
+  rpc: ReturnType<typeof vi.fn>;
 };
 
 const { supabaseMock } = vi.hoisted(() => ({
@@ -36,6 +37,7 @@ const { supabaseMock } = vi.hoisted(() => ({
       onAuthStateChange: vi.fn(),
     },
     from: vi.fn(),
+    rpc: vi.fn(),
   } satisfies MockSupabase,
 }));
 
@@ -125,6 +127,7 @@ beforeEach(() => {
   supabaseMock.auth.onAuthStateChange.mockReturnValue({
     data: { subscription: { unsubscribe: vi.fn() } },
   });
+  supabaseMock.rpc.mockResolvedValue({ data: true, error: null });
   mockProfileQuery();
 });
 
@@ -166,7 +169,7 @@ describe('App functional flows', () => {
     const user = userEvent.setup();
     const account = { id: 'user-1', email: 'user@example.com', user_metadata: {}, app_metadata: {} };
     supabaseMock.auth.getSession.mockResolvedValue({ data: { session: { user: account } } });
-    supabaseMock.auth.updateUser.mockResolvedValue({ data: { user: { ...account, user_metadata: acceptedTerms } }, error: null });
+    supabaseMock.rpc.mockImplementation(async (name: string) => ({ data: name === 'accept_community_terms', error: null }));
     renderAppAt('/feed');
     expect(await screen.findByRole('heading', { name: 'legal.consentTitle' })).toBeVisible();
     expect(screen.queryByText('feed-page')).not.toBeInTheDocument();
@@ -174,15 +177,21 @@ describe('App functional flows', () => {
     expect(accept).toBeDisabled();
     await user.click(screen.getByRole('checkbox', { name: 'legal.consentLabel' }));
     await user.click(accept);
-    expect(supabaseMock.auth.updateUser).toHaveBeenCalledWith({ data: {
-      community_terms_version: COMMUNITY_TERMS_VERSION,
-      community_terms_accepted_at: expect.any(String),
-    } });
+    expect(supabaseMock.rpc).toHaveBeenCalledWith('accept_community_terms', { p_version: COMMUNITY_TERMS_VERSION });
     expect(await screen.findByText('feed-page')).toBeInTheDocument();
+  });
+
+  it('does not substitute editable metadata for a server acceptance record', async () => {
+    supabaseMock.auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: acceptedTerms, app_metadata: {} } } } });
+    supabaseMock.rpc.mockResolvedValue({ data: false, error: null });
+    renderAppAt('/feed');
+    expect(await screen.findByRole('heading', { name: 'legal.consentTitle' })).toBeVisible();
+    expect(screen.queryByText('feed-page')).not.toBeInTheDocument();
   });
 
   it('does not prevent an unconsented account from accessing deletion', async () => {
     supabaseMock.auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: {}, app_metadata: {} } } } });
+    supabaseMock.rpc.mockResolvedValue({ data: false, error: null });
     renderAppAt('/delete-account');
     expect(await screen.findByRole('heading', { name: 'legal.deleteTitle' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'legal.consentTitle' })).not.toBeInTheDocument();

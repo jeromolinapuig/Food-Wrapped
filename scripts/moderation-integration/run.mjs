@@ -27,6 +27,12 @@ const create = async (label,admin=false) => {
   return {id,client,email,password};
 };
 const admin=await create('moderator',true), owner=await create('owner'), other=await create('viewer');
+assert.equal(check(await owner.client.rpc('has_accepted_community_terms'),'initial terms'),false);
+assert.equal(check(await owner.client.rpc('accept_community_terms',{p_version:'not-current'}),'invalid terms version'),false);
+assert.equal(check(await owner.client.rpc('accept_community_terms',{p_version:'1'}),'record terms'),true);
+assert.equal(check(await owner.client.rpc('has_accepted_community_terms'),'recorded terms'),true);
+assert.equal(check(await other.client.rpc('has_accepted_community_terms'),'other user terms'),false);
+console.log('PASS versioned consent and isolation via actual Auth session');
 const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=','base64'); // generated 1px test image
 const upload=async(account,bucket,filename)=>{
   const path=account.id+'/'+filename;
