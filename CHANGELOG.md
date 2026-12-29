@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed signed Android release builds on GitHub runners where Android SDK command-line tools are missing from PATH. The workflow locates or installs the SDK before signing.
+
 ## 1.16.3
 
 - Added signed Android App Bundle builds for Google Play, with version consistency checks, automated tests and release artifacts. Version tags can trigger Google Play uploads once publishing is explicitly enabled and production credentials are configured. Debug APKs and web deployments remain independent.
