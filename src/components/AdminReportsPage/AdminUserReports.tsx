@@ -25,11 +25,17 @@ export function AdminUserReports() {
     setLoading(true);
     setError(false);
     try {
-      const { data, error: loadError } = await supabase.from('user_reports')
+      const pendingReports = () => supabase.from('user_reports')
         .select('id, reported_user_id, reporter_id, reason, details, created_at')
-        .eq('status', 'pending').order('created_at', { ascending: true }).limit(50);
-      if (loadError) throw loadError;
-      setReports((data ?? []) as UserReport[]);
+        .eq('status', 'pending');
+      // Query safety reports independently so they cannot be pushed out of the
+      // review queue by the general report limit. Keep the oldest first.
+      const [safety, general] = await Promise.all([
+        pendingReports().eq('reason', 'child_safety').order('created_at', { ascending: true }).limit(50),
+        pendingReports().neq('reason', 'child_safety').order('created_at', { ascending: true }).limit(50),
+      ]);
+      if (safety.error || general.error) throw safety.error || general.error;
+      setReports([...(safety.data ?? []), ...(general.data ?? [])] as UserReport[]);
     } catch { setError(true); }
     finally { setLoading(false); }
   }, []);
@@ -61,6 +67,7 @@ export function AdminUserReports() {
       {!loading && reports.map(report => (
         <article className="bw-card" key={report.id} style={{ marginTop: 8, padding: 10, overflowWrap: 'anywhere' }}>
           <strong>{t(`legal.reportReason.${report.reason}`)}</strong>
+          {report.reason === 'child_safety' && <p className="bw-helper">{t('legal.childReportText')}</p>}
           <p className="bw-helper">{new Date(report.created_at).toLocaleString()}</p>
           <p>{t('legal.adminReportedUser')}: {report.reported_user_id}</p>
           <p>{t('legal.adminReporter')}: {report.reporter_id}</p>

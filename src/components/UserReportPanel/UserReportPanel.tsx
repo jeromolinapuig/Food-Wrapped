@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabaseClient';
 import { LoadingSpinner } from '../common/LoadingSpinner';
+import { SUPPORT_EMAIL } from '../../lib/legal';
 import './UserReportPanel.css';
 
 const REASONS = ['harassment', 'spam', 'illegal', 'child_safety', 'other'] as const;
@@ -46,7 +47,15 @@ export function UserReportPanel({ reportedUserId, viewerId }: Readonly<{ reporte
   return (
     <div className="bw-user-report">
       {status === 'success' || status === 'duplicate' ? (
-        <p role="status">{t(`legal.reportUserStatus.${status}`)}</p>
+        <div>
+          <p role="status">{t(`legal.reportUserStatus.${status}`)}</p>
+          {status === 'duplicate' && reason === 'child_safety' && (
+            <p className="bw-helper">{t('legal.childReportText')} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+          )}
+          <button type="button" className="bw-btn bw-btn-ghost" onClick={() => {
+            setStatus(null); setReason(''); setDetails(''); setOpen(true);
+          }}>{t('legal.reportUser')}</button>
+        </div>
       ) : !open ? (
         <button type="button" className="bw-btn bw-btn-ghost" onClick={() => setOpen(true)}>
           {t('legal.reportUser')}
@@ -61,6 +70,9 @@ export function UserReportPanel({ reportedUserId, viewerId }: Readonly<{ reporte
               {REASONS.map(value => <option key={value} value={value}>{t(`legal.reportReason.${value}`)}</option>)}
             </select>
           </div>
+          {reason === 'child_safety' && (
+            <p className="bw-helper">{t('legal.childReportText')} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+          )}
           <div className="bw-field">
             <label htmlFor={`${id}-details`} className="bw-label">{t('legal.reportDetails')}</label>
             <textarea id={`${id}-details`} className="bw-textarea" value={details} onChange={(event) => setDetails(event.target.value)} maxLength={500} disabled={busy} rows={3} />

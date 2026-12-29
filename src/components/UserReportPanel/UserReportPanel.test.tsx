@@ -15,6 +15,8 @@ describe('profile reports', () => {
     await user.click(screen.getByRole('button', { name: 'legal.reportUser' }));
     expect(screen.getByRole('button', { name: 'legal.reportSend' })).toBeDisabled();
     await user.selectOptions(screen.getByLabelText('legal.reportReason'), 'child_safety');
+    expect(screen.getByText('legal.childReportText', { exact: false })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'burgerwrapped@gmail.com' })).toHaveAttribute('href', 'mailto:burgerwrapped@gmail.com');
     await user.type(screen.getByLabelText('legal.reportDetails'), 'Please review this profile.');
     return user;
   }
@@ -32,6 +34,7 @@ describe('profile reports', () => {
     const user = await fill();
     await user.click(screen.getByRole('button', { name: 'legal.reportSend' }));
     expect(await screen.findByRole('status')).toHaveTextContent('legal.reportUserStatus.duplicate');
+    expect(screen.getByRole('link', { name: 'burgerwrapped@gmail.com' })).toBeVisible();
   });
 
   it('retains the report on failure for retry', async () => {
@@ -42,6 +45,22 @@ describe('profile reports', () => {
     expect(screen.getByLabelText('legal.reportDetails')).toHaveValue('Please review this profile.');
     await user.click(screen.getByRole('button', { name: 'legal.reportSend' }));
     expect(await screen.findByRole('status')).toHaveTextContent('legal.reportUserStatus.success');
+  });
+
+  it('allows reporting a different concern without remounting the profile', async () => {
+    insert.mockResolvedValue({ error: null });
+    const user = userEvent.setup();
+    render(<UserReportPanel viewerId="reporter" reportedUserId="subject" />);
+    await user.click(screen.getByRole('button', { name: 'legal.reportUser' }));
+    await user.selectOptions(screen.getByLabelText('legal.reportReason'), 'spam');
+    await user.click(screen.getByRole('button', { name: 'legal.reportSend' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportUserStatus.success');
+    await user.click(screen.getByRole('button', { name: 'legal.reportUser' }));
+    await user.selectOptions(screen.getByLabelText('legal.reportReason'), 'child_safety');
+    await user.click(screen.getByRole('button', { name: 'legal.reportSend' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportUserStatus.success');
+    expect(insert).toHaveBeenNthCalledWith(1, { reported_user_id: 'subject', reason: 'spam', details: null });
+    expect(insert).toHaveBeenNthCalledWith(2, { reported_user_id: 'subject', reason: 'child_safety', details: null });
   });
 
   it('does not present a self-report action', () => {

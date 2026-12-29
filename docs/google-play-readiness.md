@@ -36,7 +36,13 @@ URLs previstas tras desplegar la web: https://burger-wrapped.es/delete-account y
 
 ## Moderación
 
-Revisar regularmente la cola de publicaciones y de usuarios, con prioridad para seguridad infantil. Designar responsable y punto de contacto activo. Revisar el caso sin descargar ni reproducir material presuntamente ilegal, restringir o retirar la infracción, escalar a las autoridades competentes cuando corresponda y conservar únicamente el registro de actuación necesario conforme a la normativa aplicable. Validar que el sistema de retirada de publicaciones y cuentas funciona realmente, no solo cambia el estado de la denuncia. Antes de lanzar, añadir y verificar las protecciones faltantes y definir el procedimiento de actuación. Si la publicación contempla menores, revisar adicionalmente las políticas correspondientes.
+Las denuncias de perfil por seguridad infantil se consultan por separado y aparecen antes de la cola general. El formulario muestra instrucciones para enviar enlaces o referencias, sin adjuntar material, y ofrece el buzón de seguridad si hay duplicados o errores. La migración de seguimiento `20261229000100_prioritize_child_safety_reports.sql` permite una denuncia de seguridad infantil aunque exista una denuncia pendiente por otro motivo. Ambas migraciones deben auditarse y probarse en staging antes de activar el flujo.
+
+**Protocolo previo a certificación:** el titular debe confirmar el contacto y supervisar regularmente la cola y el buzón. Priorizar avisos de seguridad infantil; registrar sólo el identificador de incidencia y las acciones necesarias. No descargar ni reenviar contenido presuntamente ilegal. Restringir acceso y retirar contenido confirmado con los procedimientos autorizados; solicitar apoyo de las autoridades competentes en los casos exigidos por la normativa, y documentar esa comunicación de forma segura. No cerrar una denuncia como resuelta sólo por cambiar su estado. Validar que la retirada efectiva incluye las fotos públicas y privadas y los accesos directos. El titular debe confirmar el procedimiento y la autoridad correspondiente según su jurisdicción antes de certificar.
+
+**Prueba de aceptación obligatoria (datos sintéticos):** crear denuncias de prueba de perfil con dos motivos distintos para la misma pareja, comprobar que la de seguridad infantil puede enviarse y aparece primero, que el usuario no puede leer ni resolver denuncias propias o ajenas, y que sólo el moderador autorizado puede actuar. Verificar también el flujo de denuncias de publicaciones y comentarios, la retirada efectiva y el bloqueo de usuarios. No usar materiales reales para las pruebas.
+
+Si la publicación contempla menores, revisar adicionalmente las políticas correspondientes.
 
 ## Inventario provisional para Data safety / ficha
 

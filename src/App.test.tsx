@@ -153,6 +153,15 @@ describe('App functional flows', () => {
     expect(screen.queryByText('auth-screen')).not.toBeInTheDocument();
   });
 
+  it('exposes child safety standards even without a session or completed authentication', async () => {
+    supabaseMock.auth.getSession.mockImplementation(() => new Promise(() => {}));
+    renderAppAt('/community-guidelines');
+    expect(await screen.findByRole('heading', { name: 'legal.guidelinesTitle' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'legal.childSafetyTitle' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'burgerwrapped@gmail.com' })).toHaveAttribute('href', 'mailto:burgerwrapped@gmail.com');
+    expect(screen.queryByText('auth-screen')).not.toBeInTheDocument();
+  });
+
   it('blocks authenticated publishing pages until the current terms are explicitly accepted', async () => {
     const user = userEvent.setup();
     const account = { id: 'user-1', email: 'user@example.com', user_metadata: {}, app_metadata: {} };
