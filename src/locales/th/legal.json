@@ -100,5 +100,11 @@
   "deleteRequestConfirm": "ฉันยืนยันว่าต้องการลบบัญชีและข้อมูลที่เกี่ยวข้องอย่างถาวร",
   "deleteRequestButton": "ขอลบบัญชี",
   "deleteRequestError": "ไม่สามารถบันทึกคำขอได้ ลองใหม่หรือใช้อีเมล",
-  "deleteRequestSent": "บันทึกคำขอแล้ว เราจะตรวจสอบคำขอของคุณ"
+  "deleteRequestSent": "บันทึกคำขอแล้ว เราจะตรวจสอบคำขอของคุณ",
+  "reportComment": "รายงานความคิดเห็น",
+  "adminCommentReports": "รายงานความคิดเห็น",
+  "reviewComment": "ตรวจสอบความคิดเห็น",
+  "commentNoLongerAvailable": "ความคิดเห็นนี้ไม่พร้อมใช้งานแล้ว",
+  "removeCommentConfirm": "ความคิดเห็นจะถูกนำออกและบันทึกผลการดำเนินการ",
+  "removeCommentAction": "นำความคิดเห็นออก"
 }

@@ -1,3 +1,4 @@
+import { AdminCommentReports } from './AdminCommentReports';
 import { AdminAccountDeletionRequests } from './AdminAccountDeletionRequests';
 import { AdminMediaRemoveButton } from './AdminMediaRemoveButton';
 import { AdminUserReports } from './AdminUserReports';
@@ -128,6 +129,7 @@ export function AdminReportsPage({ session }: Readonly<AdminReportsPageProps>) {
             </div>
           )}
         </section>
+        <AdminCommentReports />
         <AdminUserReports />
         <AdminAccountDeletionRequests />
       </main>

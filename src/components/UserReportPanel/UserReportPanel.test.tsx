@@ -68,3 +68,16 @@ describe('profile reports', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });
+
+describe('comment reports',()=>{
+  it('submits the comment identifier rather than an arbitrary reported user',async()=>{
+    insert.mockResolvedValue({error:null});
+    const user=userEvent.setup();
+    render(<UserReportPanel viewerId="reporter" reportedUserId="author" commentId="comment-id" />);
+    await user.click(screen.getByRole('button',{name:'legal.reportComment'}));
+    await user.selectOptions(screen.getByLabelText('legal.reportReason'),'child_safety');
+    await user.click(screen.getByRole('button',{name:'legal.reportSend'}));
+    expect(insert).toHaveBeenCalledWith({comment_id:'comment-id',reason:'child_safety',details:null});
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportUserStatus.success');
+  });
+});

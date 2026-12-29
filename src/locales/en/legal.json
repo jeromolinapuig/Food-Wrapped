@@ -100,5 +100,11 @@
   "deleteRequestConfirm": "I confirm that I request permanent deletion of my account and associated data.",
   "deleteRequestButton": "Request deletion",
   "deleteRequestError": "Could not register the request. Retry or use email.",
-  "deleteRequestSent": "Request registered. We will review your request."
+  "deleteRequestSent": "Request registered. We will review your request.",
+  "reportComment": "Report comment",
+  "adminCommentReports": "Comment reports",
+  "reviewComment": "Review comment",
+  "commentNoLongerAvailable": "The comment is no longer available.",
+  "removeCommentConfirm": "The comment will be removed and the resolution recorded.",
+  "removeCommentAction": "Remove comment"
 }

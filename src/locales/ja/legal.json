@@ -100,5 +100,11 @@
   "deleteRequestConfirm": "アカウントと関連データの完全な削除を申請します。",
   "deleteRequestButton": "削除を申請",
   "deleteRequestError": "申請を登録できませんでした。再試行するかメールを使用してください。",
-  "deleteRequestSent": "申請を受け付けました。内容を確認します。"
+  "deleteRequestSent": "申請を受け付けました。内容を確認します。",
+  "reportComment": "コメントを通報",
+  "adminCommentReports": "コメントの通報",
+  "reviewComment": "コメントを確認",
+  "commentNoLongerAvailable": "コメントは利用できなくなりました。",
+  "removeCommentConfirm": "コメントを削除し、対応結果を記録します。",
+  "removeCommentAction": "コメントを削除"
 }

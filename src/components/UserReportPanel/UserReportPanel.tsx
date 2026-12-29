@@ -8,7 +8,11 @@ import './UserReportPanel.css';
 const REASONS = ['harassment', 'spam', 'illegal', 'child_safety', 'other'] as const;
 type Reason = typeof REASONS[number];
 
-export function UserReportPanel({ reportedUserId, viewerId }: Readonly<{ reportedUserId: string; viewerId: string }>) {
+type ReportTarget = { reportedUserId: string; commentId?: never } | { commentId: string; reportedUserId: string };
+type ReportProps = ReportTarget & { viewerId: string };
+
+export function UserReportPanel({ reportedUserId, viewerId, commentId }: Readonly<ReportProps>) {
+  const titleKey = commentId ? 'legal.reportComment' : 'legal.reportUser';
   const { t } = useTranslation();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -24,8 +28,8 @@ export function UserReportPanel({ reportedUserId, viewerId }: Readonly<{ reporte
     setStatus(null);
     try {
       // The reporter identity is derived from auth.uid() in the database, not the client.
-      const { error } = await supabase.from('user_reports').insert({
-        reported_user_id: reportedUserId,
+      const { error } = await supabase.from(commentId ? 'comment_reports' : 'user_reports').insert({
+        ...(commentId ? { comment_id: commentId } : { reported_user_id: reportedUserId }),
         reason,
         details: details.trim() || null,
       });
@@ -54,15 +58,15 @@ export function UserReportPanel({ reportedUserId, viewerId }: Readonly<{ reporte
           )}
           <button type="button" className="bw-btn bw-btn-ghost" onClick={() => {
             setStatus(null); setReason(''); setDetails(''); setOpen(true);
-          }}>{t('legal.reportUser')}</button>
+          }}>{t(titleKey)}</button>
         </div>
       ) : !open ? (
         <button type="button" className="bw-btn bw-btn-ghost" onClick={() => setOpen(true)}>
-          {t('legal.reportUser')}
+          {t(titleKey)}
         </button>
       ) : (
         <form className="bw-user-report-form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-          <h3>{t('legal.reportUser')}</h3>
+          <h3>{t(titleKey)}</h3>
           <div className="bw-field">
             <label htmlFor={`${id}-reason`} className="bw-label">{t('legal.reportReason')}</label>
             <select id={`${id}-reason`} className="bw-input" value={reason} onChange={(event) => setReason(event.target.value as Reason | '')} disabled={busy} required>

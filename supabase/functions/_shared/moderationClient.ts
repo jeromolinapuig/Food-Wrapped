@@ -20,7 +20,7 @@ export async function authenticateAdmin(request: Request) {
   if (auth.error || !actor) return null;
   const { data, error } = await client.from('profiles').select('is_admin').eq('id', actor).single();
   if (error || data?.is_admin !== true) return null;
-  return { client, actor, origin: url };
+  return { client, actor, origin: Deno.env.get('BW_PUBLIC_STORAGE_ORIGIN') ?? url };
 }
 
 export function storageOps(client: NonNullable<Awaited<ReturnType<typeof authenticateAdmin>>>['client']) {

@@ -8,8 +8,8 @@ Deno.serve(async (request) => {
   if (early) return early;
   const auth = await authenticateAdmin(request);
   if (!auth) return respond({ error: 'Administrator access required' }, 403);
-  // Enable only after end-to-end testing and a database guard against
-  // concurrent creation of shared resources during account erasure.
+  // Enable only after end-to-end testing. The database claim below
+  // prevents concurrent creation of owned groups and Storage resources.
   if (Deno.env.get('ENABLE_VERIFIED_ACCOUNT_DELETION') !== 'true')
     return respond({ error: 'Manual account review required; automatic erasure not enabled' }, 409);
   const { client, actor } = auth;
@@ -18,15 +18,14 @@ Deno.serve(async (request) => {
     if (!uuid(body?.userId) || body.confirm !== 'VERIFIED_ACCOUNT_DELETION' || body.userId === actor)
       return respond({ error: 'Verified deletion confirmation required' }, 400);
     const target = body.userId;
-    const { data: pending, error: requestError } = await client.from('account_deletion_requests')
-      .select('user_id').eq('user_id', target).maybeSingle();
-    if (requestError || !pending) return respond({ error: 'No verified account request' }, 409);
-    const { data: profile, error: profileError } = await client.from('profiles').select('is_admin').eq('id', target).single();
-    if (profileError || !profile || profile.is_admin) return respond({ error: 'Administrator account requires manual processing' }, 409);
-    const { count: ownedGroups, error: groupsError } = await client.from('groups').select('id', { count: 'exact', head: true }).eq('owner_id', target);
-    if (groupsError || ownedGroups !== 0) return respond({ error: 'Resolve owned groups manually before deletion' }, 409);
-    const { count: campaigns, error: campaignsError } = await client.from('admin_notification_campaigns').select('id', { count: 'exact', head: true }).eq('created_by', target);
-    if (campaignsError || campaigns !== 0) return respond({ error: 'Account requires manual processing' }, 409);
+    // Atomic database claim serializes shared-resource creation/transfer
+    // and owner Storage uploads. Retrying an incomplete claim is safe;
+    // a request alone never starts a lock.
+    const { data: claimed, error: claimError } = await client.rpc('begin_account_erasure', {
+      p_user: target, p_actor: actor,
+    });
+    if (claimError || claimed !== true)
+      return respond({ error: 'Request requires manual review (identity, privileges or owned resources)' }, 409);
 
     const ops = storageOps(client);
     const objects = await ops.inventory(target);

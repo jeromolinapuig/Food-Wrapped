@@ -100,5 +100,11 @@
   "deleteRequestConfirm": "Je confirme demander la suppression définitive de mon compte et des données associées.",
   "deleteRequestButton": "Demander la suppression",
   "deleteRequestError": "Demande non enregistrée. Réessayez ou utilisez le courriel.",
-  "deleteRequestSent": "Demande enregistrée. Nous allons l’examiner."
+  "deleteRequestSent": "Demande enregistrée. Nous allons l’examiner.",
+  "reportComment": "Signaler un commentaire",
+  "adminCommentReports": "Signalements de commentaires",
+  "reviewComment": "Examiner le commentaire",
+  "commentNoLongerAvailable": "Le commentaire n’est plus disponible.",
+  "removeCommentConfirm": "Le commentaire sera retiré et la résolution enregistrée.",
+  "removeCommentAction": "Retirer le commentaire"
 }

@@ -100,5 +100,11 @@
   "deleteRequestConfirm": "Ich beantrage die endgültige Löschung meines Kontos und zugehöriger Daten.",
   "deleteRequestButton": "Löschung beantragen",
   "deleteRequestError": "Anfrage konnte nicht gespeichert werden. Erneut versuchen oder E-Mail nutzen.",
-  "deleteRequestSent": "Anfrage gespeichert. Wir werden sie prüfen."
+  "deleteRequestSent": "Anfrage gespeichert. Wir werden sie prüfen.",
+  "reportComment": "Kommentar melden",
+  "adminCommentReports": "Kommentarmeldungen",
+  "reviewComment": "Kommentar prüfen",
+  "commentNoLongerAvailable": "Der Kommentar ist nicht mehr verfügbar.",
+  "removeCommentConfirm": "Der Kommentar wird entfernt und die Entscheidung dokumentiert.",
+  "removeCommentAction": "Kommentar entfernen"
 }

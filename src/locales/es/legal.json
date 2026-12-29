@@ -100,5 +100,11 @@
   "deleteRequestConfirm": "Confirmo que solicito la eliminación permanente de mi cuenta y datos asociados.",
   "deleteRequestButton": "Solicitar eliminación",
   "deleteRequestError": "No se pudo registrar la solicitud. Reintenta o usa el correo.",
-  "deleteRequestSent": "Solicitud registrada. Revisaremos tu solicitud."
+  "deleteRequestSent": "Solicitud registrada. Revisaremos tu solicitud.",
+  "reportComment": "Denunciar comentario",
+  "adminCommentReports": "Denuncias de comentarios",
+  "reviewComment": "Revisar comentario",
+  "commentNoLongerAvailable": "El comentario ya no está disponible.",
+  "removeCommentConfirm": "Se retirará el comentario y quedará registrada la resolución.",
+  "removeCommentAction": "Retirar comentario"
 }
