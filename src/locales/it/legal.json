@@ -77,6 +77,8 @@
   "blockSuccess": "Utente bloccato.",
   "unblockSuccess": "Utente sbloccato.",
   "blockedUsers": "Utenti bloccati",
+  "blockedUsersDescription": "Gestisci gli utenti che hai bloccato.",
+  "blockedUnknownUser": "Utente senza nome",
   "noBlockedUsers": "Nessun utente bloccato.",
   "unblockUser": "Sblocca",
   "removeEntryMedia": "Rimuovi post e file",

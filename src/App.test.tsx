@@ -57,6 +57,7 @@ vi.mock('./components/GroupsPage/GroupsPage', () => ({ GroupsPage: () => <div>gr
 vi.mock('./components/GroupPage/GroupPage', () => ({ GroupPage: () => <div>group-page</div> }));
 vi.mock('./components/LandingPage/LandingPage', () => ({ LandingPage: () => <div>landing-page</div> }));
 vi.mock('./components/ProfilePage/ProfilePage', () => ({ ProfilePage: () => <div>profile-page</div> }));
+vi.mock('./components/BlockedUsersPage/BlockedUsersPage', () => ({ BlockedUsersPage: ({ viewerId }: { viewerId: string }) => <div>blocked-users-page:{viewerId}</div> }));
 vi.mock('./components/PrivacyPage/PrivacyPage', () => ({ PrivacyPage: () => <div>privacy-page</div> }));
 vi.mock('./components/UserDashboardPage/UserDashboardPage', () => ({ UserDashboardPage: () => <div>user-dashboard-page</div> }));
 vi.mock('./components/AdminReportsPage/AdminReportsPage', () => ({ AdminReportsPage: () => <div>admin-reports-page</div> }));
@@ -135,6 +136,23 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe('App functional flows', () => {
+  it('opens the blocked users page for the signed-in user and preserves it when refreshing blocks', async () => {
+    supabaseMock.auth.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: acceptedTerms, app_metadata: {} } } },
+    });
+    renderAppAt('/profile/blocked-users');
+    expect(await screen.findByText('blocked-users-page:user-1')).toBeVisible();
+    act(() => notifyUserBlocksChanged('unblocked'));
+    expect(await screen.findByText('blocked-users-page:user-1')).toBeVisible();
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.unblockSuccess');
+  });
+
+  it('does not expose the blocked users page to guests', async () => {
+    renderAppAt('/profile/blocked-users');
+    expect(await screen.findByText('locked-content')).toBeVisible();
+    expect(screen.queryByText(/blocked-users-page:/)).not.toBeInTheDocument();
+  });
+
   it('keeps the confirmation visible after refreshing the social routes', async () => {
     supabaseMock.auth.getSession.mockResolvedValue({
       data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: acceptedTerms, app_metadata: {} } } },

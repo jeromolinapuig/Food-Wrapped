@@ -1,0 +1,97 @@
+.bw-blocked-users {
+  max-width: 640px;
+  margin-inline: auto;
+  display: grid;
+  gap: 12px;
+}
+
+.bw-blocked-users-list {
+  list-style: none;
+  padding: 4px 16px;
+  margin: 0;
+}
+
+.bw-blocked-user-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 0;
+}
+
+.bw-blocked-user-row + .bw-blocked-user-row {
+  border-top: 1px solid color-mix(in srgb, var(--bw-text) 9%, transparent);
+}
+
+.bw-blocked-user-avatar {
+  flex: 0 0 40px;
+  display: inline-flex;
+}
+
+.bw-blocked-user-avatar .bw-avatar {
+  background: var(--bw-accent-soft);
+}
+
+.bw-blocked-user-name {
+  flex: 1 1 76px;
+  min-width: 0;
+  color: var(--bw-text);
+  font-size: .95rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.bw-blocked-user-unblock.bw-btn {
+  flex: 0 0 auto;
+  max-width: 100%;
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding-inline: 14px;
+  color: var(--bw-text);
+  border: 1px solid var(--bw-accent-soft);
+}
+
+.bw-blocked-user-unblock:not(:disabled):hover {
+  background: var(--bw-accent-soft);
+  border-color: var(--bw-accent);
+}
+
+.bw-blocked-user-unblock:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 3px;
+}
+
+.bw-blocked-user-unblock:disabled {
+  opacity: .7;
+  cursor: not-allowed;
+}
+
+.bw-blocked-users-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 36px 20px;
+  text-align: center;
+}
+
+.bw-blocked-users-state p {
+  margin: 0;
+  font-size: .95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bw-blocked-users-empty-icon {
+  display: grid;
+  place-items: center;
+  background: var(--bw-accent-soft);
+  color: var(--bw-text);
+  width: 56px;
+  height: 56px;
+  border-radius: 20px;
+}
+
+.bw-blocked-users-empty-icon svg {
+  font-size: 28px;
+}

@@ -7,8 +7,6 @@ import { LoadingSpinner } from '../common/LoadingSpinner';
 import { notifyUserBlocksChanged } from '../../lib/userBlockEvents';
 import '../UserReportPanel/UserReportPanel.css';
 
-type BlockedUser = { blocked_user_id: string; label: string | null };
-
 export function UserBlockPanel({ viewerId, targetId, label, onBlocked }: Readonly<{
   viewerId: string; targetId: string; label?: string | null; onBlocked: () => void;
 }>) {
@@ -68,50 +66,4 @@ export function UserBlockPanel({ viewerId, targetId, label, onBlocked }: Readonl
       </div>
     </Dialog>
   </div>;
-}
-
-export function BlockedUsers({ viewerId }: Readonly<{ viewerId: string }>) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<BlockedUser[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const load = async () => {
-    setOpen(true); setBusy(true); setError(false);
-    try {
-      const result = await supabase.from('user_blocks').select('blocked_user_id,label')
-        .eq('blocker_id', viewerId).order('created_at', { ascending: false });
-      if (result.error) throw result.error;
-      setItems((result.data ?? []) as BlockedUser[]);
-    } catch { setError(true); }
-    finally { setBusy(false); }
-  };
-  const unblock = async (target: string) => {
-    if (busy) return;
-    setBusy(true); setError(false);
-    try {
-      const result = await supabase.from('user_blocks').delete()
-        .eq('blocker_id', viewerId).eq('blocked_user_id', target).select('blocked_user_id').maybeSingle();
-      if (result.error || !result.data) throw new Error('Unblock not confirmed');
-      setItems(current => current.filter(item => item.blocked_user_id !== target));
-      notifyUserBlocksChanged('unblocked');
-    } catch { setError(true); }
-    finally { setBusy(false); }
-  };
-  return <section className="bw-card">
-    <button type="button" className="bw-btn bw-btn-ghost" aria-expanded={open} disabled={busy}
-      onClick={() => open ? setOpen(false) : void load()}>{t('legal.blockedUsers')}</button>
-    {open && <>
-      {busy && <LoadingSpinner inline />}
-      {error && <p role="alert">{t('legal.blockError')}</p>}
-      {!busy && !error && !items.length && <p className="bw-helper">{t('legal.noBlockedUsers')}</p>}
-      {items.map(item => <article key={item.blocked_user_id} className="bw-card" style={{ marginTop: 8, overflowWrap: 'anywhere' }}>
-        <p>{item.label || item.blocked_user_id}</p>
-        <button type="button" className="bw-btn bw-btn-ghost" disabled={busy} onClick={() => void unblock(item.blocked_user_id)}>
-          {t('legal.unblockUser')}
-        </button>
-      </article>)}
-      <button type="button" className="bw-btn bw-btn-ghost" disabled={busy} onClick={() => void load()}>{t('legal.adminRefresh')}</button>
-    </>}
-  </section>;
 }

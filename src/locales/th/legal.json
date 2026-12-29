@@ -77,6 +77,8 @@
   "blockSuccess": "บล็อกผู้ใช้แล้ว",
   "unblockSuccess": "เลิกบล็อกผู้ใช้แล้ว",
   "blockedUsers": "ผู้ใช้ที่ถูกบล็อก",
+  "blockedUsersDescription": "จัดการผู้ใช้ที่คุณบล็อกไว้",
+  "blockedUnknownUser": "ผู้ใช้ไม่มีชื่อ",
   "noBlockedUsers": "ไม่มีผู้ใช้ที่ถูกบล็อก",
   "unblockUser": "เลิกบล็อก",
   "removeEntryMedia": "นำโพสต์และไฟล์ออก",

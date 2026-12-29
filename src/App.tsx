@@ -30,6 +30,7 @@ const GlobalRankingPage = lazy(() => import('./components/GlobalRankingPage/Glob
 const GroupsPage = lazy(() => import('./components/GroupsPage/GroupsPage').then(m => ({ default: m.GroupsPage })));
 const GroupPage = lazy(() => import('./components/GroupPage/GroupPage').then(m => ({ default: m.GroupPage })));
 const ProfilePage = lazy(() => import('./components/ProfilePage/ProfilePage').then(m => ({ default: m.ProfilePage })));
+const BlockedUsersPage = lazy(() => import('./components/BlockedUsersPage/BlockedUsersPage').then(m => ({ default: m.BlockedUsersPage })));
 const PrivacyPage = lazy(() => import('./components/PrivacyPage/PrivacyPage').then(m => ({ default: m.PrivacyPage })));
 const DeleteAccountPage = lazy(() => import('./components/LegalPages/LegalPages').then(m => ({ default: m.DeleteAccountPage })));
 const TermsPage = lazy(() => import('./components/LegalPages/LegalPages').then(m => ({ default: m.TermsPage })));
@@ -640,6 +641,10 @@ function App() {
               <Navigate to="/profile" replace />
             )
           }
+        />
+        <Route
+          path="/profile/blocked-users"
+          element={session ? <BlockedUsersPage key={session.user.id} viewerId={session.user.id} /> : <Navigate to="/profile" replace />}
         />
         <Route
           path="/groups"

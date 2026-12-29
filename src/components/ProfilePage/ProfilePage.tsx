@@ -1,4 +1,5 @@
-import { BlockedUsers } from '../UserBlockPanel/UserBlockPanel';
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
+import ChevronRight from '@mui/icons-material/ChevronRight';
 import { useNativeCache } from '../../context/NativeCacheContext';
 import { CachedImage } from '../common/CachedImage';
 import { LoadingSpinner } from '../common/LoadingSpinner';
@@ -637,7 +638,7 @@ export function ProfilePage({
     navigate('/profile');
   };
 
-  const handleLegalNavigation = (path: string) => {
+  const handleSettingsNavigation = (path: string) => {
     if (saving) return;
     if (hasChanges) {
       setPendingNavPath(path);
@@ -1104,6 +1105,21 @@ export function ProfilePage({
                 </label>
               </div>
 
+              <button
+                type="button"
+                className="bw-settings-blocked-link"
+                onClick={() => handleSettingsNavigation('/profile/blocked-users')}
+                disabled={saving}
+                aria-label={t('legal.blockedUsers')}
+              >
+                <span className="bw-settings-blocked-icon"><BlockOutlined aria-hidden="true" /></span>
+                <span className="bw-settings-blocked-content">
+                  <span className="bw-privacy-title">{t('legal.blockedUsers')}</span>
+                  <span className="bw-privacy-text">{t('legal.blockedUsersDescription')}</span>
+                </span>
+                <ChevronRight className="bw-settings-blocked-chevron" aria-hidden="true" />
+              </button>
+
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1147,7 +1163,6 @@ export function ProfilePage({
               </div>
 
               <PushNotificationSettings userId={session.user.id} />
-              <BlockedUsers key={session.user.id} viewerId={session.user.id} />
 
               {profile?.is_admin ? (
                 <div className="bw-privacy-toggle">
@@ -1169,10 +1184,10 @@ export function ProfilePage({
               ) : null}
 
               <nav className="bw-account-legal-links" aria-label={t('legal.documents')}>
-                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => handleLegalNavigation('/privacy')} disabled={saving}>{t('legal.privacyTitle')}</button>
-                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => handleLegalNavigation('/terms')} disabled={saving}>{t('legal.termsTitle')}</button>
-                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => handleLegalNavigation('/community-guidelines')} disabled={saving}>{t('legal.guidelinesTitle')}</button>
-                <button type="button" className="bw-btn bw-btn-danger-outline" onClick={() => handleLegalNavigation('/delete-account')} disabled={saving}>{t('legal.deleteTitle')}</button>
+                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => handleSettingsNavigation('/privacy')} disabled={saving}>{t('legal.privacyTitle')}</button>
+                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => handleSettingsNavigation('/terms')} disabled={saving}>{t('legal.termsTitle')}</button>
+                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => handleSettingsNavigation('/community-guidelines')} disabled={saving}>{t('legal.guidelinesTitle')}</button>
+                <button type="button" className="bw-btn bw-btn-danger-outline" onClick={() => handleSettingsNavigation('/delete-account')} disabled={saving}>{t('legal.deleteTitle')}</button>
               </nav>
 
               <div className="bw-profile-actions">

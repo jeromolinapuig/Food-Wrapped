@@ -1,14 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { UserBlockPanel, BlockedUsers } from './UserBlockPanel';
-const { from, insert, order, maybeSingle } = vi.hoisted(() => ({ from: vi.fn(), insert: vi.fn(), order: vi.fn(), maybeSingle: vi.fn() }));
+import { UserBlockPanel } from './UserBlockPanel';
+const { from, insert } = vi.hoisted(() => ({ from: vi.fn(), insert: vi.fn() }));
 vi.mock('../../lib/supabaseClient', () => ({ supabase: { from } }));
 beforeEach(() => {
   vi.clearAllMocks();
   from.mockReturnValue({
     insert,
-    select: () => ({ eq: () => ({ order }) }),
-    delete: () => ({ eq: () => ({ eq: () => ({ select: () => ({ maybeSingle }) }) }) }),
   });
 });
 describe('user block interface', () => {
@@ -63,14 +61,5 @@ describe('user block interface', () => {
     fireEvent.click(screen.getByRole('button', { name: 'legal.blockConfirm' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('legal.blockError');
     expect(callback).not.toHaveBeenCalled();
-  });
-  it('keeps a block visible if the server does not acknowledge the removal', async () => {
-    order.mockResolvedValue({ data: [{ blocked_user_id: 'target', label: 'Someone' }], error: null });
-    maybeSingle.mockResolvedValue({ data: null, error: null });
-    render(<BlockedUsers viewerId="owner" />);
-    fireEvent.click(screen.getByRole('button', { name: 'legal.blockedUsers' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'legal.unblockUser' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('legal.blockError');
-    expect(screen.getByText('Someone')).toBeInTheDocument();
   });
 });

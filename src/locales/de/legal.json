@@ -77,6 +77,8 @@
   "blockSuccess": "Benutzer blockiert.",
   "unblockSuccess": "Benutzer entsperrt.",
   "blockedUsers": "Blockierte Benutzer",
+  "blockedUsersDescription": "Verwalte die von dir blockierten Benutzer.",
+  "blockedUnknownUser": "Benutzer ohne Namen",
   "noBlockedUsers": "Keine blockierten Benutzer.",
   "unblockUser": "Entsperren",
   "removeEntryMedia": "Beitrag und Dateien entfernen",

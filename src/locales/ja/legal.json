@@ -77,6 +77,8 @@
   "blockSuccess": "ユーザーをブロックしました。",
   "unblockSuccess": "ユーザーのブロックを解除しました。",
   "blockedUsers": "ブロックしたユーザー",
+  "blockedUsersDescription": "ブロックしたユーザーを管理できます。",
+  "blockedUnknownUser": "名前のないユーザー",
   "noBlockedUsers": "ブロックしたユーザーはいません。",
   "unblockUser": "ブロック解除",
   "removeEntryMedia": "投稿とファイルを削除",

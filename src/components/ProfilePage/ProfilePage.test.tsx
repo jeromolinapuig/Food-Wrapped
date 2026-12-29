@@ -258,6 +258,15 @@ describe('ProfilePage functional flows', () => {
     setupSupabase();
   });
 
+  it('opens the dedicated blocked users page without loading the block list in profile settings', async () => {
+    const user = userEvent.setup();
+    renderProfilePage();
+
+    await user.click(await screen.findByRole('button', { name: 'legal.blockedUsers' }));
+    expect(navigateMock).toHaveBeenCalledWith('/profile/blocked-users');
+    expect(supabaseMock.from).not.toHaveBeenCalledWith('user_blocks');
+  });
+
   it('navigates to saved posts when clicking bookmark action', async () => {
     const user = userEvent.setup();
     renderProfilePage();

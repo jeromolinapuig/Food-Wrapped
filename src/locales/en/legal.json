@@ -77,6 +77,8 @@
   "blockSuccess": "User blocked.",
   "unblockSuccess": "User unblocked.",
   "blockedUsers": "Blocked users",
+  "blockedUsersDescription": "Manage the users you have blocked.",
+  "blockedUnknownUser": "Unnamed user",
   "noBlockedUsers": "No blocked users.",
   "unblockUser": "Unblock",
   "removeEntryMedia": "Remove post and media",
