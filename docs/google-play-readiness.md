@@ -1,6 +1,6 @@
 # Preparación de publicación en Google Play
 
-Rama de trabajo: `feature/play-store-compliance`. No aplicar migraciones a producción ni publicar builds en Play hasta revisar esta lista. Esta guía describe el estado del código, no certifica el cumplimiento de políticas o legislación.
+Rama de trabajo: `feature/play-store-compliance`. No fusionar a main ni publicar builds en Play hasta revisar esta lista. Las migraciones ya aplicadas constan en el apartado de auditoría. Esta guía describe el estado del código, no certifica el cumplimiento de políticas o legislación.
 
 ## Antes de la verificación de la cuenta
 
@@ -8,7 +8,8 @@ Rama de trabajo: `feature/play-store-compliance`. No aplicar migraciones a produ
 - [x] Páginas públicas `/privacy`, `/terms`, `/community-guidelines`, `/delete-account` y navegación desde ajustes y landing.
 - [x] Aceptación explícita de términos, con versión y fecha guardadas en los metadatos de sesión de Supabase; bloqueo de acceso a funciones comunitarias en el frontend hasta aceptar.
 - [x] Denuncia de publicaciones con respuesta de éxito/error; formulario para denunciar usuarios y cola de moderación de perfiles preparada.
-- [ ] Auditar esquema y RLS reales, incluidas las restricciones de escritura de `profiles.is_admin` y RPCs. Probar y aplicar la migración de denuncias solo tras dicha revisión.
+- [x] Auditar permisos críticos de perfiles, denuncias, RPC internas y registros de publicaciones; aplicar las cuatro migraciones del apartado de auditoría y verificar los casos SQL con datos sintéticos.
+- [ ] Completar auditoría de las RPC y políticas restantes, incluidos los avisos del asesor de seguridad.
 - [ ] Implementar y probar bloqueo de usuarios a nivel de datos, no solo en la interfaz; cubrir feed, búsqueda, perfiles, posts directos, comentarios, grupos, notificaciones, relaciones y acceso a fotos según las reglas de privacidad.
 - [ ] Reforzar aceptación de términos a nivel de servidor/RLS si procede, especialmente creación de contenidos. La puerta de acceso actual es una medida de interfaz, no una política de seguridad de base de datos. No aprobar lanzamiento basándose únicamente en el frontend.
 - [ ] Revisar los textos de privacidad, términos y normas con el titular de la cuenta; confirmar responsable, jurisdicción, contacto, retenciones, proveedores, procedimiento real de privacidad y protección de menores.
@@ -18,9 +19,26 @@ Rama de trabajo: `feature/play-store-compliance`. No aplicar migraciones a produ
 
 ## Auditoría necesaria de Supabase
 
-Ejecutar `scripts/audit-google-play-schema.sql` en SQL Editor del proyecto. Es una transacción de solo lectura y devuelve un inventario JSON de estructura, relaciones, RLS/grants, firmas de RPC, triggers y configuración de buckets. No consulta registros de usuarios ni contenidos; revisar antes de compartir que los defaults y expresiones de políticas no contengan secretos. Si el editor solo muestra el resultado de COMMIT, ejecutar el SELECT por separado dentro de la transacción de solo lectura. No compartir service-role keys, tokens, contraseñas ni datos reales. Revisar también localmente cuerpos de RPC y funciones que accedan a datos, sobre todo SECURITY DEFINER. Con el inventario se podrá diseñar, probar y aplicar el bloqueo y las operaciones de eliminación. El repositorio no incluye el esquema original completo.
+Para auditorías posteriores, ejecutar `scripts/audit-google-play-schema.sql` en SQL Editor del proyecto. Es una transacción de solo lectura y devuelve un inventario JSON de estructura, relaciones, RLS/grants, firmas de RPC, triggers y configuración de buckets. No consulta registros de usuarios ni contenidos; revisar antes de compartir que los defaults y expresiones de políticas no contengan secretos. Si el editor solo muestra el resultado de COMMIT, ejecutar el SELECT por separado dentro de la transacción de solo lectura. No compartir service-role keys, tokens, contraseñas ni datos reales. Revisar también localmente cuerpos de RPC y funciones que accedan a datos, sobre todo SECURITY DEFINER. Con el inventario se podrá diseñar, probar y aplicar el bloqueo y las operaciones de eliminación. El repositorio no incluye el esquema original completo.
 
-La migración `supabase/migrations/20261228000100_add_user_reports.sql` **no se ha aplicado**. Añade una tabla, permisos y RLS para denuncias de usuarios; el admin puede gestionar el estado. Es imprescindible comprobar que un usuario ordinario no puede escalar privilegios a través de perfiles, RPC u otras políticas. Probar con dos cuentas normales y una administrativa en staging: autosolicitud rechazada, falsificación de reporter/status rechazada, duplicados pendientes, lectura de denuncias prohibida para denunciantes/terceros, admin autorizado a resolver y auditoría del actor.
+### Resultado de la auditoría y aplicación (29/12/2026)
+
+Se confirmó el proyecto conectado de producción cotejando su URL con la configuración de la aplicación. La auditoría encontró que el rol `authenticated` podía escribir `profiles.is_admin` y ejecutar RPC internas que debían estar reservadas al servidor. POST/UPDATE de denuncias de publicaciones también necesitaban restricciones adicionales. Se detectó acceso directo a registros de posts eliminados mediante una consulta bajo el rol `anon`.
+
+**Migraciones aplicadas y verificadas en Supabase** (los nombres de archivo coinciden con las versiones asignadas por el historial remoto; sustituyen a los dos nombres provisionales de la rama):
+
+| Versión | Nombre | Resultado |
+| --- | --- | --- |
+| 20261229102723 | harden_admin_and_report_permissions | Rol admin protegido; RPC de envíos internos restringidas a service role; permisos de denuncias de posts y actor de resolución reforzados. |
+| 20261229102737 | add_user_reports | Tabla, RLS, permisos y auditoría de resolución de perfiles. |
+| 20261229102803 | prioritize_child_safety_reports | Unicidad por pareja y motivo pendiente; índice de la cola prioritaria. |
+| 20261229103132 | enforce_moderation_removals_in_entries | Oculta registros retirados a terceros y al autor si los retira un moderador; impide su restauración por un usuario ordinario. La retirada propia sigue funcionando. |
+
+`scripts/test-google-play-moderation.sql` se ejecutó en una transacción con cuentas sintéticas y dos roles ordinarios y uno moderador. Se verificaron alta de perfiles, edición legítima, denegación de escalada de privilegios, dos motivos de denuncia por pareja, rechazo de duplicados/autodenuncia/falsificación, invisibilidad de denuncias de perfiles a usuarios normales, upsert de denuncias de posts del cliente existente, resolución y auditoría del actor por moderador. La migración de retirada incluyó una prueba atómica adicional de borrado lógico por autor y moderador y acceso posterior de usuario, tercero y anónimo. Se confirmó que quedaron cero cuentas y perfiles de prueba. No se usaron datos reales como fixtures, ni se creó una rama de pago de Supabase; las verificaciones SQL no sustituyen un E2E con la build Android y su sesión real.
+
+**Todavía bloquea el lanzamiento:** los buckets `avatars` y `food-photos` tienen acceso público; `entry-extra-photos` es privado. Ocultar un registro en Postgres no retira su imagen pública ni una copia cacheada. Debe validarse una retirada efectiva de los objetos por el moderador (sin eliminar filas de Storage directamente ni cambiar buckets a privados a ciegas, pues rompería clientes existentes). Sigue pendiente el bloqueo entre usuarios, la privacidad de perfiles en el backend, denuncias de comentarios, la eliminación de cuentas/objetos y la revisión de la aceptación de términos en el servidor. No fusionar la rama ni certificar hasta completar estas comprobaciones.
+
+El asesor de seguridad continúa señalando configuraciones preexistentes (funciones con `search_path` mutable, RPC SECURITY DEFINER todavía accesibles, extensión en public y protección de contraseñas filtradas, entre otras). La protección de las seis RPC internas se ha comprobado, incluyendo el mantenimiento de permisos del servicio. Revisar las restantes según su finalidad y dependencias; no interpretar este cambio como auditoría completa de seguridad.
 
 ## Eliminación de cuenta: procedimiento propuesto
 
@@ -36,7 +54,7 @@ URLs previstas tras desplegar la web: https://burger-wrapped.es/delete-account y
 
 ## Moderación
 
-Las denuncias de perfil por seguridad infantil se consultan por separado y aparecen antes de la cola general. El formulario muestra instrucciones para enviar enlaces o referencias, sin adjuntar material, y ofrece el buzón de seguridad si hay duplicados o errores. La migración de seguimiento `20261229000100_prioritize_child_safety_reports.sql` permite una denuncia de seguridad infantil aunque exista una denuncia pendiente por otro motivo. Ambas migraciones deben auditarse y probarse en staging antes de activar el flujo.
+Las denuncias de perfil por seguridad infantil se consultan por separado y aparecen antes de la cola general. El formulario muestra instrucciones para enviar enlaces o referencias, sin adjuntar material, y ofrece el buzón de seguridad si hay duplicados o errores. La migración `20261229102803_prioritize_child_safety_reports.sql` aplicada permite una denuncia de seguridad infantil aunque exista una denuncia pendiente por otro motivo. Las restricciones y permisos SQL están verificados; falta probar el flujo completo de la interfaz con una sesión real y la retirada efectiva de contenido.
 
 **Protocolo previo a certificación:** el titular debe confirmar el contacto y supervisar regularmente la cola y el buzón. Priorizar avisos de seguridad infantil; registrar sólo el identificador de incidencia y las acciones necesarias. No descargar ni reenviar contenido presuntamente ilegal. Restringir acceso y retirar contenido confirmado con los procedimientos autorizados; solicitar apoyo de las autoridades competentes en los casos exigidos por la normativa, y documentar esa comunicación de forma segura. No cerrar una denuncia como resuelta sólo por cambiar su estado. Validar que la retirada efectiva incluye las fotos públicas y privadas y los accesos directos. El titular debe confirmar el procedimiento y la autoridad correspondiente según su jurisdicción antes de certificar.
 

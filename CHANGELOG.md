@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- Prioritized child-safety profile reports separately from the general queue, provided a safety contact when a report is blocked or fails, and prepared an additional migration so other pending reports cannot prevent a later child-safety report. Documented the moderation procedure and acceptance checks.
+- Restricted administrative database privileges and internal push RPCs to their authorized roles, protected moderation records against forged resolution, and hid moderator-removed posts at the database layer. Verified report submission, priority deduplication and moderator resolution with rolled-back synthetic database fixtures; public media removal and the release still require validation.
+
+- Prioritized child-safety profile reports separately from the general queue, provided a safety contact when a report is blocked or fails, and applied an additional migration so other pending reports cannot prevent a later child-safety report. Documented the moderation procedure and acceptance checks.
 
 - Added public privacy, account deletion request, terms and community safety pages, explicit versioned community consent and account settings links in all supported languages.
-- Added user reporting and an admin review queue with a pending database migration; post reports now show a result. Documented pending Google Play safety checks and the read-only Supabase schema inventory.
+- Added user reporting and an admin review queue with database migrations applied and verified; post reports now show a result. Documented pending Google Play safety checks and the read-only Supabase schema inventory.
 
 - Fixed signed Android release builds on GitHub runners where Android SDK command-line tools are missing from PATH. The workflow locates or installs the SDK before signing.
 
