@@ -4,6 +4,14 @@ export type MediaObject = { bucket_id: string; object_name: string };
 export const uuid = (value: unknown): value is string => typeof value === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
+// A configured test target is an exclusive allowlist, even if the global
+// enable switch has been set. Invalid test configuration fails closed.
+export function accountDeletionEnabled(target: string, enabled?: string, testTarget?: string): boolean {
+  if (!uuid(target)) return false;
+  if (testTarget !== undefined) return uuid(testTarget) && testTarget.toLowerCase() === target.toLowerCase();
+  return enabled === 'true';
+}
+
 export function ownedPath(value: string, owner: string): string {
   const segments = value.split('/');
   if (!uuid(owner) || segments.length < 2 || segments[0] !== owner ||

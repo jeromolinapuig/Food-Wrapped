@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an exclusive, server-configured disposable-account allowlist for hosted erasure acceptance testing, without enabling automatic erasure for other accounts.
+
 - Move blocked users into a dedicated privacy-settings page with an accessible, themed user list, initials, empty and error states, and a consistent unblock action.
 
 - Respect user blocks in the ordinary social experience even for administrator accounts; retain explicitly selected moderation access and compatibility with legacy releases. Show confirmed block and unblock feedback in a persistent app-level snackbar.

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ownedPath, publicPhotoPath, removeOwnedMedia } from '../../supabase/functions/_shared/mediaSafety';
+import { accountDeletionEnabled, ownedPath, publicPhotoPath, removeOwnedMedia } from '../../supabase/functions/_shared/mediaSafety';
 const owner = 'aa000000-0000-4000-8000-000000000001';
 const other = 'aa000000-0000-4000-8000-000000000002';
 const origin = 'https://example.supabase.co';
@@ -27,5 +27,22 @@ describe('moderation storage safety', () => {
     expect(exists).toHaveBeenCalledTimes(1);
     exists.mockResolvedValue(true);
     await expect(removeOwnedMedia([item],owner,remove,exists)).rejects.toThrow('not verified');
+  });
+});
+
+describe('scoped account deletion rollout', () => {
+  it('is disabled by default and requires the explicit global switch', () => {
+    expect(accountDeletionEnabled(owner)).toBe(false);
+    expect(accountDeletionEnabled(owner, 'false')).toBe(false);
+    expect(accountDeletionEnabled(owner, 'true')).toBe(true);
+    expect(accountDeletionEnabled('invalid', 'true')).toBe(false);
+  });
+  it('only enables the configured disposable account, even with a global switch', () => {
+    expect(accountDeletionEnabled(owner, undefined, owner)).toBe(true);
+    expect(accountDeletionEnabled(owner, 'false', owner.toUpperCase())).toBe(true);
+    expect(accountDeletionEnabled(other, undefined, owner)).toBe(false);
+    expect(accountDeletionEnabled(other, 'true', owner)).toBe(false);
+    expect(accountDeletionEnabled(owner, 'true', '')).toBe(false);
+    expect(accountDeletionEnabled(owner, 'true', 'invalid')).toBe(false);
   });
 });

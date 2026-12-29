@@ -1,5 +1,5 @@
 import { authenticateAdmin, preflight, respond, storageOps } from '../_shared/moderationClient.ts';
-import { removeOwnedMedia, uuid, validateOwnedMedia } from '../_shared/mediaSafety.ts';
+import { accountDeletionEnabled, removeOwnedMedia, uuid, validateOwnedMedia } from '../_shared/mediaSafety.ts';
 
 // Only an administrator processing an explicit, authenticated account request
 // can use this endpoint. Never accept arbitrary Storage paths from a caller.
@@ -8,10 +8,6 @@ Deno.serve(async (request) => {
   if (early) return early;
   const auth = await authenticateAdmin(request);
   if (!auth) return respond({ error: 'Administrator access required' }, 403);
-  // Enable only after end-to-end testing. The database claim below
-  // prevents concurrent creation of owned groups and Storage resources.
-  if (Deno.env.get('ENABLE_VERIFIED_ACCOUNT_DELETION') !== 'true')
-    return respond({ error: 'Manual account review required; automatic erasure not enabled' }, 409);
   const { client, actor } = auth;
   let stage = 'validate_request';
   try {
@@ -19,6 +15,10 @@ Deno.serve(async (request) => {
     if (!uuid(body?.userId) || body.confirm !== 'VERIFIED_ACCOUNT_DELETION' || body.userId === actor)
       return respond({ error: 'Verified deletion confirmation required' }, 400);
     const target = body.userId;
+    // Hosted acceptance testing is restricted to one explicitly configured
+    // disposable account. Keep the global enable switch off until verified.
+    if (!accountDeletionEnabled(target, Deno.env.get('ENABLE_VERIFIED_ACCOUNT_DELETION'), Deno.env.get('VERIFIED_ACCOUNT_DELETION_TEST_USER_ID')))
+      return respond({ error: 'Manual account review required; automatic erasure not enabled for this account' }, 409);
     // Atomic database claim serializes shared-resource creation/transfer
     // and owner Storage uploads. Retrying an incomplete claim is safe;
     // a request alone never starts a lock.
