@@ -2,11 +2,9 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabaseClient';
 import { LoadingSpinner } from '../common/LoadingSpinner';
-import { SUPPORT_EMAIL } from '../../lib/legal';
+import { reportStatusKey, type ReportReason } from '../../lib/reportReasons';
+import { ReportReasonField, SafetyReportContact } from './ReportReasonField';
 import './UserReportPanel.css';
-
-const REASONS = ['harassment', 'spam', 'illegal', 'child_safety', 'other'] as const;
-type Reason = typeof REASONS[number];
 
 type ReportTarget = { reportedUserId: string; commentId?: never } | { commentId: string; reportedUserId: string };
 type ReportProps = ReportTarget & { viewerId: string };
@@ -16,7 +14,7 @@ export function UserReportPanel({ reportedUserId, viewerId, commentId }: Readonl
   const { t } = useTranslation();
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState<Reason | ''>('');
+  const [reason, setReason] = useState<ReportReason | ''>('');
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<'success' | 'duplicate' | 'error' | null>(null);
@@ -52,9 +50,9 @@ export function UserReportPanel({ reportedUserId, viewerId, commentId }: Readonl
     <div className="bw-user-report">
       {status === 'success' || status === 'duplicate' ? (
         <div>
-          <p role="status">{t(`legal.reportUserStatus.${status}`)}</p>
+          <p role="status">{t(reportStatusKey(status))}</p>
           {status === 'duplicate' && reason === 'child_safety' && (
-            <p className="bw-helper">{t('legal.childReportText')} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+            <SafetyReportContact />
           )}
           <button type="button" className="bw-btn bw-btn-ghost" onClick={() => {
             setStatus(null); setReason(''); setDetails(''); setOpen(true);
@@ -67,21 +65,12 @@ export function UserReportPanel({ reportedUserId, viewerId, commentId }: Readonl
       ) : (
         <form className="bw-user-report-form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
           <h3>{t(titleKey)}</h3>
-          <div className="bw-field">
-            <label htmlFor={`${id}-reason`} className="bw-label">{t('legal.reportReason')}</label>
-            <select id={`${id}-reason`} className="bw-input" value={reason} onChange={(event) => setReason(event.target.value as Reason | '')} disabled={busy} required>
-              <option value="">{t('legal.reportSelectReason')}</option>
-              {REASONS.map(value => <option key={value} value={value}>{t(`legal.reportReason.${value}`)}</option>)}
-            </select>
-          </div>
-          {reason === 'child_safety' && (
-            <p className="bw-helper">{t('legal.childReportText')} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
-          )}
+          <ReportReasonField reason={reason} onChange={setReason} disabled={busy} />
           <div className="bw-field">
             <label htmlFor={`${id}-details`} className="bw-label">{t('legal.reportDetails')}</label>
             <textarea id={`${id}-details`} className="bw-textarea" value={details} onChange={(event) => setDetails(event.target.value)} maxLength={500} disabled={busy} rows={3} />
           </div>
-          {status === 'error' && <p role="alert">{t('legal.reportUserStatus.error')}</p>}
+          {status === 'error' && <p role="alert">{t(reportStatusKey('error'))}</p>}
           <div className="bw-user-report-actions">
             <button type="button" className="bw-btn bw-btn-ghost" disabled={busy} onClick={() => { setOpen(false); setStatus(null); }}>
               {t('common.cancel')}

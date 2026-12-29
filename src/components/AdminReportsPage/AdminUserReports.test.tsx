@@ -30,7 +30,7 @@ describe('admin user report queue', () => {
   it('loads pending reports and resolves only an acknowledged update', async () => {
     safetyLoad.mockResolvedValueOnce({ data: [report], error: null }).mockResolvedValue({ data: [], error: null });
     render(<MemoryRouter><AdminUserReports /></MemoryRouter>);
-    expect(await screen.findByText('legal.reportReason.child_safety')).toBeInTheDocument();
+    expect(await screen.findByText('legal.reportReason_child_safety')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'legal.adminResolve' }));
     expect(update).toHaveBeenCalledWith({ status: 'resolved' });
     expect(eq).toHaveBeenCalledWith('status', 'pending');
@@ -40,10 +40,10 @@ describe('admin user report queue', () => {
   it('puts child-safety reports first even when a general report is older', async () => {
     generalLoad.mockResolvedValue({ data: [{ ...report, id: 'two', reason: 'spam', created_at: '2026-01-01T00:00:00Z' }], error: null });
     render(<MemoryRouter><AdminUserReports /></MemoryRouter>);
-    await screen.findByText('legal.reportReason.spam');
+    await screen.findByText('legal.reportReason_spam');
     const cards = screen.getAllByRole('article');
-    expect(cards[0]).toHaveTextContent('legal.reportReason.child_safety');
-    expect(cards[1]).toHaveTextContent('legal.reportReason.spam');
+    expect(cards[0]).toHaveTextContent('legal.reportReason_child_safety');
+    expect(cards[1]).toHaveTextContent('legal.reportReason_spam');
     expect(safetyFilter).toHaveBeenCalledWith('reason', 'child_safety');
     expect(generalFilter).toHaveBeenCalledWith('reason', 'child_safety');
   });
@@ -58,9 +58,9 @@ describe('admin user report queue', () => {
   it('retains the report and shows an error when the update affected no row', async () => {
     change.mockResolvedValueOnce({ data: null, error: null });
     render(<MemoryRouter><AdminUserReports /></MemoryRouter>);
-    await screen.findByText('legal.reportReason.child_safety');
+    await screen.findByText('legal.reportReason_child_safety');
     fireEvent.click(screen.getByRole('button', { name: 'legal.adminDismiss' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('legal.adminReportsError');
-    await waitFor(() => expect(screen.getByText('legal.reportReason.child_safety')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('legal.reportReason_child_safety')).toBeInTheDocument());
   });
 });

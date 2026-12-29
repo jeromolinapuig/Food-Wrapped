@@ -1,3 +1,4 @@
+import { reportReasonKey, isReportReason } from '../../lib/reportReasons';
 import { AdminMediaRemoveButton } from './AdminMediaRemoveButton';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -67,7 +68,7 @@ export function AdminUserReports() {
       {loading ? <LoadingSpinner /> : !error && reports.length === 0 ? <p className="bw-helper">{t('legal.adminNoReports')}</p> : null}
       {!loading && reports.map(report => (
         <article className="bw-card" key={report.id} style={{ marginTop: 8, padding: 10, overflowWrap: 'anywhere' }}>
-          <strong>{t(`legal.reportReason.${report.reason}`)}</strong>
+          <strong>{isReportReason(report.reason) ? t(reportReasonKey(report.reason)) : report.reason}</strong>
           {report.reason === 'child_safety' && <p className="bw-helper">{t('legal.childReportText')}</p>}
           <p className="bw-helper">{new Date(report.created_at).toLocaleString()}</p>
           <p>{t('legal.adminReportedUser')}: {report.reported_user_id}</p>

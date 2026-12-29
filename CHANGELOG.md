@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Require choosing a reason before reporting a post, display localized confirmations and errors, and prioritize child-safety post reports in the admin queue. Pending generic reports can be categorized and pending general reports escalated to child-safety without overwriting a classified safety report in the new client.
+
 - Record versioned community consent on the server rather than trusting editable session metadata. Prepared database content-creation restrictions, disabled until compatible clients have been validated and distributed.
 
 - Added private comment reports and an audited moderation queue, with safety reports prioritized and withdrawal verified before closure. Hardened group membership RPCs and temporarily blocked new owner resources only after an administrator starts a verified account erasure. Added a disposable Auth/Storage integration workflow independent of hosted credentials.

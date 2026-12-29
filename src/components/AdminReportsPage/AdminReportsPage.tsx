@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import { reportReasonKey, isReportReason } from '../../lib/reportReasons';
 import { AdminCommentReports } from './AdminCommentReports';
 import { AdminAccountDeletionRequests } from './AdminAccountDeletionRequests';
 import { AdminMediaRemoveButton } from './AdminMediaRemoveButton';
@@ -26,6 +28,7 @@ type PendingReport = {
 
 export function AdminReportsPage({ session }: Readonly<AdminReportsPageProps>) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [reports, setReports] = useState<PendingReport[]>([]);
   const [reportsLoading, setReportsLoading] = useState(false);
   const [reportsError, setReportsError] = useState(false);
@@ -33,14 +36,14 @@ export function AdminReportsPage({ session }: Readonly<AdminReportsPageProps>) {
   const loadReports = useCallback(async () => {
     setReportsLoading(true);
     setReportsError(false);
-    const { data, error } = await supabase
-      .from('entry_reports')
-      .select('id, entry_id, reporter_id, reason, created_at, status')
-      .eq('status', 'pending')
-      .order('created_at', { ascending: false })
-      .limit(50);
-
-    if (error) { setReportsError(true); setReportsLoading(false); return; }
+    const pending = () => supabase.from('entry_reports')
+      .select('id, entry_id, reporter_id, reason, created_at, status').eq('status', 'pending');
+    const [safety, general] = await Promise.all([
+      pending().eq('reason', 'child_safety').order('created_at', { ascending: true }).limit(50),
+      pending().or('reason.neq.child_safety,reason.is.null').order('created_at', { ascending: false }).limit(50),
+    ]);
+    if (safety.error || general.error) { setReportsError(true); setReportsLoading(false); return; }
+    const data = [...(safety.data ?? []), ...(general.data ?? [])];
     const mapped = ((data ?? []) as {
       id: string;
       entry_id: string;
@@ -98,7 +101,7 @@ export function AdminReportsPage({ session }: Readonly<AdminReportsPageProps>) {
               {reports.map((report) => (
                 <div key={report.id} className="bw-card" style={{ padding: 10 }}>
                   <div style={{ fontSize: 13, marginBottom: 6 }}>
-                    {report.reason || 'Sin motivo'} · {report.createdAt ? new Date(report.createdAt).toLocaleString() : 'sin fecha'}
+                    {isReportReason(report.reason) ? t(reportReasonKey(report.reason)) : report.reason || 'Sin motivo'} · {report.createdAt ? new Date(report.createdAt).toLocaleString() : 'sin fecha'}
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <button

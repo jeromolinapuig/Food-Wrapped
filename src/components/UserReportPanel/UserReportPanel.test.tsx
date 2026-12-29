@@ -26,14 +26,14 @@ describe('profile reports', () => {
     const user = await fill();
     await user.click(screen.getByRole('button', { name: 'legal.reportSend' }));
     expect(insert).toHaveBeenCalledWith({ reported_user_id: 'subject', reason: 'child_safety', details: 'Please review this profile.' });
-    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportUserStatus.success');
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportStatus_success');
   });
 
   it('explains duplicate pending reports', async () => {
     insert.mockResolvedValue({ error: { code: '23505' } });
     const user = await fill();
     await user.click(screen.getByRole('button', { name: 'legal.reportSend' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportUserStatus.duplicate');
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportStatus_duplicate');
     expect(screen.getByRole('link', { name: 'burgerwrapped@gmail.com' })).toBeVisible();
   });
 
@@ -41,10 +41,10 @@ describe('profile reports', () => {
     insert.mockResolvedValueOnce({ error: { code: '500' } }).mockResolvedValueOnce({ error: null });
     const user = await fill();
     await user.click(screen.getByRole('button', { name: 'legal.reportSend' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('legal.reportUserStatus.error');
+    expect(await screen.findByRole('alert')).toHaveTextContent('legal.reportStatus_error');
     expect(screen.getByLabelText('legal.reportDetails')).toHaveValue('Please review this profile.');
     await user.click(screen.getByRole('button', { name: 'legal.reportSend' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportUserStatus.success');
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportStatus_success');
   });
 
   it('allows reporting a different concern without remounting the profile', async () => {
@@ -54,11 +54,11 @@ describe('profile reports', () => {
     await user.click(screen.getByRole('button', { name: 'legal.reportUser' }));
     await user.selectOptions(screen.getByLabelText('legal.reportReason'), 'spam');
     await user.click(screen.getByRole('button', { name: 'legal.reportSend' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportUserStatus.success');
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportStatus_success');
     await user.click(screen.getByRole('button', { name: 'legal.reportUser' }));
     await user.selectOptions(screen.getByLabelText('legal.reportReason'), 'child_safety');
     await user.click(screen.getByRole('button', { name: 'legal.reportSend' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportUserStatus.success');
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportStatus_success');
     expect(insert).toHaveBeenNthCalledWith(1, { reported_user_id: 'subject', reason: 'spam', details: null });
     expect(insert).toHaveBeenNthCalledWith(2, { reported_user_id: 'subject', reason: 'child_safety', details: null });
   });
@@ -78,6 +78,6 @@ describe('comment reports',()=>{
     await user.selectOptions(screen.getByLabelText('legal.reportReason'),'child_safety');
     await user.click(screen.getByRole('button',{name:'legal.reportSend'}));
     expect(insert).toHaveBeenCalledWith({comment_id:'comment-id',reason:'child_safety',details:null});
-    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportUserStatus.success');
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.reportStatus_success');
   });
 });

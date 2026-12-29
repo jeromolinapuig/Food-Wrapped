@@ -110,7 +110,7 @@ describe('FeedEntryCard', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('shows report errors and allows retry until submitted', async () => {
-    const report = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
+    const report = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('success');
     render(<FeedEntryCard
       entry={baseEntry} viewerId="u2" isUserFeed={false} isReadOnly={false}
       showOwnerActions={false} reactions={{ likeCount: 0, liked: false, saved: false }}
@@ -120,14 +120,26 @@ describe('FeedEntryCard', () => {
       commentSubmitting={false} maxCommentLength={250} onCommentDraftChange={() => {}}
       onSubmitComment={() => {}} onRequestDeleteComment={() => {}}
     />);
-    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Report post' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('legal.reportUserStatus.error');
-    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Report post' }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('legal.reportUserStatus.success'));
-    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
-    expect(screen.getByRole('button', { name: 'Report post' })).toBeDisabled();
+    const openReport = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+      fireEvent.click(screen.getByRole('button', { name: 'legal.reportPost' }));
+    };
+    openReport();
+    expect(report).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'legal.reportSend' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    expect(report).not.toHaveBeenCalled();
+    openReport();
+    fireEvent.change(screen.getByLabelText('legal.reportReason'), { target: { value: 'spam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'legal.reportSend' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('legal.reportStatus_error');
+    expect(screen.getByLabelText('legal.reportReason')).toHaveValue('spam');
+    fireEvent.click(screen.getByRole('button', { name: 'legal.reportSend' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('legal.reportStatus_success'));
+    expect(report).toHaveBeenCalledTimes(2);
+    expect(report).toHaveBeenLastCalledWith(baseEntry, 'spam');
+    openReport();
+    expect(screen.getByLabelText('legal.reportReason')).toHaveValue('');
     expect(report).toHaveBeenCalledTimes(2);
   });
 

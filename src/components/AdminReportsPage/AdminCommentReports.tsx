@@ -1,3 +1,4 @@
+import { reportReasonKey, isReportReason } from '../../lib/reportReasons';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabaseClient';
@@ -52,7 +53,7 @@ export function AdminCommentReports() {
     {error && <p role="alert">{t('legal.adminReportsError')}</p>}
     {loading ? <LoadingSpinner /> : !error && !reports.length ? <p className="bw-helper">{t('legal.adminNoReports')}</p> : null}
     {!loading && reports.map(item=><article key={item.id} className="bw-card" style={{marginTop:8,overflowWrap:'anywhere'}}>
-      <strong>{t(`legal.reportReason.${item.reason}`)}</strong>
+      <strong>{isReportReason(item.reason) ? t(reportReasonKey(item.reason)) : item.reason}</strong>
       {item.reason==='child_safety'&&<p className="bw-helper">{t('legal.childReportText')}</p>}
       <p className="bw-helper">{new Date(item.created_at).toLocaleString()}</p>
       <p>{t('legal.adminReporter')}: {item.reporter_id}</p>
