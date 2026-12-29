@@ -24,6 +24,8 @@
     "activating": "Attivazione...",
     "activationError": "Impossibile attivare le notifiche. Riprova.",
     "permissionDenied": "Il permesso è stato negato. Puoi modificarlo nelle impostazioni del browser o del sistema.",
+    "androidPermissionDeniedSettings": "Le notifiche sono bloccate. Apri Impostazioni > App > Burger Wrapped > Notifiche.",
+    "signOutError": "Impossibile disconnettersi. Controlla la connessione e riprova.",
     "permissionDeniedSettings": "Le notifiche sono bloccate. Autorizza Burger Wrapped nelle impostazioni del browser o del sistema.",
     "settingsTitle": "Notifiche push",
     "settingsDescription": "Gestisci questo dispositivo e scegli quali attività ricevere.",

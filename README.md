@@ -161,12 +161,20 @@ Configurar Signing & Capabilities en Xcode con el equipo apropiado. Los permisos
 
 - El login con email y contrasena utiliza el mismo cliente Supabase. La confirmacion y recuperacion por correo siguen pasando por la web hasta activar el flujo nativo.
 - Google OAuth nativo requiere configurar primero los callbacks exactos `es.burgerwrapped.app://auth/login` y `es.burgerwrapped.app://auth/reset-password` en Supabase Authentication > URL Configuration > Redirect URLs. Despues establecer `VITE_NATIVE_AUTH_ENABLED=true` en `.env.local` y recompilar. El flujo nativo usa el navegador del sistema y PKCE; comprobar login, registro, reset y arranque en frio en dispositivos reales antes de activar la variable para usuarios. Web mantiene sus redirects y autenticacion actuales.
-- El registro del Service Worker y Vercel Analytics se mantienen en web y se omiten en la app nativa. Las notificaciones in-app no cambian. Native Push requiere un trabajo posterior con FCM/APNs, registro de tokens y adaptacion de las Edge Functions; no se ha cambiado el backend.
+- El registro del Service Worker y Vercel Analytics se mantienen en web y se omiten en la app nativa. Las notificaciones in-app no cambian. El transporte nativo Android usa Firebase Cloud Messaging cuando se habilita expresamente y se configuran Firebase y las nuevas RPC; iOS requiere configurar APNs y su transporte antes de habilitarlo. Web Push mantiene VAPID.
 - La app nativa conserva el perfil propio y las estadisticas anuales recientes en almacenamiento local; refresca los datos desde Supabase. Los avatares y las fotos propias/publicas que ya se han mostrado se guardan en la cache privada (limite 100 MiB, caducidad por inactividad de 30 dias). Si el sistema borra un archivo, se vuelve a descargar cuando se muestra. La cache se separa por cuenta y se descarta al cerrar sesion o cambiar de usuario. No es un modo offline completo, ni sustituye las comprobaciones de permisos del servidor.
 - El enlace para compartir un post apunta al dominio publico y abre el dialogo de compartir nativo. Los PNG de Wrapped y fotos de posts se escriben en la cache privada mediante Capacitor Filesystem y se comparten con el selector nativo. Se conservan temporalmente para que la app receptora pueda leerlos y se limpian los archivos de mas de 24 horas cuando se vuelve a compartir. El manifiesto de privacidad iOS declara el acceso a fechas de archivos propios. Validar estos flujos, los selectores de fotos, teclado, barras del sistema, permisos y sesiones en dispositivos reales.
 - `dist/`, los assets copiados por `cap sync`, los archivos locales de SDK, keystores, configuracion Firebase y artefactos de compilacion no deben subirse al repositorio.
 
 La web sigue usando `npm run build` y Vercel; no hay cambios de despliegue. Para sincronizar ambas plataformas tras un build ejecutar `npm run mobile:sync`.
+
+### Habilitar notificaciones Android
+
+1. Registrar el ID Android `es.burgerwrapped.app` en Firebase Cloud Messaging. Guardar la configuracion cliente `android/app/google-services.json` localmente (no commitearla); en CI usar el secret `BW_FIREBASE_GOOGLE_SERVICES_JSON` del entorno de firma.
+2. En un Supabase de prueba, aplicar la migracion `add_android_push_subscriptions`. Verificar aislamiento, rotacion, cierre de sesion y borrado en la integracion local. Las suscripciones nativas usan la misma cola de campanas y preferencias de Web Push.
+3. Configurar el secreto de servidor `FCM_SERVICE_ACCOUNT_JSON` de una cuenta de servicio limitada a FCM. No reutilizar la clave de firma o de publicacion Play ni incluir la cuenta de servicio en el frontend. Desplegar las Edge Functions `send-push`, `preview-admin-push`, `send-admin-push-now` y `dispatch-admin-push` con sus controles existentes antes de registrar ningun dispositivo.
+4. Activar `VITE_NATIVE_PUSH_ENABLED=true` solo en una build de pruebas firmada; probar permiso, activacion manual desde ajustes, recepcion en segundo plano, tap, desactivacion y cierre de sesion. Probar tambien web y campanas administrativas. El texto Android de actividad es generico para no revelar nombres o contenido en pantalla bloqueada; el detalle se consulta autenticado. La prueba real de entrega FCM depende del proyecto Firebase y del dispositivo.
+5. Revisar la declaracion de privacidad y los datos de seguridad Play para el nuevo proveedor e identificadores de dispositivo antes de publicar. No activar iOS hasta integrar APNs, entitlements y su firma real.
 
 ## Integracion Continua
 
@@ -193,6 +201,7 @@ Variables usadas:
 - `VITE_HEART_AVATAR`: feature flag opcional. Si es `true`, cambia la forma del avatar a corazon.
 - `VITE_ANNUAL_WRAPPED_ENABLED`: activa el acceso a Wrapped desde Inicio y Mas, y habilita `/wrapped` cuando su valor es `true` y la fecha local esta entre el 15 de diciembre y el 31 de enero, ambos incluidos. En enero se muestra la edición del año anterior. Fuera de temporada, `/wrapped` redirige al inicio. En Inicio, Wrapped sustituye temporalmente al acceso al calendario. El valor por defecto es desactivado.
 - `VITE_VAPID_PUBLIC_KEY`: clave publica VAPID usada por el navegador para crear la suscripcion Web Push.
+- `VITE_NATIVE_PUSH_ENABLED`: opcional (por defecto `false`); activa las notificaciones Android solamente tras configurar Firebase, aplicar la migracion correspondiente, desplegar las funciones y validar el flujo. No activa iOS ni modifica Web Push.
 - `VITE_NATIVE_AUTH_ENABLED`: opcional (por defecto `false`); activa PKCE y callbacks de auth nativos tras configurar los redirect URLs de Supabase. No afecta al flujo web.
 
 Seguridad:

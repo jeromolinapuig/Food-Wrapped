@@ -30,7 +30,7 @@ jobs:
           supabase init
           mkdir -p supabase/migrations supabase/functions
           cp "$GITHUB_WORKSPACE/scripts/moderation-integration/fixture.sql" supabase/migrations/20260101000000_fixture.sql
-          for name in add_moderation_media_and_account_deletion_requests add_comment_reports_and_review guard_confirmed_account_erasure record_community_terms_and_stage_enforcement; do
+          for name in add_moderation_media_and_account_deletion_requests add_comment_reports_and_review guard_confirmed_account_erasure record_community_terms_and_stage_enforcement add_android_push_subscriptions; do
             cp "$GITHUB_WORKSPACE"/supabase/migrations/*_"$name".sql supabase/migrations/
           done
           cp -r "$GITHUB_WORKSPACE"/supabase/functions/{_shared,moderate-media,fulfill-account-deletion} supabase/functions/

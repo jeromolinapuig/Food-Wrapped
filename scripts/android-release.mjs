@@ -57,9 +57,20 @@ function run(command, args, cwd, quiet = false, environment = process.env) {
   return result.stdout;
 }
 
+export function validateNativePushConfig(env, directory = root) {
+  if (String(env.VITE_NATIVE_PUSH_ENABLED).toLowerCase() !== 'true') return;
+  let config;
+  try { config = JSON.parse(readFileSync(resolve(directory, 'android/app/google-services.json'), 'utf8')); }
+  catch { throw new Error('Native push requires android/app/google-services.json.'); }
+  if (!config.project_info?.project_id || !config.client?.some(client =>
+    client.client_info?.android_client_info?.package_name === 'es.burgerwrapped.app')) {
+    throw new Error('Firebase Android configuration must match es.burgerwrapped.app.');
+  }
+}
 function buildBundle() {
   const env = { ...loadEnv('production', root, 'VITE_'), ...process.env };
   validatePublicBackend(env);
+  validateNativePushConfig(env);
   if (signingKeys.some(key => !env[key]?.trim())) throw new Error('Four BW_ANDROID_* release signing variables are required.');
   env.BW_ANDROID_KEYSTORE_PATH = resolve(env.BW_ANDROID_KEYSTORE_PATH);
   if (!existsSync(env.BW_ANDROID_KEYSTORE_PATH) || !statSync(env.BW_ANDROID_KEYSTORE_PATH).isFile()) {

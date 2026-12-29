@@ -24,6 +24,8 @@
     "activating": "Wird aktiviert...",
     "activationError": "Benachrichtigungen konnten nicht aktiviert werden. Versuche es erneut.",
     "permissionDenied": "Die Berechtigung wurde abgelehnt. Du kannst sie in den Browser- oder Systemeinstellungen ändern.",
+    "androidPermissionDeniedSettings": "Benachrichtigungen sind blockiert. Öffne Einstellungen > Apps > Burger Wrapped > Benachrichtigungen.",
+    "signOutError": "Abmelden fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.",
     "permissionDeniedSettings": "Benachrichtigungen sind blockiert. Erlaube Burger Wrapped in den Browser- oder Systemeinstellungen.",
     "settingsTitle": "Push-Benachrichtigungen",
     "settingsDescription": "Verwalte dieses Gerät und wähle die gewünschten Aktivitäten aus.",

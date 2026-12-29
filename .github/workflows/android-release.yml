@@ -91,6 +91,8 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_ANNUAL_WRAPPED_ENABLED: ${{ vars.VITE_ANNUAL_WRAPPED_ENABLED || 'false' }}
           VITE_HEART_AVATAR: ${{ vars.VITE_HEART_AVATAR || 'false' }}
+          VITE_NATIVE_PUSH_ENABLED: ${{ vars.VITE_NATIVE_PUSH_ENABLED || 'false' }}
+          BW_FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.BW_FIREBASE_GOOGLE_SERVICES_JSON }}
           VITE_NATIVE_AUTH_ENABLED: ${{ vars.VITE_NATIVE_AUTH_ENABLED || 'false' }}
           BW_ANDROID_KEYSTORE_B64: ${{ secrets.BW_ANDROID_KEYSTORE_B64 }}
           BW_ANDROID_STORE_PASSWORD: ${{ secrets.BW_ANDROID_STORE_PASSWORD }}
@@ -104,7 +106,15 @@ jobs:
             exit 1
           fi
           export BW_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/bw-upload.jks"
-          trap 'rm -f "$BW_ANDROID_KEYSTORE_PATH"' EXIT
+          trap 'rm -f "$BW_ANDROID_KEYSTORE_PATH" android/app/google-services.json' EXIT
+          if [[ "$VITE_NATIVE_PUSH_ENABLED" == 'true' ]]; then
+            if [[ -z "$BW_FIREBASE_GOOGLE_SERVICES_JSON" ]]; then
+              echo 'Configure the Firebase Android app before enabling native push.'
+              exit 1
+            fi
+            printf '%s' "$BW_FIREBASE_GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          fi
+          unset BW_FIREBASE_GOOGLE_SERVICES_JSON
           printf '%s' "$BW_ANDROID_KEYSTORE_B64" | base64 --decode > "$BW_ANDROID_KEYSTORE_PATH"
           unset BW_ANDROID_KEYSTORE_B64
           npm run android:bundle

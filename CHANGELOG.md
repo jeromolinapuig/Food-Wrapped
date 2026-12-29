@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Prepared opt-in Android push notifications using Firebase Cloud Messaging, shared notification preferences and per-device campaign delivery. Native delivery remains disabled until provider configuration and device testing; existing Web Push remains available.
+- Prepared iOS notification registration hooks for future APNs configuration.
+
 ## 1.17.0
 
 - Added public privacy, terms, community safety and account deletion pages in every supported language, with explicit versioned community consent and links in settings.

@@ -4,6 +4,8 @@ import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import Close from '@mui/icons-material/Close';
 import { useNavigate } from 'react-router-dom';
+import { androidPushEnabled } from '../../lib/nativePushNotifications';
+import { unregisterCurrentPushSubscription } from '../../lib/pushNotifications';
 import { supabase } from '../../lib/supabaseClient';
 import { useTranslation } from 'react-i18next';
 import './AuthScreen.css';
@@ -55,6 +57,7 @@ export function ResetPasswordScreen() {
     }
     setLoading(true);
     try {
+      if (androidPushEnabled()) await unregisterCurrentPushSubscription();
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       setNotice(t('resetPassword.success'));

@@ -9,6 +9,7 @@ import {
   subscribeToPushNotifications,
   syncCurrentPushSubscription,
 } from '../../lib/pushNotifications';
+import { isNativeApp } from '../../lib/platform';
 import { ModalBase } from '../common/ModalBase';
 import './PushNotifications.css';
 
@@ -27,6 +28,18 @@ export function PushNotificationPrompt({ userId, enabled }: Readonly<PushNotific
   const environment = getPushEnvironment();
 
   useEffect(() => {
+    if (isNativeApp()) {
+      if (userId && enabled && environment === 'ready') {
+        void syncCurrentPushSubscription(userId).catch(() => undefined);
+        const refresh = () => {
+          if (document.visibilityState === 'visible') void syncCurrentPushSubscription(userId).catch(() => undefined);
+        };
+        document.addEventListener('visibilitychange', refresh);
+        return () => document.removeEventListener('visibilitychange', refresh);
+      }
+      setOpen(false);
+      return;
+    }
     if (
       !userId ||
       !enabled ||

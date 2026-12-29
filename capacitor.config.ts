@@ -5,6 +5,7 @@ const config: CapacitorConfig = {
   appName: 'Burger Wrapped',
   webDir: 'dist',
   plugins: {
+    PushNotifications: { presentationOptions: ['sound', 'alert'] },
     SystemBars: { insetsHandling: 'native', initialViewportFitValueHint: 'auto' },
   }
 };

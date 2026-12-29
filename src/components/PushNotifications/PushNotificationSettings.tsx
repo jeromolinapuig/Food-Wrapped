@@ -7,7 +7,9 @@ import { isNativeApp } from '../../lib/platform';
 import {
   PUSH_SUBSCRIPTION_CHANGED_EVENT,
   PushNotificationError,
-  VAPID_PUBLIC_KEY,
+  isPushConfigured,
+  getPushPermission,
+  syncCurrentPushSubscription,
   getCurrentPushSubscription,
   getPushEnvironment,
   subscribeToPushNotifications,
@@ -51,8 +53,11 @@ export function PushNotificationSettings({ userId }: Readonly<PushNotificationSe
   const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const environment = getPushEnvironment();
+  const [permission, setPermission] = useState<NotificationPermission>('default');
 
   const refreshSubscription = useCallback(async () => {
+    const currentPermission = await getPushPermission().catch(() => 'default' as const);
+    setPermission(currentPermission);
     const subscription = await getCurrentPushSubscription().catch(() => null);
     setSubscribed(Boolean(subscription));
   }, []);
@@ -73,6 +78,7 @@ export function PushNotificationSettings({ userId }: Readonly<PushNotificationSe
       } else if (data) {
         setPreferences(data as NotificationPreferences);
       }
+      if (isNativeApp() && isPushConfigured()) await syncCurrentPushSubscription(userId).catch(() => null);
       await refreshSubscription();
       if (!cancelled) setLoading(false);
     };
@@ -100,10 +106,12 @@ export function PushNotificationSettings({ userId }: Readonly<PushNotificationSe
         await subscribeToPushNotifications(userId);
         setSubscribed(true);
         setNotice('notifications.push.activated');
+        setPermission('granted');
       }
     } catch (error) {
       if (error instanceof PushNotificationError && error.code === 'permission_denied') {
         setNotice('notifications.push.permissionDenied');
+        setPermission('denied');
       } else {
         setNotice('notifications.push.activationError');
       }
@@ -132,7 +140,7 @@ export function PushNotificationSettings({ userId }: Readonly<PushNotificationSe
   };
 
   const statusKey = subscribed ? 'active' : 'inactive';
-  const unavailableKey = isNativeApp() ? 'nativePending' : !VAPID_PUBLIC_KEY
+  const unavailableKey = isNativeApp() && !isPushConfigured() ? 'nativePending' : !isPushConfigured()
     ? 'configurationMissing'
     : environment === 'ios_requires_install'
       ? 'installDescription'
@@ -140,8 +148,8 @@ export function PushNotificationSettings({ userId }: Readonly<PushNotificationSe
         ? 'iosRequiresUpdate'
       : environment === 'unsupported'
         ? 'unsupported'
-        : Notification.permission === 'denied'
-          ? 'permissionDeniedSettings'
+        : permission === 'denied'
+          ? (isNativeApp() ? 'androidPermissionDeniedSettings' : 'permissionDeniedSettings')
           : null;
   const canToggleSubscription = !unavailableKey || subscribed;
 
