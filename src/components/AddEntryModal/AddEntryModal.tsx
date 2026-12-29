@@ -1628,7 +1628,7 @@ export function AddEntryModal({
         const { error: uploadError } = await supabase.storage
           .from('food-photos')
           .upload(filePath, photoFile, {
-            cacheControl: '3600',
+            cacheControl: '60',
             upsert: false,
           });
         if (uploadError) throw uploadError;

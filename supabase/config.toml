@@ -11,3 +11,9 @@ verify_jwt = false
 
 [functions.send-admin-push-now]
 verify_jwt = true
+
+[functions.moderate-media]
+verify_jwt = true
+
+[functions.fulfill-account-deletion]
+verify_jwt = true

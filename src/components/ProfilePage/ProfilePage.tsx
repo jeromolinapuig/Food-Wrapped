@@ -1,3 +1,4 @@
+import { BlockedUsers } from '../UserBlockPanel/UserBlockPanel';
 import { useNativeCache } from '../../context/NativeCacheContext';
 import { CachedImage } from '../common/CachedImage';
 import { LoadingSpinner } from '../common/LoadingSpinner';
@@ -660,7 +661,7 @@ export function ProfilePage({
       const compressed = await compressImage(file, { maxWidth: 800, maxHeight: 800, quality: 0.7 });
       const fileExt = compressed.name.split('.').pop();
       const filePath = `${session.user.id}/${Date.now()}.${fileExt ?? 'jpg'}`;
-      const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, compressed, { upsert: true });
+      const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, compressed, { upsert: true, cacheControl: '60' });
       if (uploadError) throw uploadError;
       const { data: publicData } = supabase.storage.from('avatars').getPublicUrl(filePath);
       const newUrl = publicData.publicUrl;
@@ -1146,6 +1147,7 @@ export function ProfilePage({
               </div>
 
               <PushNotificationSettings userId={session.user.id} />
+              <BlockedUsers key={session.user.id} viewerId={session.user.id} />
 
               {profile?.is_admin ? (
                 <div className="bw-privacy-toggle">

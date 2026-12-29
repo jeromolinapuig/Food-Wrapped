@@ -107,7 +107,7 @@ export async function uploadEntryDraftPhoto(
   const path = `${userId}/drafts/${uniquePart}.${extension}`;
   const bucket = supabase.storage.from('food-photos');
   const { error } = await bucket.upload(path, photo, {
-    cacheControl: '3600',
+    cacheControl: '60',
     upsert: false,
   });
   if (error) throw error;

@@ -141,7 +141,7 @@ describe('entryDraft', () => {
     expect(supabaseMock.state.upload).toHaveBeenCalledWith(
       uploaded.path,
       photo,
-      { cacheControl: '3600', upsert: false },
+      { cacheControl: '60', upsert: false },
     );
   });
 

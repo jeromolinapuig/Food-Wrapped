@@ -56,10 +56,23 @@ export function PrivacyPage() {
   );
 }
 
-export function DeleteAccountPage() {
+export function DeleteAccountPage({ viewerId }: Readonly<{ viewerId?: string }> = {}) {
   const { t } = useTranslation();
   const [openError, setOpenError] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [requestBusy, setRequestBusy] = useState(false);
+  const [requestStatus, setRequestStatus] = useState<'sent' | 'error' | null>(null);
+  const requestDeletion = async () => {
+    if (!viewerId || !confirmed || requestBusy) return;
+    setRequestBusy(true); setRequestStatus(null);
+    try {
+      const result = await supabase.from('account_deletion_requests').insert({ user_id: viewerId });
+      if (result.error && result.error.code !== '23505') throw result.error;
+      setRequestStatus('sent');
+    } catch { setRequestStatus('error'); }
+    finally { setRequestBusy(false); }
+  };
   const openWeb = async () => {
     setOpenError(false);
     setOpening(true);
@@ -86,6 +99,16 @@ export function DeleteAccountPage() {
         <p>{t('legal.deleteScopeText')}</p>
         <p>{t('legal.deleteTiming')}</p>
       </section>
+      {viewerId && <section>
+        <label><input type="checkbox" checked={confirmed} disabled={requestBusy || requestStatus === 'sent'}
+          onChange={event => setConfirmed(event.target.checked)} /> {t('legal.deleteRequestConfirm')}</label>
+        <button type="button" className="bw-btn bw-btn-danger-outline"
+          disabled={!confirmed || requestBusy || requestStatus === 'sent'} onClick={() => void requestDeletion()}>
+          {requestBusy ? <LoadingSpinner inline /> : t('legal.deleteRequestButton')}
+        </button>
+        {requestStatus === 'sent' && <p role="status">{t('legal.deleteRequestSent')}</p>}
+        {requestStatus === 'error' && <p role="alert">{t('legal.deleteRequestError')}</p>}
+      </section>}
       <div className="bw-legal-actions">
         {isNativeApp() ? (
           <button type="button" className="bw-btn bw-btn-primary" onClick={() => void openWeb()} disabled={opening}>

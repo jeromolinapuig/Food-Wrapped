@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added reversible user blocking, restrictive database policies and owner-only media writes; restricted persistent native caching to the current account’s images. Added authenticated deletion requests and verified synthetic database erasure without removing shared catalog records. Prepared administrator-only media removal and account deletion Edge Functions; deployment and real Storage/Auth and Android verification remain pending.
+
 - Restricted administrative database privileges and internal push RPCs to their authorized roles, protected moderation records against forged resolution, and hid moderator-removed posts at the database layer. Verified report submission, priority deduplication and moderator resolution with rolled-back synthetic database fixtures; public media removal and the release still require validation.
 
 - Prioritized child-safety profile reports separately from the general queue, provided a safety contact when a report is blocked or fails, and applied an additional migration so other pending reports cannot prevent a later child-safety report. Documented the moderation procedure and acceptance checks.

@@ -97,6 +97,21 @@ const deriveDefaultUsername = (email?: string | null) => {
 function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [requiresUsername, setRequiresUsername] = useState(false);
+  const [socialRevision, setSocialRevision] = useState(0);
+  useEffect(() => {
+    const refresh = () => {
+      try {
+        for (const key of Object.keys(sessionStorage)) {
+          if (/^bw-(feed-|search-follows-|groups-v2-|group-invites-|profile-follow-counts-)/.test(key)) sessionStorage.removeItem(key);
+        }
+      } catch { /* optional cache */ }
+      setFeedFocusUser(null);
+      setFeedOpenProfileUserId(null);
+      setSocialRevision(value => value + 1);
+    };
+    window.addEventListener('bw-user-blocks-updated', refresh);
+    return () => window.removeEventListener('bw-user-blocks-updated', refresh);
+  }, []);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminModeEnabled, setAdminModeEnabled] = useState(false);
   const [feedFocusUser, setFeedFocusUser] = useState<FocusUser | null>(null);
@@ -357,7 +372,7 @@ function App() {
     <Suspense fallback={<StartupLogo />}>
       <Routes>
         <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/delete-account" element={<DeleteAccountPage />} />
+        <Route path="/delete-account" element={<DeleteAccountPage viewerId={session?.user.id} />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/community-guidelines" element={<CommunityGuidelinesPage />} />
       </Routes>
@@ -492,7 +507,7 @@ function App() {
       value={adminModeEnabled || location.pathname.startsWith("/admin") ? null : getActiveNativeCache(session?.user.id)}
     >
       <Suspense fallback={<StartupLogo />}>
-      <Routes>
+      <Routes key={socialRevision}>
         <Route
           path="/"
           element={

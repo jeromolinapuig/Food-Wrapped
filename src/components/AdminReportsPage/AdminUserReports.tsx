@@ -1,3 +1,4 @@
+import { AdminMediaRemoveButton } from './AdminMediaRemoveButton';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -71,6 +72,7 @@ export function AdminUserReports() {
           <p className="bw-helper">{new Date(report.created_at).toLocaleString()}</p>
           <p>{t('legal.adminReportedUser')}: {report.reported_user_id}</p>
           <p>{t('legal.adminReporter')}: {report.reporter_id}</p>
+          <AdminMediaRemoveButton kind="avatar" id={report.reported_user_id} />
           {report.details && <p>{t('legal.adminReportDetails')}: {report.details}</p>}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button type="button" className="bw-btn bw-btn-ghost" onClick={() => navigate(`/users/${report.reported_user_id}`, { state: { returnTo: '/admin/reports', adminView: true } })}>

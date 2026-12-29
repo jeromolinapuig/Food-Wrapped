@@ -69,9 +69,11 @@ describe('native media and data cache', () => {
     await cache.rememberImage('https://elsewhere.test/photo.jpg', 'photo', true);
     expect(fetcher).toHaveBeenCalledTimes(1);
     await cache.rememberImage(foreign, 'photo', true);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(1);
     expect(cache.getImage(foreign, 'photo')).toBeNull();
-    expect(cache.getImage(foreign, 'photo', true)).toMatch(/^local:/);
+    expect(cache.getImage(foreign, 'photo', true)).toBeNull();
+    await cache.rememberImage(base + 'avatars/two/1.jpg', 'avatar', true);
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
   it('evicts the oldest image to respect a storage limit and refetches missing files', async () => {

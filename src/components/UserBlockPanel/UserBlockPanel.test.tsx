@@ -1,0 +1,47 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { UserBlockPanel, BlockedUsers } from './UserBlockPanel';
+const { from, insert, order, maybeSingle } = vi.hoisted(() => ({ from: vi.fn(), insert: vi.fn(), order: vi.fn(), maybeSingle: vi.fn() }));
+vi.mock('../../lib/supabaseClient', () => ({ supabase: { from } }));
+beforeEach(() => {
+  vi.clearAllMocks();
+  from.mockReturnValue({
+    insert,
+    select: () => ({ eq: () => ({ order }) }),
+    delete: () => ({ eq: () => ({ eq: () => ({ select: () => ({ maybeSingle }) }) }) }),
+  });
+});
+describe('user block interface', () => {
+  it('only submits after explicit confirmation and signals a refresh', async () => {
+    insert.mockResolvedValue({ error: null });
+    const callback = vi.fn(), refreshed = vi.fn();
+    window.addEventListener('bw-user-blocks-updated', refreshed);
+    try {
+      render(<UserBlockPanel viewerId="owner" targetId="target" label="Someone" onBlocked={callback} />);
+      fireEvent.click(screen.getByRole('button', { name: 'legal.blockUser' }));
+      expect(insert).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'legal.blockConfirm' }));
+      await waitFor(() => expect(callback).toHaveBeenCalled());
+      expect(insert).toHaveBeenCalledWith({ blocked_user_id: 'target', label: 'Someone' });
+      expect(refreshed).toHaveBeenCalledTimes(1);
+    } finally { window.removeEventListener('bw-user-blocks-updated', refreshed); }
+  });
+  it('does not report success on a failed insert', async () => {
+    insert.mockResolvedValue({ error: { code: '42501' } });
+    const callback = vi.fn();
+    render(<UserBlockPanel viewerId="owner" targetId="target" onBlocked={callback} />);
+    fireEvent.click(screen.getByRole('button', { name: 'legal.blockUser' }));
+    fireEvent.click(screen.getByRole('button', { name: 'legal.blockConfirm' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('legal.blockError');
+    expect(callback).not.toHaveBeenCalled();
+  });
+  it('keeps a block visible if the server does not acknowledge the removal', async () => {
+    order.mockResolvedValue({ data: [{ blocked_user_id: 'target', label: 'Someone' }], error: null });
+    maybeSingle.mockResolvedValue({ data: null, error: null });
+    render(<BlockedUsers viewerId="owner" />);
+    fireEvent.click(screen.getByRole('button', { name: 'legal.blockedUsers' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'legal.unblockUser' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('legal.blockError');
+    expect(screen.getByText('Someone')).toBeInTheDocument();
+  });
+});
