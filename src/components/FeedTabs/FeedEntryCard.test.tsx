@@ -126,8 +126,10 @@ describe('FeedEntryCard', () => {
     };
     openReport();
     expect(report).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'legal.reportPost' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'legal.reportSend' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(report).not.toHaveBeenCalled();
     openReport();
     fireEvent.change(screen.getByLabelText('legal.reportReason'), { target: { value: 'spam' } });
@@ -136,6 +138,8 @@ describe('FeedEntryCard', () => {
     expect(screen.getByLabelText('legal.reportReason')).toHaveValue('spam');
     fireEvent.click(screen.getByRole('button', { name: 'legal.reportSend' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('legal.reportStatus_success'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveClass('bw-report-snackbar');
     expect(report).toHaveBeenCalledTimes(2);
     expect(report).toHaveBeenLastCalledWith(baseEntry, 'spam');
     openReport();

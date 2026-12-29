@@ -13,6 +13,7 @@ describe('profile reports', () => {
     const user = userEvent.setup();
     render(<UserReportPanel viewerId="reporter" reportedUserId="subject" />);
     await user.click(screen.getByRole('button', { name: 'legal.reportUser' }));
+    expect(screen.getByRole('dialog', { name: 'legal.reportUser' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'legal.reportSend' })).toBeDisabled();
     await user.selectOptions(screen.getByLabelText('legal.reportReason'), 'child_safety');
     expect(screen.getByText('legal.childReportText', { exact: false })).toBeVisible();
@@ -27,6 +28,8 @@ describe('profile reports', () => {
     await user.click(screen.getByRole('button', { name: 'legal.reportSend' }));
     expect(insert).toHaveBeenCalledWith({ reported_user_id: 'subject', reason: 'child_safety', details: 'Please review this profile.' });
     expect(await screen.findByRole('status')).toHaveTextContent('legal.reportStatus_success');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveClass('bw-report-snackbar');
   });
 
   it('explains duplicate pending reports', async () => {
@@ -75,6 +78,7 @@ describe('comment reports',()=>{
     const user=userEvent.setup();
     render(<UserReportPanel viewerId="reporter" reportedUserId="author" commentId="comment-id" />);
     await user.click(screen.getByRole('button',{name:'legal.reportComment'}));
+    expect(screen.getByRole('dialog', { name: 'legal.reportComment' })).toBeVisible();
     await user.selectOptions(screen.getByLabelText('legal.reportReason'),'child_safety');
     await user.click(screen.getByRole('button',{name:'legal.reportSend'}));
     expect(insert).toHaveBeenCalledWith({comment_id:'comment-id',reason:'child_safety',details:null});

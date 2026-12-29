@@ -8,9 +8,10 @@ type Props = {
   reason: ReportReason | '';
   onChange: (reason: ReportReason | '') => void;
   disabled: boolean;
+  autofocus?: boolean;
 };
 
-export function ReportReasonField({ reason, onChange, disabled }: Readonly<Props>) {
+export function ReportReasonField({ reason, onChange, disabled, autofocus = false }: Readonly<Props>) {
   const { t } = useTranslation();
   const id = useId();
   return <>
@@ -19,7 +20,7 @@ export function ReportReasonField({ reason, onChange, disabled }: Readonly<Props
       <select id={id} className="bw-input" value={reason} onChange={event => {
         const value = event.target.value;
         onChange(isReportReason(value) ? value : '');
-      }} disabled={disabled} required>
+      }} disabled={disabled} autoFocus={autofocus} required>
         <option value="">{t('legal.reportSelectReason')}</option>
         {REPORT_REASONS.map(value => <option key={value} value={value}>{t(reportReasonKey(value))}</option>)}
       </select>

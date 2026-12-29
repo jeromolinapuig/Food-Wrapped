@@ -1,8 +1,37 @@
 .bw-user-report { margin: 12px 0 0; width: 100%; }
 .bw-user-report > button { font-size: .9rem; }
-.bw-user-report > p { font-size: .9rem; color: var(--bw-text-muted); margin: 0; }
-.bw-user-report-form { display: grid; gap: 12px; padding: 14px; background: var(--bw-surface); border: 1px solid var(--bw-border, #8884); border-radius: 12px; text-align: start; }
-.bw-user-report-form h3 { font-size: 1rem; margin: 0; }
+.bw-report-dialog-paper.MuiPaper-root {
+  background: var(--bw-surface);
+  color: var(--bw-text);
+  border-radius: 24px;
+  max-width: 400px;
+  width: calc(100% - 24px);
+  margin: 12px;
+}
+.bw-user-report-form { display: grid; gap: 14px; padding: 18px; text-align: start; }
+.bw-user-report-form .bw-confirm-title { font-size: 1.125rem; margin: 0; }
 .bw-user-report-form .bw-field { margin: 0; }
 .bw-user-report-form .bw-textarea { width: 100%; }
+.bw-user-report-form .bw-helper { margin: 0; overflow-wrap: anywhere; }
 .bw-user-report-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.bw-report-snackbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(400px, calc(100vw - 24px));
+  padding: 10px 12px 10px 16px;
+  border-radius: 14px;
+  color: var(--bw-text);
+  background: var(--bw-surface);
+  border: 1px solid var(--bw-scrollbar-thumb);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .2);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.bw-report-snackbar > div { flex: 1 1 120px; min-width: 0; }
+.bw-report-snackbar .bw-helper { margin: 6px 0 0; }
+.bw-report-snackbar > button { flex: 0 0 auto; margin-left: auto; font-size: .85rem; }

@@ -1,6 +1,6 @@
 import { CachedImage } from '../common/CachedImage';
-import { ReportReasonField, SafetyReportContact } from '../UserReportPanel/ReportReasonField';
-import { reportStatusKey, type ReportReason, type ReportOutcome } from '../../lib/reportReasons';
+import { ReportDialog } from '../UserReportPanel/ReportDialog';
+import type { ReportReason, ReportOutcome } from '../../lib/reportReasons';
 import {
   Bookmark,
   ChatBubbleOutline,
@@ -117,9 +117,7 @@ export function FeedEntryCard({
   const [shareAnchorEl, setShareAnchorEl] = useState<HTMLElement | null>(null);
   const [isDownloadPending, setIsDownloadPending] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
-  const [reportState, setReportState] = useState<'pending' | ReportOutcome | 'error' | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
-  const [reportReason, setReportReason] = useState<ReportReason | ''>('');
   const navigate = useNavigate();
   const date = new Date(entry.datetime);
   const formattedDate = date.toLocaleString(undefined, {
@@ -315,12 +313,9 @@ export function FeedEntryCard({
               )}
               {canReport && (
                 <MenuItem
-                  disabled={reportState === 'pending'}
                   onClick={() => {
                     handleCloseMenu();
                     setReportOpen(true);
-                    setReportReason('');
-                    setReportState(null);
                   }}
                 >
                   <ListItemText>
@@ -353,37 +348,6 @@ export function FeedEntryCard({
         </div>
 
         <div className="bw-feed-body">
-          {canReport && reportOpen && (
-            <form className="bw-user-report-form" onSubmit={async event => {
-              event.preventDefault();
-              if (!onReportEntry || !reportReason || reportState === 'pending') return;
-              setReportState('pending');
-              try {
-                setReportState(await onReportEntry(entry, reportReason));
-                setReportOpen(false);
-              } catch {
-                setReportState('error');
-              }
-            }}>
-              <h3>{t('legal.reportPost')}</h3>
-              <ReportReasonField reason={reportReason} onChange={setReportReason} disabled={reportState === 'pending'} />
-              {reportState === 'error' && <p role="alert">{t(reportStatusKey('error'))}</p>}
-              <div className="bw-user-report-actions">
-                <button type="button" className="bw-btn bw-btn-ghost" disabled={reportState === 'pending'} onClick={() => {
-                  setReportOpen(false); setReportReason(''); setReportState(null);
-                }}>{t('common.cancel')}</button>
-                <button type="submit" className="bw-btn bw-btn-primary" disabled={!reportReason || reportState === 'pending'}>
-                  {reportState === 'pending' ? t('common.loading') : t('legal.reportSend')}
-                </button>
-              </div>
-            </form>
-          )}
-          {canReport && !reportOpen && (reportState === 'success' || reportState === 'duplicate') && (
-            <div className="bw-feed-notes" role="status">
-              {t(reportStatusKey(reportState))}
-              {reportState === 'duplicate' && reportReason === 'child_safety' && <SafetyReportContact />}
-            </div>
-          )}
           <div className="bw-feed-restaurant">
             <div className="bw-history-restaurant">
               {isHomemade ? (
@@ -621,6 +585,13 @@ export function FeedEntryCard({
           onRequestDelete={onRequestDeleteComment}
         />
       </article>
+      {canReport && onReportEntry && <ReportDialog
+        key={`${entry.id}:${viewerId}`}
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        titleKey="legal.reportPost"
+        onSubmit={reason => onReportEntry(entry, reason)}
+      />}
       <EntryComments
         variant="card"
         entryUserId={entry.userId}

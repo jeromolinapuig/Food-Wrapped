@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show post, profile and comment report forms in a modal and success or duplicate feedback in a snackbar above the mobile navigation. Keep failed reports open for retry and the child-safety contact visible when a duplicate blocks submission.
+
 - Require choosing a reason before reporting a post, display localized confirmations and errors, and prioritize child-safety post reports in the admin queue. Pending generic reports can be categorized and pending general reports escalated to child-safety without overwriting a classified safety report in the new client.
 
 - Record versioned community consent on the server rather than trusting editable session metadata. Prepared database content-creation restrictions, disabled until compatible clients have been validated and distributed.
