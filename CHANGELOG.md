@@ -2,32 +2,13 @@
 
 ## Unreleased
 
-- Add an exclusive, server-configured disposable-account allowlist for hosted erasure acceptance testing, without enabling automatic erasure for other accounts.
+## 1.17.0
 
-- Move blocked users into a dedicated privacy-settings page with an accessible, themed user list, initials, empty and error states, and a consistent unblock action.
-
-- Respect user blocks in the ordinary social experience even for administrator accounts; retain explicitly selected moderation access and compatibility with legacy releases. Show confirmed block and unblock feedback in a persistent app-level snackbar.
-
-- Align profile report and block actions as compact, themed, icon-labeled secondary buttons and use a consistent confirmation dialog before blocking. Keep comment reporting visually secondary.
-
-- Show post, profile and comment report forms in a modal and success or duplicate feedback in a snackbar above the mobile navigation. Keep failed reports open for retry and the child-safety contact visible when a duplicate blocks submission.
-
-- Require choosing a reason before reporting a post, display localized confirmations and errors, and prioritize child-safety post reports in the admin queue. Pending generic reports can be categorized and pending general reports escalated to child-safety without overwriting a classified safety report in the new client.
-
-- Record versioned community consent on the server rather than trusting editable session metadata. Prepared database content-creation restrictions, disabled until compatible clients have been validated and distributed.
-
-- Added private comment reports and an audited moderation queue, with safety reports prioritized and withdrawal verified before closure. Hardened group membership RPCs and temporarily blocked new owner resources only after an administrator starts a verified account erasure. Added a disposable Auth/Storage integration workflow independent of hosted credentials.
-
-- Added reversible user blocking, restrictive database policies and owner-only media writes; restricted persistent native caching to the current account’s images. Added authenticated deletion requests and verified synthetic database erasure without removing shared catalog records. Prepared administrator-only media removal and account deletion Edge Functions. Disposable real Auth/Storage integration passed; media moderation deployed with JWT required. Hosted end-to-end verification, deployment of account deletion and Android testing remain pending.
-
-- Restricted administrative database privileges and internal push RPCs to their authorized roles, protected moderation records against forged resolution, and hid moderator-removed posts at the database layer. Verified report submission, priority deduplication and moderator resolution with rolled-back synthetic database fixtures; public media removal and the release still require validation.
-
-- Prioritized child-safety profile reports separately from the general queue, provided a safety contact when a report is blocked or fails, and applied an additional migration so other pending reports cannot prevent a later child-safety report. Documented the moderation procedure and acceptance checks.
-
-- Added public privacy, account deletion request, terms and community safety pages, explicit versioned community consent and account settings links in all supported languages.
-- Added user reporting and an admin review queue with database migrations applied and verified; post reports now show a result. Documented pending Google Play safety checks and the read-only Supabase schema inventory.
-
-- Fixed signed Android release builds on GitHub runners where Android SDK command-line tools are missing from PATH. The workflow locates or installs the SDK before signing.
+- Added public privacy, terms, community safety and account deletion pages in every supported language, with explicit versioned community consent and links in settings.
+- Added post, profile and comment reporting with localized reason selection, confirmation and feedback, plus administrator review and content-removal workflows.
+- Added reversible user blocking, a dedicated blocked-users settings page and consistent confirmation and feedback. Updated native media caching to respect account boundaries.
+- Added account deletion requests in settings and tools for administrators to process verified requests.
+- Improved Android release tooling and synchronized Android and iOS version metadata for internal testing.
 
 ## 1.16.3
 
