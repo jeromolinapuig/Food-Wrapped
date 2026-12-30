@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.18.6
+
+- Enabled seasonal Annual Wrapped on Android through the release environment configuration, matching the web experience.
+
 ## 1.18.5
 
 - Detailed, recipient-localized Android activity push notifications match Web Push.
