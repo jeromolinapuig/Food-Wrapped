@@ -1,0 +1,128 @@
+name: Promote Android 1.18.0 to closed testing
+
+# Promote the already uploaded, verified 1.18.0 native preview; never upload it again.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  promote-alpha:
+    if: github.repository == 'jeromolinapuig/Food-Wrapped' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: google-play
+    steps:
+      - name: Check out trusted publisher from main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install trusted Google API authentication dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/play-venv"
+          "$RUNNER_TEMP/play-venv/bin/python" -m pip install -r scripts/requirements-google-play.txt
+
+      - name: Promote existing version 6 from internal to alpha only
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/play-venv/bin/python" - <<'PY'
+          import json
+          import os
+          import sys
+          from urllib.parse import quote
+
+          sys.path.insert(0, "scripts")
+          from google_play_release import BASE, SCOPE, PlayAPI, ReleaseError
+
+          VERSION = "1.18.0"
+          CODE = 6
+
+          def promote(api):
+              edit_id = api.request("POST", BASE, json={}).get("id")
+              if not edit_id:
+                  raise ReleaseError("Google Play did not return an edit ID.")
+              edit_url = f"{BASE}/{quote(edit_id, safe='')}"
+              committed = False
+              try:
+                  tracks = api.request("GET", edit_url + "/tracks").get("tracks", [])
+                  by_name = {track["track"]: track for track in tracks}
+                  source = by_name.get("internal")
+                  target = by_name.get("alpha")
+                  if source is None or target is None:
+                      raise ReleaseError("The internal or alpha track does not exist.")
+                  def version_codes(release):
+                      return [int(code) for code in release.get("versionCodes", [])]
+                  release = next((
+                      item for item in source.get("releases", [])
+                      if item.get("status") == "completed" and
+                      item.get("name") == VERSION and version_codes(item) == [CODE]
+                  ), None)
+                  if release is None:
+                      raise ReleaseError("The exact completed 1.18.0 (6) release was not found on internal.")
+                  target_releases = target.get("releases", [])
+                  if any(item.get("status") != "completed" for item in target_releases):
+                      raise ReleaseError("Alpha has a non-completed release. No changes were made.")
+                  if any(version_codes(item) == [CODE] for item in target_releases):
+                      print("Google Play already has 1.18.0 (6) completed on alpha; no change needed.")
+                      return
+                  if any(code >= CODE for item in target_releases for code in version_codes(item)):
+                      raise ReleaseError("Alpha already includes version 6 or newer. No changes were made.")
+                  if any(code > CODE for track in tracks for item in track.get("releases", [])
+                         for code in version_codes(item)):
+                      raise ReleaseError("A newer version exists on another track. No changes were made.")
+                  bundles = api.request("GET", edit_url + "/bundles").get("bundles", [])
+                  if not any(int(item.get("versionCode", -1)) == CODE for item in bundles):
+                      raise ReleaseError("Existing version 6 AAB not found; no re-upload attempted.")
+
+                  promoted = {
+                      "name": VERSION,
+                      "versionCodes": [str(CODE)],
+                      "status": "completed",
+                  }
+                  if release.get("releaseNotes"):
+                      promoted["releaseNotes"] = release["releaseNotes"]
+                  if release.get("inAppUpdatePriority") is not None:
+                      promoted["inAppUpdatePriority"] = release["inAppUpdatePriority"]
+                  api.request("PUT", edit_url + "/tracks/alpha",
+                              json={"track": "alpha", "releases": [promoted]})
+                  api.request("POST", edit_url + ":validate")
+                  api.request("POST", edit_url + ":commit",
+                              params={"changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
+                  committed = True
+                  print("Google Play accepted promotion of existing 1.18.0 (6) from internal to alpha.")
+              finally:
+                  if not committed:
+                      try:
+                          api.request("DELETE", edit_url)
+                      except Exception:
+                          pass
+
+          def main():
+              secret = os.environ.get("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON", "")
+              if not secret:
+                  raise ReleaseError("Configure GOOGLE_PLAY_SERVICE_ACCOUNT_JSON in google-play.")
+              from google.oauth2 import service_account
+              from google.auth.transport.requests import AuthorizedSession
+              credentials = service_account.Credentials.from_service_account_info(
+                  json.loads(secret), scopes=[SCOPE])
+              with AuthorizedSession(credentials) as session:
+                  promote(PlayAPI(session))
+
+          if __name__ == "__main__":
+              try:
+                  main()
+              except ReleaseError as error:
+                  print(str(error), file=sys.stderr)
+                  sys.exit(1)
+              except Exception as error:
+                  print(f"Promotion failed ({type(error).__name__}). Check Play Console before retrying.", file=sys.stderr)
+                  sys.exit(1)
+          PY
