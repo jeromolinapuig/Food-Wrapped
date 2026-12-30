@@ -63,7 +63,7 @@ export const processAdminDeliveries = async (
         const statusCode = getWebPushStatusCode(sendError);
         if (statusCode === 404 || statusCode === 410) {
           result.skipped += 1;
-          await supabase.from('push_subscriptions').delete().eq('id', delivery.subscription_id);
+          await supabase.from('push_subscriptions').delete().eq('id', delivery.subscription_id).eq('endpoint', delivery.endpoint);
           return;
         }
 
@@ -71,13 +71,12 @@ export const processAdminDeliveries = async (
         console.error('Admin push delivery failed', {
           deliveryId: delivery.delivery_id,
           statusCode,
-          error: sendError,
         });
         await supabase
           .from('admin_notification_deliveries')
           .update({
             status: 'failed',
-            error_message: sendError instanceof Error ? sendError.message.slice(0, 500) : 'Push delivery failed',
+            error_message: 'Push delivery failed',
             updated_at: new Date().toISOString(),
           })
           .eq('id', delivery.delivery_id);

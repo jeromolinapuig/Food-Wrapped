@@ -43,3 +43,12 @@ create policy fixture_storage_owner_read on storage.objects for select to authen
 create policy fixture_storage_owner_insert on storage.objects for insert to authenticated with check(split_part(name,'/',1)=auth.uid()::text);
 create policy fixture_storage_owner_update on storage.objects for update to authenticated using(owner_id=auth.uid()::text) with check(owner_id=auth.uid()::text);
 create policy fixture_storage_owner_delete on storage.objects for delete to authenticated using(owner_id=auth.uid()::text);
+
+-- Minimal private subscription table used by the same device queue in production.
+create table public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade,
+  endpoint text not null unique, p256dh text not null, auth text not null, user_agent text,
+  timezone text not null default 'UTC', created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+alter table public.push_subscriptions enable row level security;
+grant all on public.push_subscriptions to service_role;

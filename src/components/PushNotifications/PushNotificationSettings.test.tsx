@@ -18,7 +18,9 @@ const { pushMocks, supabaseMock } = vi.hoisted(() => ({
 vi.mock('../../lib/pushNotifications', () => ({
   PUSH_SUBSCRIPTION_CHANGED_EVENT: 'bw-push-subscription-changed',
   PushNotificationError: class PushNotificationError extends Error {},
-  VAPID_PUBLIC_KEY: 'public-key',
+  isPushConfigured: () => true,
+  getPushPermission: async () => 'granted',
+  syncCurrentPushSubscription: vi.fn().mockResolvedValue(null),
   getPushEnvironment: () => 'ready',
   ...pushMocks,
 }));

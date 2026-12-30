@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Capacitor } from '@capacitor/core';
-import { getAuthRedirect, getPublicOrigin, parseNativeAuthCallback } from './platform';
+import { getAuthRedirect, getPublicOrigin, parseNativeAuthCallback, parsePushNavigation } from './platform';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -33,5 +33,15 @@ describe('mobile platform boundaries', () => {
     expect(parseNativeAuthCallback('es.burgerwrapped.app://evil/login?code=abc')).toBeNull();
     expect(parseNativeAuthCallback('es.burgerwrapped.app://auth/admin?code=abc')).toBeNull();
     expect(parseNativeAuthCallback('es.burgerwrapped.app://auth/login?code=a&code=b')?.code).toBeNull();
+  });
+});
+
+describe('notification navigation', () => {
+  it('accepts relative app routes and refuses external destinations', () => {
+    expect(parsePushNavigation('/posts/abc')).toBe('/posts/abc');
+    expect(parsePushNavigation('/groups?tab=invites')).toBe('/groups?tab=invites');
+    for (const value of ['https://evil.example', '//evil.example', '/\\evil.example', '/admin/reports', '/a/../admin/reports', null]) {
+      expect(parsePushNavigation(value)).toBeNull();
+    }
   });
 });

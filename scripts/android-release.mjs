@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
+import { readReleaseMetadata } from './release-metadata.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const signingKeys = [
@@ -11,24 +12,7 @@ const signingKeys = [
 ];
 
 export function getReleaseMetadata(directory = root, tag = '') {
-  const read = path => readFileSync(resolve(directory, path), 'utf8');
-  const version = JSON.parse(read('package.json')).version;
-  const lock = JSON.parse(read('package-lock.json'));
-  const gradle = read('android/app/build.gradle');
-  const ios = read('ios/App/App.xcodeproj/project.pbxproj');
-  const versionName = gradle.match(/^\s*versionName\s+"([^"]+)"/m)?.[1];
-  const versionCode = Number(gradle.match(/^\s*versionCode\s+(\d+)\s*$/m)?.[1]);
-  const iosVersions = [...ios.matchAll(/MARKETING_VERSION\s*=\s*([^;]+);/g)].map(m => m[1].trim());
-  const iosBuilds = [...ios.matchAll(/CURRENT_PROJECT_VERSION\s*=\s*(\d+);/g)].map(m => Number(m[1]));
-  if (!/^\d+\.\d+\.\d+$/.test(version) || lock.version !== version ||
-      lock.packages?.['']?.version !== version || versionName !== version ||
-      !iosVersions.length || iosVersions.some(v => v !== version) ||
-      !Number.isInteger(versionCode) || versionCode < 1 || versionCode > 2100000000 ||
-      !iosBuilds.length || iosBuilds.some(v => v !== versionCode)) {
-    throw new Error('Release versions must match package.json, package-lock.json, Android and iOS.');
-  }
-  if (tag && tag !== 'v' + version) throw new Error('Release tag must be v' + version + '.');
-  return { version, versionCode };
+  return readReleaseMetadata(path => readFileSync(resolve(directory, path), 'utf8'), tag);
 }
 
 export function validatePublicBackend(env) {
@@ -57,9 +41,20 @@ function run(command, args, cwd, quiet = false, environment = process.env) {
   return result.stdout;
 }
 
+export function validateNativePushConfig(env, directory = root) {
+  if (String(env.VITE_NATIVE_PUSH_ENABLED).toLowerCase() !== 'true') return;
+  let config;
+  try { config = JSON.parse(readFileSync(resolve(directory, 'android/app/google-services.json'), 'utf8')); }
+  catch { throw new Error('Native push requires android/app/google-services.json.'); }
+  if (!config.project_info?.project_id || !config.client?.some(client =>
+    client.client_info?.android_client_info?.package_name === 'es.burgerwrapped.app')) {
+    throw new Error('Firebase Android configuration must match es.burgerwrapped.app.');
+  }
+}
 function buildBundle() {
   const env = { ...loadEnv('production', root, 'VITE_'), ...process.env };
   validatePublicBackend(env);
+  validateNativePushConfig(env);
   if (signingKeys.some(key => !env[key]?.trim())) throw new Error('Four BW_ANDROID_* release signing variables are required.');
   env.BW_ANDROID_KEYSTORE_PATH = resolve(env.BW_ANDROID_KEYSTORE_PATH);
   if (!existsSync(env.BW_ANDROID_KEYSTORE_PATH) || !statSync(env.BW_ANDROID_KEYSTORE_PATH).isFile()) {

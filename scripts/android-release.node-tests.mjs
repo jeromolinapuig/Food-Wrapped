@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getReleaseMetadata, validatePublicBackend } from './android-release.mjs';
+import { getReleaseMetadata, validatePublicBackend, validateNativePushConfig } from './android-release.mjs';
 
 test('repository release metadata is synchronized', () => {
   const { version, versionCode } = getReleaseMetadata();
@@ -40,4 +40,19 @@ test('only accepts real HTTPS backend and public client key types', () => {
   }
   assert.throws(() => validatePublicBackend({ VITE_SUPABASE_URL: 'https://example.invalid', VITE_SUPABASE_ANON_KEY: jwt('anon') }));
   assert.throws(() => validatePublicBackend({ VITE_SUPABASE_URL: 'http://test.supabase.co', VITE_SUPABASE_ANON_KEY: jwt('anon') }));
+});
+
+test('requires a matching Firebase Android config only for enabled native push builds', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'bw-firebase-test-'));
+  try {
+    mkdirSync(join(repo,'android/app'), { recursive: true });
+    assert.doesNotThrow(() => validateNativePushConfig({}, repo));
+    const env = { VITE_NATIVE_PUSH_ENABLED: 'true' };
+    assert.throws(() => validateNativePushConfig(env, repo), /google-services/);
+    const file = join(repo,'android/app/google-services.json');
+    writeFileSync(file, JSON.stringify({ project_info: { project_id: 'test' }, client: [{ client_info: { android_client_info: { package_name: 'invalid' } } }] }));
+    assert.throws(() => validateNativePushConfig(env, repo), /match/);
+    writeFileSync(file, JSON.stringify({ project_info: { project_id: 'test' }, client: [{ client_info: { android_client_info: { package_name: 'es.burgerwrapped.app' } } }] }));
+    assert.doesNotThrow(() => validateNativePushConfig(env, repo));
+  } finally { rmSync(repo, { recursive: true, force: true }); }
 });

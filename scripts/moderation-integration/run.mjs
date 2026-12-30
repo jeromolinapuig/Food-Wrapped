@@ -33,6 +33,24 @@ assert.equal(check(await owner.client.rpc('accept_community_terms',{p_version:'1
 assert.equal(check(await owner.client.rpc('has_accepted_community_terms'),'recorded terms'),true);
 assert.equal(check(await other.client.rpc('has_accepted_community_terms'),'other user terms'),false);
 console.log('PASS versioned consent and isolation via actual Auth session');
+const device=randomUUID(), otherDevice=randomUUID(), pushToken='synthetic-'+randomUUID(), rotated='synthetic-'+randomUUID();
+const registerArgs=(account,installation,token)=>({p_installation_id:installation,p_token:token,p_timezone:'Europe/Madrid',p_user_id:account.id});
+check(await owner.client.rpc('register_android_push_subscription',registerArgs(owner,device,pushToken)),'register native token');
+assert.equal(check(await owner.client.rpc('get_android_push_subscription',{p_installation_id:device}),'own device'),'fcm:'+pushToken);
+assert.equal(check(await other.client.rpc('get_android_push_subscription',{p_installation_id:device}),'other device'),null);
+
+assert.ok((await other.client.rpc('register_android_push_subscription',registerArgs(other,otherDevice,pushToken))).error,'cannot steal token from another account');
+assert.ok((await other.client.rpc('register_android_push_subscription',registerArgs(owner,otherDevice,rotated))).error,'cannot register on behalf of another account');
+check(await owner.client.rpc('register_android_push_subscription',registerArgs(owner,device,rotated)),'rotate token for same installation');
+assert.equal(check(await owner.client.rpc('get_android_push_subscription',{p_installation_id:device}),'rotated token'),'fcm:'+rotated);
+const rows=check(await service.from('push_subscriptions').select('endpoint').eq('user_id',owner.id),'device count');
+assert.equal(rows.length,1);
+assert.ok((await other.client.rpc('unregister_android_push_subscription',{p_installation_id:device,p_user_id:owner.id})).error,'cannot unregister another account');
+check(await owner.client.rpc('unregister_android_push_subscription',{p_installation_id:device,p_user_id:owner.id}),'unregister native device');
+assert.equal(check(await owner.client.rpc('get_android_push_subscription',{p_installation_id:device}),'removed subscriber'),null);
+check(await owner.client.rpc('register_android_push_subscription',registerArgs(owner,device,rotated)),'register again to check deletion cascade');
+console.log('PASS Android token rotation, account isolation and opt-out via actual local Auth');
+
 const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=','base64'); // generated 1px test image
 const upload=async(account,bucket,filename)=>{
   const path=account.id+'/'+filename;
@@ -93,7 +111,9 @@ check(await service.from('groups').delete().eq('id',group.id),'remove only dispo
 assert.equal(check(await service.rpc('begin_account_erasure',{p_user:owner.id,p_actor:admin.id}),'claim'),true);
 assert.ok((await owner.client.storage.from('food-photos').upload(owner.id+'/race.png',bytes)).error,'new upload rejected while erasing');
 assert.ok((await owner.client.from('groups').insert({name:'Synthetic race',owner_id:owner.id})).error,'new group rejected while erasing');
+assert.ok((await owner.client.rpc('register_android_push_subscription',registerArgs(owner,otherDevice,pushToken))).error,'registration denied while erasing');
 expectOk(await invoke(admin,'fulfill-account-deletion',requestBody),'deleted');
+assert.equal(check(await service.from('push_subscriptions').select('id').eq('user_id',owner.id),'push token cascade').length,0);
 assert.equal(check(await service.from('profiles').select('id').eq('id',owner.id),'profile gone').length,0);
 assert.equal(check(await service.rpc('account_owned_media',{p_user_id:owner.id}),'storage inventory gone').length,0);
 assert.ok((await service.auth.admin.getUserById(owner.id)).error,'Auth user gone');

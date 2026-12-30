@@ -1,5 +1,9 @@
 import { supabase } from './supabaseClient';
 import { isNativeApp } from './platform';
+import {
+  androidPushEnabled, androidPushPermission, getAndroidPushSubscription,
+  registerAndroidPush, requestAndroidPushPermission, unregisterAndroidPush,
+} from './nativePushNotifications';
 
 export const VAPID_PUBLIC_KEY = String(import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '').trim();
 export const PUSH_SUBSCRIPTION_CHANGED_EVENT = 'bw-push-subscription-changed';
@@ -42,6 +46,7 @@ export const isStandaloneApp = () => {
 };
 
 export const getPushEnvironment = (): PushEnvironment => {
+  if (androidPushEnabled()) return 'ready';
   if (isNativeApp() || typeof window === 'undefined' || typeof navigator === 'undefined') return 'unsupported';
   if (isIos() && !isStandaloneApp()) return 'ios_requires_install';
   if (isIos() && !hasPushApis()) return 'ios_requires_update';
@@ -90,7 +95,18 @@ export const getDeviceTimeZone = () => {
   }
 };
 
+export const isPushConfigured = () => isNativeApp() ? androidPushEnabled() : Boolean(VAPID_PUBLIC_KEY);
+
+export const getPushPermission = async (): Promise<NotificationPermission> => {
+  if (androidPushEnabled()) {
+    const permission = await androidPushPermission();
+    return permission === 'granted' || permission === 'denied' ? permission : 'default';
+  }
+  return typeof Notification === 'undefined' ? 'default' : Notification.permission;
+};
+
 export const getCurrentPushSubscription = async () => {
+  if (androidPushEnabled()) return getAndroidPushSubscription();
   if (getPushEnvironment() !== 'ready') return null;
   const registration = await getReadyServiceWorker();
   return registration.pushManager.getSubscription();
@@ -131,6 +147,21 @@ const registerSubscription = async (subscription: PushSubscription, userId: stri
 };
 
 export const subscribeToPushNotifications = async (userId: string) => {
+  if (androidPushEnabled()) {
+    try {
+      const current = await androidPushPermission();
+      const permission = current === 'granted' ? current : (await requestAndroidPushPermission()).receive;
+      if (permission !== 'granted') throw new PushNotificationError(
+        permission === 'denied' ? 'permission_denied' : 'subscription_failed', 'Notification permission was not granted.'
+      );
+      const subscription = await registerAndroidPush(userId, getDeviceTimeZone());
+      dispatchSubscriptionChanged();
+      return subscription;
+    } catch (error) {
+      if (error instanceof PushNotificationError) throw error;
+      throw new PushNotificationError('subscription_failed', 'Could not register this device.');
+    }
+  }
   if (!VAPID_PUBLIC_KEY) {
     throw new PushNotificationError('configuration', 'VITE_VAPID_PUBLIC_KEY is not configured.');
   }
@@ -188,17 +219,33 @@ export const subscribeToPushNotifications = async (userId: string) => {
 };
 
 export const syncCurrentPushSubscription = async (userId: string) => {
+  if (androidPushEnabled()) {
+    const subscription = await getAndroidPushSubscription();
+    if (!subscription) return null; // No silent opt-in on a new account or device.
+    if (await androidPushPermission() !== 'granted') {
+      await unregisterAndroidPush();
+      dispatchSubscriptionChanged();
+      return null;
+    }
+    return registerAndroidPush(userId, getDeviceTimeZone());
+  }
   if (!VAPID_PUBLIC_KEY || getPushEnvironment() !== 'ready' || Notification.permission !== 'granted') {
     return null;
   }
-  const subscription = await getCurrentPushSubscription();
+  const subscription = await (await getReadyServiceWorker()).pushManager.getSubscription();
   if (!subscription) return null;
   await registerSubscription(subscription, userId);
   return subscription;
 };
 
 export const unsubscribeFromPushNotifications = async () => {
-  const subscription = await getCurrentPushSubscription();
+  if (androidPushEnabled()) {
+    await unregisterAndroidPush();
+    dispatchSubscriptionChanged();
+    return;
+  }
+  if (getPushEnvironment() !== 'ready') return;
+  const subscription = await (await getReadyServiceWorker()).pushManager.getSubscription();
   if (!subscription) return;
 
   const { error } = await supabase.rpc('unregister_push_subscription', {
@@ -213,6 +260,10 @@ export const unsubscribeFromPushNotifications = async () => {
 };
 
 export const unregisterCurrentPushSubscription = async () => {
+  if (androidPushEnabled()) {
+    await unsubscribeFromPushNotifications();
+    return;
+  }
   try {
     await unsubscribeFromPushNotifications();
   } catch (error) {

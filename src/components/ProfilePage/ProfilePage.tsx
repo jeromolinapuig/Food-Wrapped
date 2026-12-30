@@ -804,6 +804,7 @@ export function ProfilePage({
       sessionStorage.clear();
     } catch (err) {
       console.error('No se pudo cerrar sesion', err);
+      setError(t('notifications.push.signOutError'));
     }
   };
 

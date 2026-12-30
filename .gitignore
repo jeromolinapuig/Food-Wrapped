@@ -45,3 +45,7 @@ key.properties
 google-play*.json
 *-service-account.json
 __pycache__/
+
+# Firebase configuration is provisioned at build time
+google-services.json
+GoogleService-Info.plist
