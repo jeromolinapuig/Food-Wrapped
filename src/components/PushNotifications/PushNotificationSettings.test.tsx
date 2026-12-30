@@ -177,4 +177,15 @@ describe('PushNotificationSettings', () => {
     expect(screen.queryByText('notifications.push.active')).not.toBeInTheDocument();
   });
 
+
+  it('remembers an explicit native deactivation for this account', async () => {
+    platformMock.isNativeApp.mockReturnValue(true);
+    pushMocks.getCurrentPushSubscription.mockResolvedValue({ endpoint: 'endpoint' });
+    const user = userEvent.setup();
+    render(<PushNotificationSettings userId="user-1" />);
+    await user.click(await screen.findByRole('button', { name: 'notifications.push.deactivateDevice' }));
+    expect(await screen.findByText('notifications.push.deactivated')).toBeInTheDocument();
+    expect(window.localStorage.getItem('bw-android-push-account-prompt-dismissed:user-1')).toBe('1');
+    expect(window.localStorage.getItem('bw-android-push-account-prompt-dismissed:user-2')).toBeNull();
+  });
 });

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabaseClient';
 import { isNativeApp } from '../../lib/platform';
+import { setAndroidAccountPromptDismissed } from '../../lib/androidPushPromptPreference';
 import {
   PUSH_SUBSCRIPTION_CHANGED_EVENT,
   PushNotificationError,
@@ -157,6 +158,7 @@ function PushNotificationSettingsForUser({ userId }: Readonly<PushNotificationSe
     try {
       if (subscribed) {
         await unsubscribeFromPushNotifications();
+        if (nativeConfigured) setAndroidAccountPromptDismissed(userId, true);
         if (!mounted.current) return;
         applyResult({ subscribed: false, permission });
         setNotice('notifications.push.deactivated');

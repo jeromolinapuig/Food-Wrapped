@@ -1,6 +1,7 @@
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { supabase } from './supabaseClient';
+import { claimAndroidSystemPrompt } from './androidPushPromptPreference';
 import { ANDROID_PUSH_INSTALLATION_KEY, clearAndroidPushStatusCache } from './androidPushStatusCache';
 
 export const androidPushEnabled = () => Capacitor.isNativePlatform() &&
@@ -89,4 +90,13 @@ export async function unregisterAndroidPush() {
   } finally { removing = false; }
 }
 
-export const requestAndroidPushPermission = () => PushNotifications.requestPermissions();
+// A manual activation and the login prompt may overlap. Only one native
+// permission request should be outstanding at any time.
+let permissionRequest: ReturnType<typeof PushNotifications.requestPermissions> | null = null;
+export const requestAndroidPushPermission = () => {
+  if (!permissionRequest) {
+    claimAndroidSystemPrompt();
+    permissionRequest = PushNotifications.requestPermissions().finally(() => { permissionRequest = null; });
+  }
+  return permissionRequest;
+};
