@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Snackbar from '@mui/material/Snackbar';
@@ -158,8 +158,8 @@ function App() {
   const wrappedYear = useAnnualWrappedYear();
   const isFullScreenRoute = wrappedYear !== null && Boolean(session) && /^\/wrapped\/?$/i.test(location.pathname);
 
-  // Aplicar tema al <html> y guardar
-  useEffect(() => {
+  // Apply the theme before paint so the view transition captures the new colors.
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     window.localStorage.setItem('bw-theme', theme);
   }, [theme]);

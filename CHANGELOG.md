@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.18.2
+
+- Switching between light and dark themes reveals the new colors in a wave from the profile button, with a rotating sun and moon and a pink pulse. Reduced-motion settings apply the theme instantly.
+- The installed Android and iOS apps request portrait orientation instead of rotating into landscape.
+
 ## 1.18.1
 
 - Replaced the mobile browser's blue tap highlight with shape-aware feedback for navigation, buttons, avatars, cards, and Wrapped stories. Mouse hover, keyboard focus, and reduced-motion preferences have dedicated styles.

@@ -1,0 +1,73 @@
+.bw-theme-toggle {
+  position: relative;
+}
+
+.bw-theme-toggle-icons {
+  display: grid;
+}
+
+.bw-theme-toggle-icons > svg {
+  grid-area: 1 / 1;
+  transition: none;
+}
+
+.bw-theme-toggle[data-bw-theme='light'] .bw-theme-toggle-sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.75);
+}
+
+.bw-theme-toggle[data-bw-theme='dark'] .bw-theme-toggle-moon {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.75);
+}
+
+.bw-theme-transition::view-transition {
+  pointer-events: none;
+}
+
+.bw-theme-transition::view-transition-old(root),
+.bw-theme-transition::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bw-theme-toggle-icons > svg {
+    transition: opacity 180ms ease-out, transform 220ms ease-out;
+  }
+
+  .bw-theme-toggle-pulse {
+    position: absolute;
+    inset: 3px;
+    border: 1px solid var(--bw-accent);
+    border-radius: inherit;
+    pointer-events: none;
+    animation: bw-theme-toggle-pulse 280ms ease-out both;
+  }
+
+  .bw-theme-transition::view-transition-new(root) {
+    animation: bw-theme-reveal 300ms ease-out both;
+  }
+}
+
+@keyframes bw-theme-toggle-pulse {
+  from {
+    opacity: 0.65;
+    transform: scale(0.8);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+
+@keyframes bw-theme-reveal {
+  from {
+    clip-path: circle(0 at var(--bw-theme-origin));
+  }
+
+  to {
+    clip-path: circle(var(--bw-theme-radius) at var(--bw-theme-origin));
+  }
+}
