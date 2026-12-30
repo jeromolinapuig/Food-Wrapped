@@ -191,6 +191,7 @@ export function BottomNav({
         <button
           type="button"
           className={`bw-bottom-nav-item ${activeKey === 'admin-feed' ? 'is-active' : ''}`}
+          aria-current={activeKey === 'admin-feed' ? true : undefined}
           onClick={() => handleClick('/admin/feed')}
           aria-label="Admin Feed"
         >
@@ -200,6 +201,7 @@ export function BottomNav({
         <button
           type="button"
           className={`bw-bottom-nav-item ${activeKey === 'admin-users' ? 'is-active' : ''}`}
+          aria-current={activeKey === 'admin-users' ? true : undefined}
           onClick={() => handleClick('/admin/users')}
           aria-label="Admin Usuarios"
         >
@@ -209,6 +211,7 @@ export function BottomNav({
         <button
           type="button"
           className={`bw-bottom-nav-item ${activeKey === 'admin-reports' ? 'is-active' : ''}`}
+          aria-current={activeKey === 'admin-reports' ? true : undefined}
           onClick={() => handleClick('/admin/reports')}
           aria-label="Admin Reportes"
         >
@@ -218,6 +221,7 @@ export function BottomNav({
         <button
           type="button"
           className={`bw-bottom-nav-item ${activeKey === 'admin-notifications' ? 'is-active' : ''}`}
+          aria-current={activeKey === 'admin-notifications' ? true : undefined}
           onClick={() => handleClick('/admin/notifications')}
           aria-label="Admin Notificaciones"
         >
@@ -227,6 +231,7 @@ export function BottomNav({
         <button
           type="button"
           className={`bw-bottom-nav-item ${activeKey === 'profile' ? 'is-active' : ''}`}
+          aria-current={activeKey === 'profile' ? true : undefined}
           onClick={() => handleClick('/profile')}
           aria-label={t('profile.title')}
         >
@@ -255,6 +260,7 @@ export function BottomNav({
       <button
         type="button"
         className={`bw-bottom-nav-item ${activeKey === 'home' ? 'is-active' : ''}`}
+        aria-current={activeKey === 'home' ? true : undefined}
         onClick={() => handleClick('/')}
         aria-label={t('common.home', { defaultValue: 'Home' })}
       >
@@ -264,6 +270,7 @@ export function BottomNav({
       <button
         type="button"
         className={`bw-bottom-nav-item ${activeKey === 'feed' ? 'is-active' : ''}`}
+        aria-current={activeKey === 'feed' ? true : undefined}
         onClick={() => handleClick('/feed')}
         aria-label="Feed"
       >
@@ -273,6 +280,7 @@ export function BottomNav({
       <button
         type="button"
         className={`bw-bottom-nav-item ${activeKey === 'search' ? 'is-active' : ''}`}
+        aria-current={activeKey === 'search' ? true : undefined}
         onClick={() => handleClick('/search')}
         aria-label={t('common.search', { defaultValue: 'Search' })}
       >
@@ -282,6 +290,7 @@ export function BottomNav({
       <button
         type="button"
         className={`bw-bottom-nav-item ${activeKey === 'more' ? 'is-active' : ''}`}
+        aria-current={activeKey === 'more' ? true : undefined}
         onClick={() => handleClick('/more')}
         aria-label={t('common.more', { defaultValue: 'More' })}
       >
@@ -313,6 +322,7 @@ export function BottomNav({
         <button
           type="button"
           className={`bw-bottom-nav-item ${activeKey === 'profile' ? 'is-active' : ''}`}
+          aria-current={activeKey === 'profile' ? true : undefined}
           onClick={() => {
             if (isGuest) {
               onRequireLogin?.();

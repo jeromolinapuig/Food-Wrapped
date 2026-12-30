@@ -88,10 +88,6 @@
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
 }
 
-.bw-feed-tab:active {
-  transform: translateY(1px);
-}
-
 .bw-feed-load-more {
   height: 1px;
 }
@@ -103,10 +99,12 @@
   padding: 12px 0;
 }
 
-.bw-feed-tab:not(:disabled):hover {
-  background: var(--bw-surface);
-  color: var(--bw-text);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+@media (hover: hover) and (pointer: fine) {
+  .bw-feed-tab:not(:disabled):hover {
+    background: var(--bw-surface);
+    color: var(--bw-text);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+  }
 }
 
 .bw-feed-entry-skeleton {
@@ -236,8 +234,10 @@
   background: rgba(255, 255, 255, 0.06);
 }
 
-:root[data-theme="dark"] .bw-feed-menu-trigger:hover {
-  background: rgba(255, 255, 255, 0.12);
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme="dark"] .bw-feed-menu-trigger:hover:not(:active, [data-bw-pressed]) {
+    background: rgba(255, 255, 255, 0.12);
+  }
 }
 
 .bw-feed-body {
@@ -288,13 +288,11 @@
   color: var(--bw-accent);
 }
 
-.bw-feed-restaurant-link:not(:disabled):hover {
-  border-color: var(--bw-accent);
-  background: rgba(255, 59, 141, 0.18);
-}
-
-.bw-feed-restaurant-link:active {
-  transform: translateY(1px);
+@media (hover: hover) and (pointer: fine) {
+  .bw-feed-restaurant-link:not(:disabled):hover {
+    border-color: var(--bw-accent);
+    background: rgba(255, 59, 141, 0.18);
+  }
 }
 
 .bw-feed-restaurant-link:focus-visible {
@@ -355,9 +353,11 @@
   color: var(--bw-accent);
 }
 
-.bw-feed-burger-action:not(:disabled):hover {
-  transform: translateY(-1px);
-  border-color: var(--bw-accent);
+@media (hover: hover) and (pointer: fine) {
+  .bw-feed-burger-action:not(:disabled):hover {
+    transform: translateY(-1px);
+    border-color: var(--bw-accent);
+  }
 }
 
 .bw-feed-burger-action:disabled {
@@ -402,9 +402,11 @@
   color: #f5f5ff;
 }
 
-.bw-feed-photo:not(:disabled):hover {
-  border-color: var(--bw-accent);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+@media (hover: hover) and (pointer: fine) {
+  .bw-feed-photo:not(:disabled):hover {
+    border-color: var(--bw-accent);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+  }
 }
 
 .bw-feed-photo:focus-visible,
@@ -479,6 +481,7 @@
 }
 
 .bw-feed-action {
+  --bw-press-filter: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -489,17 +492,22 @@
   background: var(--bw-card-bg);
   color: var(--bw-text-muted);
   font-size: 12px;
-  transition: background 0.2s ease, color 0.2s ease, transform 0.1s ease;
+  transition: background-color var(--bw-interaction-duration) ease, color var(--bw-interaction-duration) ease;
+}
+
+.bw-feed-action > svg {
+  transition: scale var(--bw-interaction-duration) ease-out;
 }
 
 .bw-feed-action.is-active {
   color: var(--bw-accent);
 }
 
-.bw-feed-action:not(:disabled):hover {
-  background: var(--bw-accent-soft);
-  color: var(--bw-accent);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .bw-feed-action:not(:disabled):hover {
+    background: var(--bw-accent-soft);
+    color: var(--bw-accent);
+  }
 }
 
 .bw-feed-action:disabled {
@@ -507,8 +515,12 @@
   cursor: default;
 }
 
-.bw-feed-action:active {
-  transform: translateY(1px);
+.bw-feed-action:not(:disabled):is(:active, [data-bw-pressed]) {
+  background: color-mix(in srgb, var(--bw-accent) 24%, var(--bw-card-bg));
+}
+
+.bw-feed-action:not(:disabled):is(:active, [data-bw-pressed]) > svg {
+  scale: var(--bw-press-scale-icon);
 }
 
 .bw-feed-action-count {
@@ -682,9 +694,11 @@
   cursor: pointer;
 }
 
-.bw-comment-delete-button:not(:disabled):hover {
-  background: rgba(215, 38, 77, 0.12);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .bw-comment-delete-button:not(:disabled):hover {
+    background: rgba(215, 38, 77, 0.12);
+    transform: translateY(-1px);
+  }
 }
 
 .bw-comment-delete-button:focus-visible {

@@ -22,6 +22,7 @@ import { getLandingLanguage } from './lib/language';
 import { isPublicLegalPath } from './lib/legal';
 import { useAnnualWrappedYear } from './constants/featureFlags';
 import './styles/shared.css';
+import { trackTouchPresses } from './utils/trackTouchPresses';
 
 const ResetPasswordScreen = lazy(() => import('./components/AuthScreen/ResetPasswordScreen').then(m => ({ default: m.ResetPasswordScreen })));
 const UsernameSetupScreen = lazy(() => import('./components/AuthScreen/UsernameSetupScreen').then(m => ({ default: m.UsernameSetupScreen })));
@@ -132,6 +133,7 @@ function App() {
   });
   const location = useLocation();
   const navigate = useNavigate();
+  useEffect(trackTouchPresses, []);
   const isLoginRoute = location.pathname === '/login' ||
     location.pathname === '/reset-password' ||
     location.pathname === '/setup-username';

@@ -26,17 +26,20 @@
 }
 
 .bw-more-card {
+  --bw-press-filter: none;
+  --bw-more-card-border: rgba(0, 0, 0, 0.08);
   position: relative;
   display: grid;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--bw-more-card-border);
   border-radius: 20px;
   background: var(--bw-card-bg);
   color: var(--bw-text);
   box-shadow: 0 10px 26px rgba(27, 22, 50, 0.08);
   text-decoration: none;
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  transition: border-color var(--bw-interaction-duration) ease, box-shadow var(--bw-interaction-duration) ease,
+    scale var(--bw-interaction-duration) ease-out;
 }
 
 .bw-more-card.is-compact {
@@ -54,14 +57,9 @@
   padding: 14px 16px;
 }
 
-.bw-more-card:hover {
-  border-color: color-mix(in srgb, var(--bw-accent) 45%, transparent);
-  box-shadow: 0 14px 32px rgba(27, 22, 50, 0.14);
-  transform: translateY(-2px);
-}
-
-.bw-more-card:active {
-  transform: scale(0.985);
+.bw-more-card:is(:active, [data-bw-pressed]) {
+  border-color: var(--bw-accent);
+  scale: var(--bw-press-scale);
 }
 
 .bw-more-card:focus-visible {
@@ -143,13 +141,20 @@
 }
 
 :root[data-theme='dark'] .bw-more-card {
-  border-color: rgba(255, 255, 255, 0.1);
+  --bw-more-card-border: rgba(255, 255, 255, 0.1);
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28);
 }
 
-:root[data-theme='dark'] .bw-more-card:hover {
-  border-color: color-mix(in srgb, var(--bw-accent) 60%, transparent);
-  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.42);
+@media (hover: hover) and (pointer: fine) {
+  .bw-more-card:hover:not(:active, [data-bw-pressed]) {
+    border-color: color-mix(in srgb, var(--bw-accent) 45%, transparent);
+    box-shadow: 0 14px 32px rgba(27, 22, 50, 0.14);
+  }
+
+  :root[data-theme='dark'] .bw-more-card:hover:not(:active, [data-bw-pressed]) {
+    border-color: color-mix(in srgb, var(--bw-accent) 60%, transparent);
+    box-shadow: 0 18px 38px rgba(0, 0, 0, 0.42);
+  }
 }
 
 @media (min-width: 900px) {
@@ -168,16 +173,5 @@
 
   .bw-more-card.is-compact {
     min-height: 166px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bw-more-card {
-    transition: none;
-  }
-
-  .bw-more-card:hover,
-  .bw-more-card:active {
-    transform: none;
   }
 }

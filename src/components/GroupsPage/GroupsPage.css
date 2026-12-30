@@ -24,17 +24,15 @@
   border-color: rgba(255, 255, 255, 0.18);
 }
 
-.bw-group-invites-button:active {
-  transform: translateY(1px);
-}
-
-.bw-group-invites-button:not(:disabled):hover,
-.bw-group-card:not(:disabled):hover,
-.bw-group-settings:not(:disabled):hover,
-.bw-group-remove:not(:disabled):hover {
-  border-color: var(--bw-accent);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .bw-group-invites-button:not(:disabled):hover,
+  .bw-group-card:not(:disabled):hover,
+  .bw-group-settings:not(:disabled):hover,
+  .bw-group-remove:not(:disabled):hover {
+    border-color: var(--bw-accent);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+    transform: translateY(-1px);
+  }
 }
 
 .bw-group-card {
@@ -53,10 +51,6 @@
   box-sizing: border-box;
   text-decoration: none;
   color: inherit;
-}
-
-.bw-group-card:active {
-  transform: translateY(1px);
 }
 
 .bw-group-card-body {
@@ -154,10 +148,6 @@
 .bw-group-settings.bw-group-leave {
   border-color: rgba(215, 38, 77, 0.45);
   color: #d7264d;
-}
-
-.bw-group-settings:active {
-  transform: translateY(1px);
 }
 
 .bw-icon-button.bw-icon-danger {

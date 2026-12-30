@@ -111,17 +111,19 @@
   font-weight: 600;
   font-size: 14px;
   line-height: 1.2;
-  transition: background 0.2s ease, color 0.2s ease, transform 0.1s ease,
-    box-shadow 0.2s ease, filter 0.2s ease;
+  transition: background-color var(--bw-interaction-duration) ease, color var(--bw-interaction-duration) ease,
+    scale var(--bw-interaction-duration) ease-out, box-shadow var(--bw-interaction-duration) ease,
+    filter var(--bw-interaction-duration) ease-out;
 }
 
-.bw-btn:not(:disabled):hover {
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.14);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .bw-btn:not(:disabled):hover {
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+  }
 }
 
-.bw-btn:active {
-  transform: translateY(1px);
+.bw-btn:not(:disabled):is(:active, [data-bw-pressed]) {
+  scale: var(--bw-press-scale);
 }
 
 .bw-btn-ghost {
@@ -161,6 +163,7 @@
 }
 
 .bw-link-button {
+  --bw-press-filter: none;
   border: none;
   background: transparent;
   color: var(--bw-accent);
@@ -168,6 +171,7 @@
   font-weight: 700;
   cursor: pointer;
   text-decoration: underline;
+  transition: color var(--bw-interaction-duration) ease, opacity var(--bw-interaction-duration) ease-out;
 }
 
 .bw-link-button:disabled {
@@ -175,9 +179,15 @@
   cursor: not-allowed;
 }
 
-.bw-link-button:not(:disabled):hover {
-  color: var(--bw-text);
-  text-decoration-thickness: 2px;
+@media (hover: hover) and (pointer: fine) {
+  .bw-link-button:not(:disabled):hover {
+    color: var(--bw-text);
+    text-decoration-thickness: 2px;
+  }
+}
+
+.bw-link-button:not(:disabled):is(:active, [data-bw-pressed]) {
+  opacity: 0.72;
 }
 
 .bw-link-inline {
@@ -185,6 +195,12 @@
   font-size: 13px;
   font-weight: 600;
   text-decoration: underline;
+}
+
+.bw-icon-button,
+.bw-back-button {
+  --bw-press-filter: none;
+  transition: background-color var(--bw-interaction-duration) ease, scale var(--bw-interaction-duration) ease-out;
 }
 
 .bw-icon-button {
@@ -197,8 +213,6 @@
   cursor: pointer;
   font-size: 14px;
   color: var(--bw-text);
-  transition: background 0.25s ease, color 0.25s ease, box-shadow 0.2s ease,
-    transform 0.1s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -304,11 +318,28 @@
   box-sizing: border-box;
 }
 
-.bw-icon-button:not(:disabled):hover {
-  background: var(--bw-accent-soft);
-  color: var(--bw-accent);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  :is(.bw-icon-button, .bw-back-button):not(:disabled):hover {
+    background-color: var(--bw-accent-soft);
+  }
+}
+
+:is(.bw-icon-button, .bw-back-button):not(:disabled):is(:active, [data-bw-pressed]) {
+  background-color: color-mix(in srgb, var(--bw-accent) 24%, var(--bw-card-bg));
+  scale: var(--bw-press-scale-icon);
+}
+
+button:has(> :is(.bw-avatar-wrap, .bw-profile-avatar-shell)) {
+  --bw-press-filter: none;
+}
+
+button > :is(.bw-avatar-wrap, .bw-profile-avatar-shell) {
+  transition: opacity var(--bw-interaction-duration) ease-out, scale var(--bw-interaction-duration) ease-out;
+}
+
+button:not(:disabled):is(:active, [data-bw-pressed]) > :is(.bw-avatar-wrap, .bw-profile-avatar-shell) {
+  opacity: 0.8;
+  scale: var(--bw-press-scale-icon);
 }
 
 .bw-photo-viewer {

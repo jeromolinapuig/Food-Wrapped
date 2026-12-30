@@ -12,6 +12,10 @@
   --bw-text-muted: #666666;
   --bw-accent: #ff3b8d;
   --bw-accent-soft: #ff3b8d22;
+  --bw-interaction-duration: 140ms;
+  --bw-press-scale: 0.98;
+  --bw-press-scale-icon: 0.94;
+  --bw-press-filter: brightness(0.9);
   --bw-scrollbar-track: transparent;
   --bw-scrollbar-thumb: rgba(17, 17, 17, 0.38);
   --bw-scrollbar-thumb-hover: #ff3b8d;
@@ -25,6 +29,7 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Tema oscuro */
@@ -36,6 +41,7 @@
   --bw-text-muted: #a0a0b5;
   --bw-accent: #ff3b8d;
   --bw-accent-soft: #ff3b8d33;
+  --bw-press-filter: brightness(1.16);
   --bw-scrollbar-track: transparent;
   --bw-scrollbar-thumb: rgba(245, 245, 255, 0.38);
   --bw-scrollbar-thumb-hover: #ff3b8d;
@@ -107,14 +113,24 @@ button {
   font-family: inherit;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  button:not(:disabled) {
-    transition-property: background, border-color, box-shadow, color, filter, opacity, transform, width, padding;
-    transition-duration: 0.2s;
-    transition-timing-function: ease;
-  }
+:where(button, a[href], summary, [role="button"], [role="tab"], [role="menuitem"]) {
+  touch-action: manipulation;
+  transition: filter var(--bw-interaction-duration) ease-out;
+}
 
-  button:not(:disabled):hover {
-    filter: brightness(1.06);
+:where(button, a[href], summary, [role="button"], [role="tab"], [role="menuitem"]):where(:not(:disabled, [aria-disabled="true"], .MuiButtonBase-root)):is(:active, [data-bw-pressed]) {
+  filter: var(--bw-press-filter);
+}
+
+:where(button, a[href], summary, [role="button"], [role="tab"], [role="menuitem"]):focus-visible {
+  outline: 2px solid var(--bw-text);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --bw-interaction-duration: 0ms;
+    --bw-press-scale: 1;
+    --bw-press-scale-icon: 1;
   }
 }

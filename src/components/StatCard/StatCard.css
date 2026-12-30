@@ -20,6 +20,14 @@
 
 .bw-stat-card.is-clickable {
   cursor: pointer;
+  --bw-press-filter: none;
+  transition: background-color var(--bw-interaction-duration) ease, color var(--bw-interaction-duration) ease,
+    scale var(--bw-interaction-duration) ease-out;
+}
+
+.bw-stat-card.is-clickable:is(:active, [data-bw-pressed]) {
+  background-color: color-mix(in srgb, var(--bw-accent) 10%, var(--bw-surface));
+  scale: var(--bw-press-scale);
 }
 
 .bw-stat-card.is-active {

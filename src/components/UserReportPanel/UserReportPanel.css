@@ -31,9 +31,11 @@
   color: var(--bw-text-muted);
   font-size: 19px;
 }
-.bw-safety-button:not(:disabled):hover {
-  background: var(--bw-accent-soft);
-  border-color: var(--bw-accent);
+@media (hover: hover) and (pointer: fine) {
+  .bw-safety-button:not(:disabled):hover {
+    background: var(--bw-accent-soft);
+    border-color: var(--bw-accent);
+  }
 }
 .bw-safety-button:focus-visible {
   outline: 2px solid var(--bw-accent);

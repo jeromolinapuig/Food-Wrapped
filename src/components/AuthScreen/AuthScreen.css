@@ -68,8 +68,10 @@
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.auth-close:hover {
-  background: rgba(0, 0, 0, 0.1);
+@media (hover: hover) and (pointer: fine) {
+  .auth-close:hover {
+    background: rgba(0, 0, 0, 0.1);
+  }
 }
 
 :root[data-theme='dark'] .auth-close {
@@ -77,8 +79,10 @@
   border-color: rgba(255, 255, 255, 0.18);
 }
 
-:root[data-theme='dark'] .auth-close:hover {
-  background: rgba(255, 255, 255, 0.14);
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme='dark'] .auth-close:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
 }
 
 .auth-brand {
@@ -179,15 +183,13 @@
   transition: transform 0.1s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
-.auth-oauth-button:active {
-  transform: translateY(1px);
-}
-
-.auth-toggle button:not(:disabled):hover,
-.auth-oauth-button:not(:disabled):hover,
-.auth-submit:not(:disabled):hover {
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.14);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .auth-toggle button:not(:disabled):hover,
+  .auth-oauth-button:not(:disabled):hover,
+  .auth-submit:not(:disabled):hover {
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.14);
+    transform: translateY(-1px);
+  }
 }
 
 .auth-oauth-button:disabled {
@@ -276,10 +278,6 @@
   font-size: 15px;
   cursor: pointer;
   transition: transform 0.1s ease, box-shadow 0.2s ease;
-}
-
-.auth-submit:active {
-  transform: translateY(1px);
 }
 
 .auth-submit:disabled {

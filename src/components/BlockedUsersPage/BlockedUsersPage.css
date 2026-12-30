@@ -51,9 +51,11 @@
   border: 1px solid var(--bw-accent-soft);
 }
 
-.bw-blocked-user-unblock:not(:disabled):hover {
-  background: var(--bw-accent-soft);
-  border-color: var(--bw-accent);
+@media (hover: hover) and (pointer: fine) {
+  .bw-blocked-user-unblock:not(:disabled):hover {
+    background: var(--bw-accent-soft);
+    border-color: var(--bw-accent);
+  }
 }
 
 .bw-blocked-user-unblock:focus-visible {

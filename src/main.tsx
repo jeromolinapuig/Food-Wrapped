@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ThemeProvider } from '@mui/material/styles';
 import { BrowserRouter } from 'react-router-dom';
 import './index.css';
 import './lib/i18n';
@@ -9,6 +10,7 @@ import { Analytics } from '@vercel/analytics/react';
 import { PreferencesProvider } from './context/PreferencesProvider';
 import { isNativeApp } from './lib/platform';
 import { NativeAppBridge } from './components/common/NativeAppBridge';
+import { interactionTheme } from './theme';
 
 const heartAvatarEnabled = String(import.meta.env.VITE_HEART_AVATAR ?? '').toLowerCase() === 'true';
 if (heartAvatarEnabled) {
@@ -21,7 +23,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <PreferencesProvider>
-        <App />
+        <ThemeProvider theme={interactionTheme}>
+          <App />
+        </ThemeProvider>
         {isNativeApp() ? <NativeAppBridge /> : <Analytics />}
       </PreferencesProvider>
     </BrowserRouter>

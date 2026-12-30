@@ -46,9 +46,11 @@
   color: var(--bw-accent);
 }
 
-.bw-restaurant-card:not(:disabled):hover {
-  background: var(--bw-accent-soft);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .bw-restaurant-card:not(:disabled):hover {
+    background: var(--bw-accent-soft);
+    transform: translateY(-1px);
+  }
 }
 
 .bw-restaurant-selected {
@@ -165,14 +167,12 @@
     width 0.24s ease, padding 0.24s ease, gap 0.24s ease;
 }
 
-.bw-fab:not(:disabled):hover {
-  background: #ff1f86;
-  box-shadow: 0 14px 30px rgba(255, 59, 141, 0.34);
-  transform: translateY(-1px);
-}
-
-.bw-fab:active {
-  transform: translateY(1px);
+@media (hover: hover) and (pointer: fine) {
+  .bw-fab:not(:disabled):hover {
+    background: #ff1f86;
+    box-shadow: 0 14px 30px rgba(255, 59, 141, 0.34);
+    transform: translateY(-1px);
+  }
 }
 
 .bw-fab-plus {
@@ -216,16 +216,27 @@
     transition: max-width 0.22s ease, opacity 0.16s ease;
   }
 
-  .bw-fab:not(:disabled):hover,
   .bw-fab:not(:disabled):focus-visible {
     width: 132px;
     padding: 0 18px;
     gap: 8px;
   }
 
-  .bw-fab:not(:disabled):hover .bw-fab-label,
   .bw-fab:not(:disabled):focus-visible .bw-fab-label {
     max-width: 72px;
     opacity: 1;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .bw-fab:not(:disabled):hover {
+      width: 132px;
+      padding: 0 18px;
+      gap: 8px;
+    }
+
+    .bw-fab:not(:disabled):hover .bw-fab-label {
+      max-width: 72px;
+      opacity: 1;
+    }
   }
 }

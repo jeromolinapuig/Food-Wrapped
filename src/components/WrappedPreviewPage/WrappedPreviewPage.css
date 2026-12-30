@@ -87,6 +87,7 @@
 
 .bw-wrapped-close {
   --bw-wrapped-control-top: calc(23px + env(safe-area-inset-top));
+  --bw-press-filter: none;
   position: absolute;
   top: var(--bw-wrapped-control-top);
   right: max(14px, env(safe-area-inset-right));
@@ -102,6 +103,23 @@
   justify-content: center;
   cursor: pointer;
   backdrop-filter: blur(14px);
+  transition: background-color var(--bw-interaction-duration) ease, scale var(--bw-interaction-duration) ease-out;
+}
+
+.bw-wrapped-close:is(:active, [data-bw-pressed]) {
+  background-color: rgb(17 24 39 / 55%);
+  scale: var(--bw-press-scale-icon);
+}
+
+.bw-wrapped-close:focus-visible,
+.bw-wrapped-share-button:focus-visible {
+  outline-color: #fff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bw-wrapped-close:hover:not(:active, [data-bw-pressed]) {
+    background-color: rgb(17 24 39 / 36%);
+  }
 }
 
 .bw-wrapped-close.is-edit {
@@ -150,6 +168,7 @@
 }
 
 .bw-wrapped-nav-zone {
+  --bw-press-filter: none;
   position: absolute;
   top: calc(72px + env(safe-area-inset-top));
   bottom: 0;
@@ -157,14 +176,41 @@
   width: 28%;
   border: 0;
   background: transparent;
-  color: transparent;
+  color: #fff;
   cursor: pointer;
   display: flex;
   align-items: center;
 }
 
 .bw-wrapped-nav-zone svg {
+  border-radius: 50%;
   opacity: 0;
+  transition: opacity var(--bw-interaction-duration) ease-out, scale var(--bw-interaction-duration) ease-out;
+}
+
+.bw-wrapped-nav-zone:not(:disabled):is(:active, [data-bw-pressed], :focus-visible) svg {
+  background-color: rgb(17 24 39 / 55%);
+  box-shadow: 0 0 0 5px rgb(17 24 39 / 55%);
+  opacity: 1;
+}
+
+.bw-wrapped-nav-zone:not(:disabled):is(:active, [data-bw-pressed]) svg {
+  scale: var(--bw-press-scale-icon);
+}
+
+.bw-wrapped-nav-zone:focus-visible {
+  outline: none;
+}
+
+.bw-wrapped-nav-zone:focus-visible svg {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bw-wrapped-nav-zone:not(:disabled):hover svg {
+    opacity: 1;
+  }
 }
 
 .bw-wrapped-nav-zone:disabled {
@@ -1006,7 +1052,6 @@
   }
 
   .bw-wrapped-nav-zone {
-    color: rgba(255, 255, 255, 0.58);
     padding: 32px;
     box-sizing: border-box;
   }

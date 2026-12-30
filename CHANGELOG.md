@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+## 1.18.1
+
+- Replaced the mobile browser's blue tap highlight with shape-aware feedback for navigation, buttons, avatars, cards, and Wrapped stories. Mouse hover, keyboard focus, and reduced-motion preferences have dedicated styles.
+
 ## 1.18.0
 
 - Automated Android releases on versioned merges to main: run tests, sign the AAB and optionally submit to the configured Play track; unchanged versions and version tags do not trigger duplicate automatic uploads.
