@@ -1,0 +1,16 @@
+.bw-legal-card {
+  padding: 20px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.bw-legal-card h2 { font-size: 1.05rem; margin: 22px 0 6px; }
+.bw-legal-card p { margin: 0 0 12px; }
+.bw-legal-card ol, .bw-legal-card ul { padding-inline-start: 22px; }
+.bw-legal-card li { margin-bottom: 8px; }
+.bw-legal-card a:not(.bw-btn) { color: var(--bw-text); text-decoration: underline; text-underline-offset: 3px; }
+.bw-legal-actions { display: grid; gap: 12px; margin: 20px 0 0; }
+.bw-legal-actions .bw-btn, .bw-legal-card a.bw-btn { text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center; white-space: normal; }
+.bw-legal-nav { display: flex; flex-wrap: wrap; gap: 10px 18px; border-top: 1px solid var(--bw-border, #8884); margin-top: 24px; padding-top: 16px; font-size: .9rem; }
+.bw-legal-checkbox { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; margin-top: 18px; }
+.bw-legal-checkbox input { width: 20px; height: 20px; flex: 0 0 20px; accent-color: var(--bw-accent); margin-top: 3px; }
+.bw-legal-error { color: var(--bw-text); border: 1px solid #d7264d; border-radius: 8px; padding: 10px; }

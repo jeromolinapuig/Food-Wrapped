@@ -50,14 +50,14 @@ function profileFields(input: Partial<NativeProfile>): NativeProfile {
   };
 }
 
-function imageAllowed(url: string, accountId: string, kind: ImageKind, allowForeign: boolean) {
+function imageAllowed(url: string, accountId: string, kind: ImageKind) {
   try {
     const source = new URL(url);
     const origin = new URL(import.meta.env.VITE_SUPABASE_URL);
     if (source.origin !== origin.origin || source.protocol !== 'https:' || source.search || source.hash || source.username || source.password) return false;
     const match = /^\/storage\/v1\/object\/public\/(avatars|food-photos)\/([\w-]+)\/.+/.exec(source.pathname);
     if (!match) return false;
-    return kind === 'avatar' ? match[1] === 'avatars' : match[1] === 'food-photos' && (match[2] === accountId || allowForeign);
+    return match[2] === accountId && (kind === 'avatar' ? match[1] === 'avatars' : match[1] === 'food-photos');
   } catch { return false; }
 }
 
@@ -90,7 +90,8 @@ export class NativeCache {
       if (typeof entry?.url === 'string' && typeof entry.uri === 'string' && typeof entry.path === 'string' &&
         entry.path.startsWith(this.directory + '/') && /^[\w.-]+$/.test(entry.path.slice(this.directory.length + 1)) &&
         Number.isFinite(entry.bytes) && entry.bytes > 0 && Number.isFinite(entry.used)) {
-        this.images.set(entry.url, entry);
+        if (imageAllowed(entry.url, accountId, 'avatar') || imageAllowed(entry.url, accountId, 'photo')) this.images.set(entry.url, entry);
+        else void deleteFile(entry.path);
       }
     }
     this.prune();
@@ -112,8 +113,8 @@ export class NativeCache {
     this.persistImages();
   }
 
-  getImage(url: string, kind: ImageKind, allowForeign = false) {
-    if (!this.enabled || !imageAllowed(url, this.accountId, kind, allowForeign)) return null;
+  getImage(url: string, kind: ImageKind, _allowForeign = false) {
+    if (!this.enabled || !imageAllowed(url, this.accountId, kind)) return null;
     const entry = this.images.get(url);
     return entry && Date.now() - entry.used <= MAX_IMAGE_AGE ? Capacitor.convertFileSrc(entry.uri) : null;
   }
@@ -126,8 +127,8 @@ export class NativeCache {
     void deleteFile(entry.path);
   }
 
-  rememberImage(url: string, kind: ImageKind, allowForeign = false): Promise<void> {
-    if (!this.enabled || !imageAllowed(url, this.accountId, kind, allowForeign)) return Promise.resolve();
+  rememberImage(url: string, kind: ImageKind, _allowForeign = false): Promise<void> {
+    if (!this.enabled || !imageAllowed(url, this.accountId, kind)) return Promise.resolve();
     const previous = this.images.get(url);
     if (previous && Date.now() - previous.used <= MAX_IMAGE_AGE) {
       if (Date.now() - previous.used > 60_000) {

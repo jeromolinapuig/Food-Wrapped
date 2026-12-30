@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import Snackbar from '@mui/material/Snackbar';
+import { USER_BLOCKS_CHANGED, type UserBlockAction } from './lib/userBlockEvents';
+import './components/UserReportPanel/UserReportPanel.css';
 import { Capacitor } from '@capacitor/core';
 import { activateNativeCache, getActiveNativeCache } from './lib/nativeCache';
 import { NativeCacheContext } from './context/NativeCacheContext';
@@ -16,6 +19,7 @@ import { PageHeader } from './components/common/PageHeader';
 import { LockedContent } from './components/common/LoginOverlay';
 import { FeedPlaceholder, GroupsPlaceholder, ProfilePlaceholder } from './components/common/LockedPlaceholders';
 import { getLandingLanguage } from './lib/language';
+import { isPublicLegalPath } from './lib/legal';
 import { useAnnualWrappedYear } from './constants/featureFlags';
 import './styles/shared.css';
 
@@ -26,7 +30,12 @@ const GlobalRankingPage = lazy(() => import('./components/GlobalRankingPage/Glob
 const GroupsPage = lazy(() => import('./components/GroupsPage/GroupsPage').then(m => ({ default: m.GroupsPage })));
 const GroupPage = lazy(() => import('./components/GroupPage/GroupPage').then(m => ({ default: m.GroupPage })));
 const ProfilePage = lazy(() => import('./components/ProfilePage/ProfilePage').then(m => ({ default: m.ProfilePage })));
+const BlockedUsersPage = lazy(() => import('./components/BlockedUsersPage/BlockedUsersPage').then(m => ({ default: m.BlockedUsersPage })));
 const PrivacyPage = lazy(() => import('./components/PrivacyPage/PrivacyPage').then(m => ({ default: m.PrivacyPage })));
+const DeleteAccountPage = lazy(() => import('./components/LegalPages/LegalPages').then(m => ({ default: m.DeleteAccountPage })));
+const TermsPage = lazy(() => import('./components/LegalPages/LegalPages').then(m => ({ default: m.TermsPage })));
+const CommunityGuidelinesPage = lazy(() => import('./components/LegalPages/LegalPages').then(m => ({ default: m.CommunityGuidelinesPage })));
+const CommunityConsent = lazy(() => import('./components/LegalPages/LegalPages').then(m => ({ default: m.CommunityConsent })));
 const UserDashboardPage = lazy(() => import('./components/UserDashboardPage/UserDashboardPage').then(m => ({ default: m.UserDashboardPage })));
 const AdminFeedPage = lazy(() => import('./components/AdminFeedPage/AdminFeedPage').then(m => ({ default: m.AdminFeedPage })));
 const AdminNotificationsPage = lazy(() => import('./components/AdminNotificationsPage/AdminNotificationsPage').then(m => ({ default: m.AdminNotificationsPage })));
@@ -92,6 +101,24 @@ const deriveDefaultUsername = (email?: string | null) => {
 function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [requiresUsername, setRequiresUsername] = useState(false);
+  const [socialRevision, setSocialRevision] = useState(0);
+  const [blockNotice, setBlockNotice] = useState<UserBlockAction | null>(null);
+  useEffect(() => {
+    const refresh = (event: Event) => {
+      const action = (event as CustomEvent<UserBlockAction>).detail;
+      if (action === 'blocked' || action === 'unblocked') setBlockNotice(action);
+      try {
+        for (const key of Object.keys(sessionStorage)) {
+          if (/^bw-(feed-|search-follows-|groups-v2-|group-invites-|profile-follow-counts-)/.test(key)) sessionStorage.removeItem(key);
+        }
+      } catch { /* optional cache */ }
+      setFeedFocusUser(null);
+      setFeedOpenProfileUserId(null);
+      setSocialRevision(value => value + 1);
+    };
+    window.addEventListener(USER_BLOCKS_CHANGED, refresh);
+    return () => window.removeEventListener(USER_BLOCKS_CHANGED, refresh);
+  }, []);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminModeEnabled, setAdminModeEnabled] = useState(false);
   const [feedFocusUser, setFeedFocusUser] = useState<FocusUser | null>(null);
@@ -108,6 +135,24 @@ function App() {
   const isLoginRoute = location.pathname === '/login' ||
     location.pathname === '/reset-password' ||
     location.pathname === '/setup-username';
+  const isLegalRoute = isPublicLegalPath(location.pathname);
+  const consentUserId = session?.user.id;
+  const [consentStatus, setConsentStatus] = useState<{ userId: string; accepted: boolean } | null>(null);
+  useEffect(() => {
+    if (!consentUserId) return;
+    let active = true;
+    const check = async () => {
+      try {
+        const { data, error } = await supabase.rpc('has_accepted_community_terms');
+        if (active) setConsentStatus({ userId: consentUserId, accepted: !error && data === true });
+      } catch {
+        if (active) setConsentStatus({ userId: consentUserId, accepted: false });
+      }
+    };
+    void check();
+    return () => { active = false; };
+  }, [consentUserId]);
+  const requiresConsent = Boolean(session && consentStatus && consentStatus.userId === consentUserId && !consentStatus.accepted);
   const wrappedYear = useAnnualWrappedYear();
   const isFullScreenRoute = wrappedYear !== null && Boolean(session) && /^\/wrapped\/?$/i.test(location.pathname);
 
@@ -259,7 +304,7 @@ function App() {
   }, [adminModeEnabled, isAdmin, location.pathname, navigate, session]);
 
   useEffect(() => {
-    if (!session || isLoginRoute || requiresUsername || location.pathname.startsWith('/admin')) {
+    if (!session || isLoginRoute || isLegalRoute || requiresConsent || requiresUsername || location.pathname.startsWith('/admin')) {
       setShowFeatureAnnouncement(false);
       return;
     }
@@ -294,13 +339,13 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [isLoginRoute, location.pathname, requiresUsername, session]);
+  }, [isLoginRoute, isLegalRoute, location.pathname, requiresConsent, requiresUsername, session]);
 
   useEffect(() => {
-    if (!session || !requiresUsername) return;
-    if (location.pathname === '/setup-username') return;
+    if (!session || !requiresUsername || isLegalRoute || requiresConsent) return;
+    if (location.pathname === '/setup-username' || location.pathname === '/reset-password') return;
     navigate('/setup-username', { replace: true });
-  }, [location.pathname, navigate, requiresUsername, session]);
+  }, [isLegalRoute, location.pathname, navigate, requiresConsent, requiresUsername, session]);
 
   // Auth
   useEffect(() => {
@@ -345,9 +390,32 @@ function App() {
     navigate(location.pathname, { replace: true, state: {} });
   }, [location.pathname, location.state, navigate]);
 
+  // Public privacy resources must be available even without a session or app installation.
+  if (isLegalRoute) return (
+    <Suspense fallback={<StartupLogo />}>
+      <Routes>
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/delete-account" element={<DeleteAccountPage viewerId={session?.user.id} />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/community-guidelines" element={<CommunityGuidelinesPage />} />
+      </Routes>
+    </Suspense>
+  );
+
   if (session === undefined) {
     return <StartupLogo />;
   }
+
+  // Check authenticated users before mounting pages with publishing or profile editing controls.
+  // Recovery and public data-rights resources remain accessible without acceptance.
+  if (session && location.pathname !== '/reset-password' && consentStatus?.userId !== session.user.id) return <StartupLogo />;
+  if (requiresConsent && session && location.pathname !== '/reset-password') return (
+    <Suspense fallback={<StartupLogo />}>
+      <CommunityConsent key={session.user.id} onAccepted={() =>
+        setConsentStatus({ userId: session.user.id, accepted: true })
+      } />
+    </Suspense>
+  );
 
   const handleNavigate = (page: 'dashboard' | 'feed' | 'profile' | 'groups' | 'ranking') => {
     const path = page === 'dashboard'
@@ -463,7 +531,7 @@ function App() {
       value={adminModeEnabled || location.pathname.startsWith("/admin") ? null : getActiveNativeCache(session?.user.id)}
     >
       <Suspense fallback={<StartupLogo />}>
-      <Routes>
+      <Routes key={socialRevision}>
         <Route
           path="/"
           element={
@@ -573,6 +641,10 @@ function App() {
               <Navigate to="/profile" replace />
             )
           }
+        />
+        <Route
+          path="/profile/blocked-users"
+          element={session ? <BlockedUsersPage key={session.user.id} viewerId={session.user.id} /> : <Navigate to="/profile" replace />}
         />
         <Route
           path="/groups"
@@ -713,7 +785,6 @@ function App() {
           path="/login"
           element={session ? <Navigate to="/" replace /> : <AuthScreen />}
         />
-        <Route path="/privacy" element={<PrivacyPage />} />
         <Route
           path="/setup-username"
           element={session ? <UsernameSetupScreen /> : <Navigate to="/login" replace />}
@@ -739,6 +810,18 @@ function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
+      <Snackbar
+        open={blockNotice !== null}
+        autoHideDuration={5000}
+        onClose={(_event, reason) => { if (reason !== 'clickaway') setBlockNotice(null); }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        sx={{ '&.MuiSnackbar-root': { bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))', '@media (min-width: 900px)': { bottom: 24 } } }}
+      >
+        <div className="bw-report-snackbar" role="status" aria-live="polite">
+          <div>{t(blockNotice === 'unblocked' ? 'legal.unblockSuccess' : 'legal.blockSuccess')}</div>
+          <button type="button" className="bw-btn bw-btn-ghost" onClick={() => setBlockNotice(null)}>{t('common.close')}</button>
+        </div>
+      </Snackbar>
       {!isLoginRoute && !isFullScreenRoute && (
         <BottomNav
           session={session}

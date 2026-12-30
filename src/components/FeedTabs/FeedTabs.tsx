@@ -1,7 +1,8 @@
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { startTransition, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Close } from '@mui/icons-material';
-import { supabase } from '../../lib/supabaseClient';
+import { submitEntryReport } from '../../lib/entryReports';
+import type { ReportReason } from '../../lib/reportReasons';
 import { lockBodyScroll } from '../../utils/scrollLock';
 import { LockedContent } from '../common/LoginOverlay';
 import { CommentConfirmDialog } from '../Comments/CommentConfirmDialog';
@@ -310,19 +311,9 @@ export function FeedTabs({
   const shouldLockFollowing =
     isReadOnly && activeTab === 'following' && !focusUserId && !isCustomList && !hasEntryFilter;
 
-  const handleReportEntry = async (entry: FeedEntry) => {
-    if (!viewerId) return;
-    await supabase
-      .from('entry_reports')
-      .upsert(
-        {
-          entry_id: entry.id,
-          reporter_id: viewerId,
-          reason: 'reportado desde feed',
-          status: 'pending',
-        },
-        { onConflict: 'entry_id,reporter_id' }
-      );
+  const handleReportEntry = async (entry: FeedEntry, reason: ReportReason) => {
+    if (!viewerId || entry.userId === viewerId) throw new Error('Invalid report');
+    return submitEntryReport(entry.id, viewerId, reason);
   };
 
   return (

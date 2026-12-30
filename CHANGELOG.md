@@ -1,8 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.18.0
 
-- Fixed signed Android release builds on GitHub runners where Android SDK command-line tools are missing from PATH. The workflow locates or installs the SDK before signing.
+- Automated Android releases on versioned merges to main: run tests, sign the AAB and optionally submit to the configured Play track; unchanged versions and version tags do not trigger duplicate automatic uploads.
+- Enabled native Google sign-in on Android using the system browser and PKCE callback handling, validated in a signed Android preview build.
+- Enabled opt-in Android push notifications using Firebase Cloud Messaging, shared notification preferences and per-device campaign delivery after device validation. Existing Web Push remains available.
+- Prepared iOS notification registration hooks for future APNs configuration.
+
+## 1.17.0
+
+- Added public privacy, terms, community safety and account deletion pages in every supported language, with explicit versioned community consent and links in settings.
+- Added post, profile and comment reporting with localized reason selection, confirmation and feedback, plus administrator review and content-removal workflows.
+- Added reversible user blocking, a dedicated blocked-users settings page and consistent confirmation and feedback. Updated native media caching to respect account boundaries.
+- Added account deletion requests in settings and tools for administrators to process verified requests.
+- Improved Android release tooling and synchronized Android and iOS version metadata for internal testing.
 
 ## 1.16.3
 

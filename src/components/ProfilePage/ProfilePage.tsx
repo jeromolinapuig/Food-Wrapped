@@ -1,3 +1,5 @@
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
+import ChevronRight from '@mui/icons-material/ChevronRight';
 import { useNativeCache } from '../../context/NativeCacheContext';
 import { CachedImage } from '../common/CachedImage';
 import { LoadingSpinner } from '../common/LoadingSpinner';
@@ -636,6 +638,15 @@ export function ProfilePage({
     navigate('/profile');
   };
 
+  const handleSettingsNavigation = (path: string) => {
+    if (saving) return;
+    if (hasChanges) {
+      setPendingNavPath(path);
+      return;
+    }
+    navigate(path);
+  };
+
   const getStoragePathFromUrl = (url: string | null | undefined) => {
     if (!url) return null;
     const marker = '/storage/v1/object/public/avatars/';
@@ -651,7 +662,7 @@ export function ProfilePage({
       const compressed = await compressImage(file, { maxWidth: 800, maxHeight: 800, quality: 0.7 });
       const fileExt = compressed.name.split('.').pop();
       const filePath = `${session.user.id}/${Date.now()}.${fileExt ?? 'jpg'}`;
-      const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, compressed, { upsert: true });
+      const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, compressed, { upsert: true, cacheControl: '60' });
       if (uploadError) throw uploadError;
       const { data: publicData } = supabase.storage.from('avatars').getPublicUrl(filePath);
       const newUrl = publicData.publicUrl;
@@ -793,6 +804,7 @@ export function ProfilePage({
       sessionStorage.clear();
     } catch (err) {
       console.error('No se pudo cerrar sesion', err);
+      setError(t('notifications.push.signOutError'));
     }
   };
 
@@ -1094,6 +1106,21 @@ export function ProfilePage({
                 </label>
               </div>
 
+              <button
+                type="button"
+                className="bw-settings-blocked-link"
+                onClick={() => handleSettingsNavigation('/profile/blocked-users')}
+                disabled={saving}
+                aria-label={t('legal.blockedUsers')}
+              >
+                <span className="bw-settings-blocked-icon"><BlockOutlined aria-hidden="true" /></span>
+                <span className="bw-settings-blocked-content">
+                  <span className="bw-privacy-title">{t('legal.blockedUsers')}</span>
+                  <span className="bw-privacy-text">{t('legal.blockedUsersDescription')}</span>
+                </span>
+                <ChevronRight className="bw-settings-blocked-chevron" aria-hidden="true" />
+              </button>
+
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1156,6 +1183,13 @@ export function ProfilePage({
                   </label>
                 </div>
               ) : null}
+
+              <nav className="bw-account-legal-links" aria-label={t('legal.documents')}>
+                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => handleSettingsNavigation('/privacy')} disabled={saving}>{t('legal.privacyTitle')}</button>
+                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => handleSettingsNavigation('/terms')} disabled={saving}>{t('legal.termsTitle')}</button>
+                <button type="button" className="bw-btn bw-btn-ghost" onClick={() => handleSettingsNavigation('/community-guidelines')} disabled={saving}>{t('legal.guidelinesTitle')}</button>
+                <button type="button" className="bw-btn bw-btn-danger-outline" onClick={() => handleSettingsNavigation('/delete-account')} disabled={saving}>{t('legal.deleteTitle')}</button>
+              </nav>
 
               <div className="bw-profile-actions">
                 <button

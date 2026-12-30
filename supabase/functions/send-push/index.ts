@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.89.0';
 import webpush from 'npm:web-push@3.6.7';
+import { isFirebaseEndpoint, sendFirebasePush } from '../_shared/firebasePush.ts';
 
 type NotificationType = 'like' | 'comment' | 'follow' | 'group_invite';
 
@@ -128,7 +129,7 @@ Deno.serve(async (request) => {
   const vapidPrivateKey = Deno.env.get('VAPID_PRIVATE_KEY');
   const vapidSubject = Deno.env.get('VAPID_SUBJECT');
 
-  if (!supabaseUrl || !serviceRoleKey || !vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
+  if (!supabaseUrl || !serviceRoleKey) {
     console.error('Missing required push notification secrets.');
     return new Response('Server configuration error', { status: 500 });
   }
@@ -144,7 +145,7 @@ Deno.serve(async (request) => {
     return new Response('Unsupported webhook payload', { status: 400 });
   }
 
-  const notification = payload.record;
+  let notification = payload.record;
   if (!preferenceForType[notification.type]) {
     return new Response('Unsupported notification type', { status: 400 });
   }
@@ -155,7 +156,7 @@ Deno.serve(async (request) => {
 
   const { data: currentNotification, error: notificationError } = await supabase
     .from('notifications')
-    .select('push_sent_at')
+    .select('id,user_id,actor_id,type,entry_id,group_id,invitation_id,push_sent_at')
     .eq('id', notification.id)
     .maybeSingle();
 
@@ -164,11 +165,14 @@ Deno.serve(async (request) => {
     return new Response('Database error', { status: 500 });
   }
 
-  if (currentNotification?.push_sent_at) {
+  if (!currentNotification) return Response.json({ sent: 0, skipped: 'missing_notification' });
+  notification = currentNotification as NotificationRow;
+  if (!preferenceForType[notification.type]) return new Response('Unsupported notification type', { status: 400 });
+  if (currentNotification.push_sent_at) {
     return Response.json({ sent: 0, skipped: 'already_processed' });
   }
 
-  const [{ data: preferences }, { data: subscriptions, error: subscriptionsError }] = await Promise.all([
+  const [{ data: preferences, error: preferencesError }, { data: subscriptions, error: subscriptionsError }] = await Promise.all([
     supabase
       .from('notification_preferences')
       .select('push_enabled, likes_enabled, comments_enabled, follows_enabled, group_invites_enabled')
@@ -180,6 +184,7 @@ Deno.serve(async (request) => {
       .eq('user_id', notification.user_id),
   ]);
 
+  if (preferencesError) return new Response('Database error', { status: 500 });
   if (subscriptionsError) {
     console.error('Could not load push subscriptions', subscriptionsError);
     return new Response('Database error', { status: 500 });
@@ -238,12 +243,30 @@ Deno.serve(async (request) => {
     },
   });
 
-  webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+  const webPushConfigured = Boolean(vapidSubject && vapidPublicKey && vapidPrivateKey);
+  if (vapidSubject && vapidPublicKey && vapidPrivateKey) webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 
   let sent = 0;
   let transientFailures = 0;
   await Promise.all(subscriptionRows.map(async (subscription) => {
     try {
+      if (isFirebaseEndpoint(subscription.endpoint)) {
+        // Keep lock-screen content generic even if a stale registration survives a
+        // remote sign-out. Account-specific activity remains in the authenticated inbox.
+        const generic: Record<string, string> = {
+          en: 'You have a new notification.', es: 'Tienes una nueva notificación.',
+          de: 'Du hast eine neue Benachrichtigung.', fr: 'Vous avez une nouvelle notification.',
+          it: 'Hai una nuova notifica.', th: 'คุณมีการแจ้งเตือนใหม่', ja: '新しい通知があります。',
+        };
+        await sendFirebasePush(subscription.endpoint, {
+          title: 'Burger Wrapped', body: generic[language] ?? generic.en,
+          targetUrl: getNotificationUrl(notification), tag: 'burger-wrapped-' + notification.id,
+          recipientId: notification.user_id,
+        });
+        sent += 1;
+        return;
+      }
+      if (!webPushConfigured) throw new Error('Web Push is not configured');
       await webpush.sendNotification(
         {
           endpoint: subscription.endpoint,
@@ -256,11 +279,11 @@ Deno.serve(async (request) => {
     } catch (error) {
       const statusCode = getStatusCode(error);
       if (statusCode === 404 || statusCode === 410) {
-        await supabase.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint);
+        await supabase.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint).eq('user_id', notification.user_id);
         return;
       }
       transientFailures += 1;
-      console.error('Push delivery failed', { statusCode, error });
+      console.error('Push delivery failed', { statusCode });
     }
   }));
 

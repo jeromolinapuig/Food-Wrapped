@@ -1,0 +1,69 @@
+import { useId, useRef, useState } from 'react';
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
+import Dialog from '@mui/material/Dialog';
+import { useTranslation } from 'react-i18next';
+import { supabase } from '../../lib/supabaseClient';
+import { LoadingSpinner } from '../common/LoadingSpinner';
+import { notifyUserBlocksChanged } from '../../lib/userBlockEvents';
+import '../UserReportPanel/UserReportPanel.css';
+
+export function UserBlockPanel({ viewerId, targetId, label, onBlocked }: Readonly<{
+  viewerId: string; targetId: string; label?: string | null; onBlocked: () => void;
+}>) {
+  const { t } = useTranslation();
+  const dialogId = useId();
+  const submitting = useRef(false);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  if (!viewerId || viewerId === targetId) return null;
+  const cancel = () => {
+    if (submitting.current) return;
+    setConfirm(false);
+    setError(false);
+  };
+  const block = async () => {
+    if (!confirm || submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setError(false);
+    try {
+      const result = await supabase.from('user_blocks').insert({
+        blocked_user_id: targetId, label: label?.trim().slice(0, 80) || null,
+      });
+      if (result.error && result.error.code !== '23505') throw result.error;
+      setConfirm(false);
+      onBlocked();
+      notifyUserBlocksChanged('blocked');
+    } catch { setError(true); }
+    finally { submitting.current = false; setBusy(false); }
+  };
+  return <div className="bw-profile-safety-action">
+    <button type="button" className="bw-btn bw-btn-ghost bw-safety-button" aria-haspopup="dialog" onClick={() => setConfirm(true)}>
+      <BlockOutlined aria-hidden="true" fontSize="small" />
+      <span>{t('legal.blockUser')}</span>
+    </button>
+    <Dialog
+      open={confirm}
+      onClose={cancel}
+      disableEscapeKeyDown={busy}
+      aria-labelledby={`${dialogId}-title`}
+      aria-describedby={`${dialogId}-description`}
+      fullWidth
+      maxWidth="xs"
+      slotProps={{ paper: { className: 'bw-report-dialog-paper' } }}
+    >
+      <div className="bw-user-report-form">
+        <h2 id={`${dialogId}-title`} className="bw-confirm-title">{t('legal.blockUser')}</h2>
+        <p id={`${dialogId}-description`} className="bw-helper">{t('legal.blockExplanation')}</p>
+        {error && <p className="bw-error-text" role="alert">{t('legal.blockError')}</p>}
+        <div className="bw-user-report-actions">
+          <button type="button" className="bw-btn bw-btn-ghost" autoFocus onClick={cancel} disabled={busy}>{t('common.cancel')}</button>
+          <button type="button" className="bw-btn bw-btn-danger" onClick={() => void block()} disabled={busy}>
+            {busy ? <LoadingSpinner inline label={t('common.loading')} /> : t('legal.blockConfirm')}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  </div>;
+}

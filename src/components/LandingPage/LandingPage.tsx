@@ -3,6 +3,7 @@ import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import PublicIcon from '@mui/icons-material/Public';
 import RestoreIcon from '@mui/icons-material/Restore';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { AppShell } from '../common/AppShell';
 import './LandingPage.css';
 
@@ -32,7 +33,10 @@ export function LandingPage({ onLogin }: Readonly<LandingPageProps>) {
             </div>
             <p className="landing-note">{t('landing.note')}</p>
             <p className="landing-legal">
-              <a href="/privacy">{t('landing.privacy')}</a>
+              <Link to="/privacy">{t('landing.privacy')}</Link>
+              <Link to="/terms">{t('legal.termsTitle')}</Link>
+              <Link to="/community-guidelines">{t('legal.guidelinesTitle')}</Link>
+              <Link to="/delete-account">{t('legal.deleteTitle')}</Link>
             </p>
           </div>
 

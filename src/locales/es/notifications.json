@@ -24,6 +24,8 @@
     "activating": "Activando...",
     "activationError": "No se pudieron activar las notificaciones. Inténtalo de nuevo.",
     "permissionDenied": "Has rechazado el permiso. Puedes cambiarlo en los ajustes de notificaciones del navegador o del sistema.",
+    "androidPermissionDeniedSettings": "Las notificaciones están bloqueadas. Ve a Ajustes del teléfono > Aplicaciones > Burger Wrapped > Notificaciones.",
+    "signOutError": "No se pudo cerrar sesión. Comprueba tu conexión e inténtalo de nuevo.",
     "permissionDeniedSettings": "Las notificaciones están bloqueadas. En iPhone o iPad, ve a Ajustes > Notificaciones > Burger Wrapped y activa Permitir notificaciones.",
     "settingsTitle": "Notificaciones push",
     "settingsDescription": "Gestiona este dispositivo y elige qué actividad quieres recibir.",

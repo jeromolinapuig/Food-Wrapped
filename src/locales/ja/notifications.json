@@ -24,6 +24,8 @@
     "activating": "設定中...",
     "activationError": "通知を有効にできませんでした。もう一度お試しください。",
     "permissionDenied": "通知が拒否されました。ブラウザまたはシステムの設定から変更できます。",
+    "androidPermissionDeniedSettings": "通知がブロックされています。端末の設定 > アプリ > Burger Wrapped > 通知を開いてください。",
+    "signOutError": "ログアウトできませんでした。接続を確認して再試行してください。",
     "permissionDeniedSettings": "通知がブロックされています。ブラウザまたはシステムの設定でBurger Wrappedを許可してください。",
     "settingsTitle": "プッシュ通知",
     "settingsDescription": "この端末と、受け取るアクティビティを管理します。",

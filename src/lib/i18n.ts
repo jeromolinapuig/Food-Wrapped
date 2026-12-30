@@ -236,6 +236,14 @@ import enBurgerCatalog from '../locales/en/burgerCatalog.json';
 import esBurgerCatalog from '../locales/es/burgerCatalog.json';
 import { detectLanguage } from './language';
 
+import enLegal from '../locales/en/legal.json';
+import esLegal from '../locales/es/legal.json';
+import thLegal from '../locales/th/legal.json';
+import frLegal from '../locales/fr/legal.json';
+import itLegal from '../locales/it/legal.json';
+import deLegal from '../locales/de/legal.json';
+import jaLegal from '../locales/ja/legal.json';
+
 const resources = {
   en: {
     common: enCommon,
@@ -267,7 +275,8 @@ const resources = {
     burgerCalendar: enBurgerCalendar,
     featureAnnouncement: enFeatureAnnouncement,
     burgerCatalog: enBurgerCatalog,
-    more: enMore
+    more: enMore,
+    legal: enLegal
   },
   es: {
     common: esCommon,
@@ -299,7 +308,8 @@ const resources = {
     burgerCalendar: esBurgerCalendar,
     featureAnnouncement: esFeatureAnnouncement,
     burgerCatalog: esBurgerCatalog,
-    more: esMore
+    more: esMore,
+    legal: esLegal
   },
   th: {
     common: thCommon,
@@ -331,7 +341,8 @@ const resources = {
     burgerCalendar: thBurgerCalendar,
     featureAnnouncement: thFeatureAnnouncement,
     burgerCatalog: thBurgerCatalog,
-    more: thMore
+    more: thMore,
+    legal: thLegal
   },
   fr: {
     common: frCommon,
@@ -363,7 +374,8 @@ const resources = {
     burgerCalendar: frBurgerCalendar,
     featureAnnouncement: frFeatureAnnouncement,
     burgerCatalog: frBurgerCatalog,
-    more: frMore
+    more: frMore,
+    legal: frLegal
   },
   it: {
     common: itCommon,
@@ -395,7 +407,8 @@ const resources = {
     burgerCalendar: itBurgerCalendar,
     featureAnnouncement: itFeatureAnnouncement,
     burgerCatalog: itBurgerCatalog,
-    more: itMore
+    more: itMore,
+    legal: itLegal
   },
   de: {
     common: deCommon,
@@ -427,7 +440,8 @@ const resources = {
     burgerCalendar: deBurgerCalendar,
     featureAnnouncement: deFeatureAnnouncement,
     burgerCatalog: deBurgerCatalog,
-    more: deMore
+    more: deMore,
+    legal: deLegal
   },
   ja: {
     common: jaCommon,
@@ -459,7 +473,8 @@ const resources = {
     burgerCalendar: jaBurgerCalendar,
     featureAnnouncement: jaFeatureAnnouncement,
     burgerCatalog: jaBurgerCatalog,
-    more: jaMore
+    more: jaMore,
+    legal: jaLegal
   }
 };
 
@@ -500,7 +515,8 @@ i18n
       'burgerCalendar',
       'featureAnnouncement',
       'burgerCatalog',
-      'more'
+      'more',
+      'legal'
     ],
     interpolation: { escapeValue: false },
     returnNull: false,

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../../lib/supabaseClient';
+import { removeModeratedMedia } from '../AdminReportsPage/AdminMediaRemoveButton';
 import { AddEntryModal } from '../AddEntryModal/AddEntryModal';
 import { FeedTabs } from '../FeedTabs/FeedTabs';
 import type { FeedEntry } from '../FeedTabs/types';
@@ -39,28 +39,24 @@ export function AdminFeedPage({ session }: Readonly<AdminFeedPageProps>) {
   const [editingEntry, setEditingEntry] = useState<EditEntry | null>(null);
   const [deleteEntry, setDeleteEntry] = useState<FeedEntry | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
 
   const handleDeleteEntry = async () => {
     if (!deleteEntry) return;
     setDeleting(true);
-    const { error } = await supabase
-      .from('entries')
-      .update({
-        deleted_at: new Date().toISOString(),
-        deleted_by: session.user.id,
-      })
-      .eq('id', deleteEntry.id);
-    if (!error) {
+    setDeleteError(false);
+    try {
+      await removeModeratedMedia('entry', deleteEntry.id);
       setDeleteEntry(null);
-      setRefreshFeedKey((prev) => prev + 1);
-    }
-    setDeleting(false);
+      setRefreshFeedKey(prev => prev + 1);
+    } catch { setDeleteError(true); }
+    finally { setDeleting(false); }
   };
 
   return (
     <AppShell>
       <PageHeader
-        title="Admin � Feed"
+        title="Admin · Feed"
         subtitle="Moderacion de publicaciones y comentarios"
       />
 
@@ -117,7 +113,7 @@ export function AdminFeedPage({ session }: Readonly<AdminFeedPageProps>) {
         onConfirm={handleDeleteEntry}
         isProcessing={deleting}
         title="Eliminar publicacion"
-        message="Esta accion ocultara la publicacion para los usuarios."
+        message={deleteError ? "No se ha podido verificar la retirada de archivos. Reintenta o revisa el reporte." : "Se ocultará la publicación y se solicitará la retirada de sus archivos."}
         confirmLabel="Eliminar publicacion"
       />
     </AppShell>

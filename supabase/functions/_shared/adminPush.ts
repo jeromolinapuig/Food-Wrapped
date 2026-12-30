@@ -1,4 +1,5 @@
 import webpush from 'npm:web-push@3.6.7';
+import { isFirebaseEndpoint, sendFirebasePush } from './firebasePush.ts';
 
 export type WebPushSubscription = {
   endpoint: string;
@@ -31,8 +32,13 @@ export const sendAdminPush = async (
     body: string;
     targetUrl: string;
     tag: string;
+    recipientId?: string;
   }
 ) => {
+  if (isFirebaseEndpoint(subscription.endpoint)) {
+    await sendFirebasePush(subscription.endpoint, notification);
+    return;
+  }
   const configuration = getRequiredPushConfiguration();
   webpush.setVapidDetails(configuration.subject, configuration.publicKey, configuration.privateKey);
 

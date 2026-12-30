@@ -109,6 +109,44 @@ describe('FeedEntryCard', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('shows report errors and allows retry until submitted', async () => {
+    const report = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('success');
+    render(<FeedEntryCard
+      entry={baseEntry} viewerId="u2" isUserFeed={false} isReadOnly={false}
+      showOwnerActions={false} reactions={{ likeCount: 0, liked: false, saved: false }}
+      isLikePending={false} isSavePending={false} onToggleLike={() => {}} onToggleSave={() => {}}
+      onReportEntry={report} onPreviewPhoto={() => {}} commentMode="preview" comments={[]}
+      commentCount={0} commentLoading={false} commentError={null} commentDraft=""
+      commentSubmitting={false} maxCommentLength={250} onCommentDraftChange={() => {}}
+      onSubmitComment={() => {}} onRequestDeleteComment={() => {}}
+    />);
+    const openReport = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+      fireEvent.click(screen.getByRole('button', { name: 'legal.reportPost' }));
+    };
+    openReport();
+    expect(report).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'legal.reportPost' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'legal.reportSend' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(report).not.toHaveBeenCalled();
+    openReport();
+    fireEvent.change(screen.getByLabelText('legal.reportReason'), { target: { value: 'spam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'legal.reportSend' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('legal.reportStatus_error');
+    expect(screen.getByLabelText('legal.reportReason')).toHaveValue('spam');
+    fireEvent.click(screen.getByRole('button', { name: 'legal.reportSend' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('legal.reportStatus_success'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveClass('bw-report-snackbar');
+    expect(report).toHaveBeenCalledTimes(2);
+    expect(report).toHaveBeenLastCalledWith(baseEntry, 'spam');
+    openReport();
+    expect(screen.getByLabelText('legal.reportReason')).toHaveValue('');
+    expect(report).toHaveBeenCalledTimes(2);
+  });
+
   it('mantiene accesibles las acciones de perfil, restaurante y foto', () => {
     const onOpenProfile = vi.fn();
     const onPreviewPhoto = vi.fn();

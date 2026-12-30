@@ -1,4 +1,6 @@
 import { CachedImage } from '../common/CachedImage';
+import { ReportDialog } from '../UserReportPanel/ReportDialog';
+import type { ReportReason, ReportOutcome } from '../../lib/reportReasons';
 import {
   Bookmark,
   ChatBubbleOutline,
@@ -56,7 +58,7 @@ type FeedEntryCardProps = {
   onOpenEntry?: (entryId: string) => void;
   onEditEntry?: (entry: FeedEntry) => void;
   onDeleteEntry?: (entry: FeedEntry) => void;
-  onReportEntry?: (entry: FeedEntry) => void;
+  onReportEntry?: (entry: FeedEntry, reason: ReportReason) => Promise<ReportOutcome>;
   onPreviewPhoto: (url: string) => void;
   commentMode: CommentMode;
   comments: EntryComment[];
@@ -115,6 +117,7 @@ export function FeedEntryCard({
   const [shareAnchorEl, setShareAnchorEl] = useState<HTMLElement | null>(null);
   const [isDownloadPending, setIsDownloadPending] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const navigate = useNavigate();
   const date = new Date(entry.datetime);
   const formattedDate = date.toLocaleString(undefined, {
@@ -312,11 +315,11 @@ export function FeedEntryCard({
                 <MenuItem
                   onClick={() => {
                     handleCloseMenu();
-                    onReportEntry?.(entry);
+                    setReportOpen(true);
                   }}
                 >
                   <ListItemText>
-                    {t('feed.reportPost', { defaultValue: 'Report post' })}
+                    {t('legal.reportPost')}
                   </ListItemText>
                 </MenuItem>
               )}
@@ -582,6 +585,13 @@ export function FeedEntryCard({
           onRequestDelete={onRequestDeleteComment}
         />
       </article>
+      {canReport && onReportEntry && <ReportDialog
+        key={`${entry.id}:${viewerId}`}
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        titleKey="legal.reportPost"
+        onSubmit={reason => onReportEntry(entry, reason)}
+      />}
       <EntryComments
         variant="card"
         entryUserId={entry.userId}

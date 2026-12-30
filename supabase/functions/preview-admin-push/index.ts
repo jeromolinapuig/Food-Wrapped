@@ -82,15 +82,16 @@ Deno.serve(async (request) => {
       title,
       body,
       targetUrl,
+      recipientId: userId,
       tag: `burger-wrapped-preview-${crypto.randomUUID()}`,
     });
   } catch (error) {
     const statusCode = getWebPushStatusCode(error);
     if (statusCode === 404 || statusCode === 410) {
-      await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
+      await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint).eq('user_id', userId);
       return jsonResponse({ error: 'The push subscription for this device has expired' }, 410);
     }
-    console.error('Admin push preview failed', { statusCode, error });
+    console.error('Admin push preview failed', { statusCode });
     return jsonResponse({ error: 'Could not send the notification preview' }, 502);
   }
 

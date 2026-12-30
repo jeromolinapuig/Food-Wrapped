@@ -1,0 +1,86 @@
+.bw-profile-safety-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.bw-profile-safety-actions--center {
+  justify-content: center;
+  margin: 0;
+}
+.bw-profile-safety-action {
+  min-width: 0;
+  max-width: 100%;
+}
+.bw-safety-button.bw-btn {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 9px 14px;
+  gap: 8px;
+  border: 1px solid var(--bw-accent-soft);
+  background: var(--bw-card-bg);
+  color: var(--bw-text);
+  font-size: .875rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.bw-safety-button > svg {
+  flex: 0 0 auto;
+  color: var(--bw-text-muted);
+  font-size: 19px;
+}
+.bw-safety-button:not(:disabled):hover {
+  background: var(--bw-accent-soft);
+  border-color: var(--bw-accent);
+}
+.bw-safety-button:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 3px;
+}
+.bw-comment-report {
+  margin-top: 4px;
+}
+.bw-comment-report .bw-safety-button {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 8px;
+  color: var(--bw-text-muted);
+  font-size: .8rem;
+}
+.bw-report-dialog-paper.MuiPaper-root {
+  background: var(--bw-surface);
+  color: var(--bw-text);
+  border-radius: 24px;
+  max-width: 400px;
+  width: calc(100% - 24px);
+  margin: 12px;
+}
+.bw-user-report-form { display: grid; gap: 14px; padding: 18px; text-align: start; }
+.bw-user-report-form .bw-confirm-title { font-size: 1.125rem; margin: 0; }
+.bw-user-report-form .bw-field { margin: 0; }
+.bw-user-report-form .bw-textarea { width: 100%; }
+.bw-user-report-form .bw-helper { margin: 0; overflow-wrap: anywhere; }
+.bw-user-report-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.bw-report-snackbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(400px, calc(100vw - 24px));
+  padding: 10px 12px 10px 16px;
+  border-radius: 14px;
+  color: var(--bw-text);
+  background: var(--bw-surface);
+  border: 1px solid var(--bw-scrollbar-thumb);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .2);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.bw-report-snackbar > div { flex: 1 1 120px; min-width: 0; }
+.bw-report-snackbar .bw-helper { margin: 6px 0 0; }
+.bw-report-snackbar > button { flex: 0 0 auto; margin-left: auto; font-size: .85rem; }

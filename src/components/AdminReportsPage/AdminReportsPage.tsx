@@ -1,3 +1,9 @@
+import { useTranslation } from 'react-i18next';
+import { reportReasonKey, isReportReason } from '../../lib/reportReasons';
+import { AdminCommentReports } from './AdminCommentReports';
+import { AdminAccountDeletionRequests } from './AdminAccountDeletionRequests';
+import { AdminMediaRemoveButton } from './AdminMediaRemoveButton';
+import { AdminUserReports } from './AdminUserReports';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
@@ -22,18 +28,22 @@ type PendingReport = {
 
 export function AdminReportsPage({ session }: Readonly<AdminReportsPageProps>) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [reports, setReports] = useState<PendingReport[]>([]);
   const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportsError, setReportsError] = useState(false);
 
   const loadReports = useCallback(async () => {
     setReportsLoading(true);
-    const { data } = await supabase
-      .from('entry_reports')
-      .select('id, entry_id, reporter_id, reason, created_at, status')
-      .eq('status', 'pending')
-      .order('created_at', { ascending: false })
-      .limit(50);
-
+    setReportsError(false);
+    const pending = () => supabase.from('entry_reports')
+      .select('id, entry_id, reporter_id, reason, created_at, status').eq('status', 'pending');
+    const [safety, general] = await Promise.all([
+      pending().eq('reason', 'child_safety').order('created_at', { ascending: true }).limit(50),
+      pending().or('reason.neq.child_safety,reason.is.null').order('created_at', { ascending: false }).limit(50),
+    ]);
+    if (safety.error || general.error) { setReportsError(true); setReportsLoading(false); return; }
+    const data = [...(safety.data ?? []), ...(general.data ?? [])];
     const mapped = ((data ?? []) as {
       id: string;
       entry_id: string;
@@ -60,14 +70,15 @@ export function AdminReportsPage({ session }: Readonly<AdminReportsPageProps>) {
   }, [loadReports]);
 
   const handleReportStatus = async (reportId: string, status: 'resolved' | 'dismissed') => {
-    await supabase
+    const { data, error } = await supabase
       .from('entry_reports')
       .update({
         status,
         resolved_at: new Date().toISOString(),
         resolved_by: session.user.id,
       })
-      .eq('id', reportId);
+      .eq('id', reportId).eq('status', 'pending').select('id').maybeSingle();
+    if (error || !data) { setReportsError(true); return; }
 
     await loadReports();
   };
@@ -75,7 +86,7 @@ export function AdminReportsPage({ session }: Readonly<AdminReportsPageProps>) {
   return (
     <AppShell>
       <PageHeader
-        title="Admin · Reportes"
+        title="Admin Â· Reportes"
         subtitle="Moderacion por reportes de usuarios"
       />
 
@@ -83,13 +94,14 @@ export function AdminReportsPage({ session }: Readonly<AdminReportsPageProps>) {
         <section className="bw-card" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: '0 0 8px' }}>Reportes pendientes</h3>
           {reportsLoading && <LoadingSpinner />}
-          {!reportsLoading && reports.length === 0 && <p className="bw-helper">No hay reportes pendientes.</p>}
+          {reportsError && <p role="alert">No se pudo completar la operaciÃ³n. Reintenta.</p>}
+          {!reportsLoading && !reportsError && reports.length === 0 && <p className="bw-helper">No hay reportes pendientes.</p>}
           {!reportsLoading && reports.length > 0 && (
             <div style={{ display: 'grid', gap: 8 }}>
               {reports.map((report) => (
                 <div key={report.id} className="bw-card" style={{ padding: 10 }}>
                   <div style={{ fontSize: 13, marginBottom: 6 }}>
-                    {report.reason || 'Sin motivo'} · {report.createdAt ? new Date(report.createdAt).toLocaleString() : 'sin fecha'}
+                    {isReportReason(report.reason) ? t(reportReasonKey(report.reason)) : report.reason || 'Sin motivo'} Â· {report.createdAt ? new Date(report.createdAt).toLocaleString() : 'sin fecha'}
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <button
@@ -114,11 +126,15 @@ export function AdminReportsPage({ session }: Readonly<AdminReportsPageProps>) {
                       Descartar
                     </button>
                   </div>
+                  <AdminMediaRemoveButton kind="entry" id={report.entryId} />
                 </div>
               ))}
             </div>
           )}
         </section>
+        <AdminCommentReports />
+        <AdminUserReports />
+        <AdminAccountDeletionRequests />
       </main>
     </AppShell>
   );

@@ -1,3 +1,4 @@
+import { UserReportPanel } from '../UserReportPanel/UserReportPanel';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { DeleteOutline } from '@mui/icons-material';
 import { UserAvatar } from '../common/UserAvatar';
@@ -148,6 +149,9 @@ export function EntryComments({
                       <span className="bw-comment-date">{commentDate}</span>
                     </div>
                     <p className="bw-comment-text">{comment.body}</p>
+                    {viewerId && viewerId !== comment.userId && (
+                      <UserReportPanel viewerId={viewerId} reportedUserId={comment.userId} commentId={comment.id} />
+                    )}
                   </div>
                 </>
               );

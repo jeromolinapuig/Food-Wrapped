@@ -64,6 +64,8 @@ En Windows, desde `android/`, ejecutar `gradlew.bat :app:assembleDebug` (PowerSh
 
 ### Generar un AAB firmado (Google Play)
 
+Consultar también la [lista de preparación de Google Play](docs/google-play-readiness.md), que separa el código preparado de las validaciones de seguridad, moderación, eliminación y configuración pendientes.
+
 El AAB de lanzamiento usa el mismo codigo React y el mismo application ID (`es.burgerwrapped.app`), pero una clave de subida de produccion distinta de la firma debug. Google Play genera y firma los APKs que distribuye. No se puede actualizar directamente una APK debug instalada con el APK firmado por Play si los certificados son distintos; para migrar el dispositivo de pruebas, desinstalar la build debug (pierde su almacenamiento local) e instalar desde Play.
 
 1. Crear una clave de subida privada y guardar una copia segura fuera del repo. Ejemplo en PowerShell (JDK 21 en PATH; `keytool` solicita las contrasenas de forma interactiva):
@@ -115,29 +117,22 @@ El workflow `.github/workflows/android-release.yml` compila y verifica un AAB fi
   | `VITE_SUPABASE_ANON_KEY` | Clave publica anon o publishable (no service_role). |
 
   Para copiar el JKS codificado al portapapeles desde PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes($keyPath)) | Set-Clipboard`. Pegar directamente en el secret de GitHub, vaciar el portapapeles despues y conservar el original y las contrasenas en un lugar seguro. No enviar el JKS, Base64 ni contrasenas por chat, issue o commit.
-- Configurar las variables opcionales `VITE_ANNUAL_WRAPPED_ENABLED`, `VITE_HEART_AVATAR` y `VITE_NATIVE_AUTH_ENABLED` en el entorno `android-release` o en las variables del repositorio, segun las funciones habilitadas; por defecto son `false`. Activar auth nativo solo despues de configurar y probar los callbacks de Supabase.
+- Configurar las variables opcionales `VITE_ANNUAL_WRAPPED_ENABLED`, `VITE_HEART_AVATAR`, `VITE_NATIVE_PUSH_ENABLED` y `VITE_NATIVE_AUTH_ENABLED` en el entorno `android-release` o en las variables del repositorio, segun las funciones habilitadas; por defecto son `false`. Activar auth nativo solo despues de configurar y probar los callbacks de Supabase.
 - Para habilitar la subida automatica, en Google Cloud activar **Google Play Android Developer API**, crear una cuenta de servicio y autorizarla en **Play Console > Usuarios y permisos** con acceso unicamente a Burger Wrapped y al canal que deba gestionar. Crear una clave JSON y guardarla como secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` en un segundo entorno de GitHub denominado `google-play`. No compartir el JSON ni guardar su fichero en el repo. Restringir dicho entorno a `main` y a tags de version de confianza; configurar aprobaciones requeridas si se desea una confirmacion humana.
 - En **Settings > Secrets and variables > Actions > Variables** (variables de repositorio, no solo del entorno), crear:
 
   | Variable | Valor |
   | --- | --- |
-  | `GOOGLE_PLAY_AUTO_PUBLISH` | `false` inicialmente. `true` permite enviar el AAB al crear una etiqueta de version. |
+  | `GOOGLE_PLAY_AUTO_PUBLISH` | `false` inicialmente. `true` permite enviar el AAB automaticamente cuando una nueva version llega a `main`. |
   | `GOOGLE_PLAY_TRACK` | `internal` por defecto. Se puede usar el ID de un canal cerrado existente; `production` debe elegirse explicitamente cuando Play conceda acceso y se quiera distribuir a todos los usuarios. |
 
 #### Publicar nuevas versiones
 
 Una vez integrado este workflow en `main`, para generar un AAB sin enviar nada a Play usar **Actions > Android release > Run workflow** y dejar `publish` desmarcado. Descargar el artefacto `burger-wrapped-<version>-aab`. La primera alta de la app y sus permisos se configuran manualmente en Play Console; no crear una cuenta, claves reales o una publicacion con el workflow.
 
-En las siguientes versiones, actualizar una sola vez `package.json`, `package-lock.json`, `android/app/build.gradle` (versionName y versionCode creciente), `ios/App/App.xcodeproj/project.pbxproj` y el changelog. Tras integrar el commit de release en `main`, crear una etiqueta que coincida con la version exacta. Ejemplo para esta version, **solo cuando se decida publicarla**:
+En las siguientes versiones, actualizar una sola vez `package.json`, `package-lock.json`, `android/app/build.gradle` (versionName y versionCode creciente), `ios/App/App.xcodeproj/project.pbxproj` y el changelog. Al integrar la release en `main`, el workflow compara la version y el versionCode con el commit anterior al push. Si ambos aumentan, ejecuta las pruebas y genera el AAB firmado; con `GOOGLE_PLAY_AUTO_PUBLISH=true` lo envia al canal configurado. Si la version no cambia, omite la compilacion y la subida; si solo aumenta uno de los valores o retroceden, falla antes de utilizar secretos. Las etiquetas `vX.Y.Z` son opcionales y generan solamente un artefacto; no provocan una segunda subida automatica. Se puede solicitar esa subida explicitamente con el input manual `publish` desde main. Un tag que no pertenezca a main o que no coincida con la version no es valido.
 
-```bash
-git checkout main
-git pull --ff-only
-git tag -a v1.16.3 -m "Burger Wrapped 1.16.3"
-git push origin v1.16.3
-```
-
-La etiqueta activa las pruebas y genera un AAB firmado automaticamente. Si `GOOGLE_PLAY_AUTO_PUBLISH=true`, tambien lo envia a Google Play mediante su API oficial. Se puede solicitar esa subida explicitamente con el input manual `publish` desde main. Un tag que no pertenezca a main o que no coincida con la version no es valido. La subida valida la versionCode contra los bundles y todos los tracks de Play, no reemplaza borradores ni despliegues parciales en el destino y solicita que Google no cancele una revision existente. La API inicia la publicacion para el canal configurado con estado completed; la revision, el acceso a produccion y la disponibilidad final dependen de Google. Para produccion con porcentaje gradual usar Play Console manualmente. Promover el mismo AAB de una prueba a produccion se realiza desde Play Console, sin subir de nuevo el mismo versionCode.
+La subida valida el versionCode contra los bundles y todos los tracks de Play, no reemplaza borradores ni despliegues parciales en el destino y solicita que Google no cancele una revision existente. La API inicia la publicacion para el canal configurado con estado completed; la revision, el acceso a produccion y la disponibilidad final dependen de Google. Para produccion con porcentaje gradual usar Play Console manualmente. Promover el mismo AAB de una prueba a produccion se realiza desde Play Console, sin subir de nuevo el mismo versionCode. Si un AAB de vista previa se sube a una pista de Play antes del merge, reservar un versionCode superior para el AAB final de main o promocionar manualmente el AAB existente; no intentar re-subir un codigo utilizado.
 
 Si falla la publicacion, revisar Play Console antes de reintentar: si el versionCode ya existe, no se puede volver a subir; conservar la release existente o preparar una nueva version creciente. La version web sigue desplegandose independientemente en Vercel. No etiquetar cambios sin revisar en main. No hay automatizacion de iOS en este workflow.
 
@@ -159,12 +154,20 @@ Configurar Signing & Capabilities en Xcode con el equipo apropiado. Los permisos
 
 - El login con email y contrasena utiliza el mismo cliente Supabase. La confirmacion y recuperacion por correo siguen pasando por la web hasta activar el flujo nativo.
 - Google OAuth nativo requiere configurar primero los callbacks exactos `es.burgerwrapped.app://auth/login` y `es.burgerwrapped.app://auth/reset-password` en Supabase Authentication > URL Configuration > Redirect URLs. Despues establecer `VITE_NATIVE_AUTH_ENABLED=true` en `.env.local` y recompilar. El flujo nativo usa el navegador del sistema y PKCE; comprobar login, registro, reset y arranque en frio en dispositivos reales antes de activar la variable para usuarios. Web mantiene sus redirects y autenticacion actuales.
-- El registro del Service Worker y Vercel Analytics se mantienen en web y se omiten en la app nativa. Las notificaciones in-app no cambian. Native Push requiere un trabajo posterior con FCM/APNs, registro de tokens y adaptacion de las Edge Functions; no se ha cambiado el backend.
+- El registro del Service Worker y Vercel Analytics se mantienen en web y se omiten en la app nativa. Las notificaciones in-app no cambian. El transporte nativo Android usa Firebase Cloud Messaging cuando se habilita expresamente y se configuran Firebase y las nuevas RPC; iOS requiere configurar APNs y su transporte antes de habilitarlo. Web Push mantiene VAPID.
 - La app nativa conserva el perfil propio y las estadisticas anuales recientes en almacenamiento local; refresca los datos desde Supabase. Los avatares y las fotos propias/publicas que ya se han mostrado se guardan en la cache privada (limite 100 MiB, caducidad por inactividad de 30 dias). Si el sistema borra un archivo, se vuelve a descargar cuando se muestra. La cache se separa por cuenta y se descarta al cerrar sesion o cambiar de usuario. No es un modo offline completo, ni sustituye las comprobaciones de permisos del servidor.
 - El enlace para compartir un post apunta al dominio publico y abre el dialogo de compartir nativo. Los PNG de Wrapped y fotos de posts se escriben en la cache privada mediante Capacitor Filesystem y se comparten con el selector nativo. Se conservan temporalmente para que la app receptora pueda leerlos y se limpian los archivos de mas de 24 horas cuando se vuelve a compartir. El manifiesto de privacidad iOS declara el acceso a fechas de archivos propios. Validar estos flujos, los selectores de fotos, teclado, barras del sistema, permisos y sesiones en dispositivos reales.
 - `dist/`, los assets copiados por `cap sync`, los archivos locales de SDK, keystores, configuracion Firebase y artefactos de compilacion no deben subirse al repositorio.
 
 La web sigue usando `npm run build` y Vercel; no hay cambios de despliegue. Para sincronizar ambas plataformas tras un build ejecutar `npm run mobile:sync`.
+
+### Habilitar notificaciones Android
+
+1. Registrar el ID Android `es.burgerwrapped.app` en Firebase Cloud Messaging. Guardar la configuracion cliente `android/app/google-services.json` localmente (no commitearla); en CI usar el secret `BW_FIREBASE_GOOGLE_SERVICES_JSON` del entorno de firma.
+2. En un Supabase de prueba, aplicar la migracion `add_android_push_subscriptions`. Verificar aislamiento, rotacion, cierre de sesion y borrado en la integracion local. Las suscripciones nativas usan la misma cola de campanas y preferencias de Web Push.
+3. Configurar el secreto de servidor `FCM_SERVICE_ACCOUNT_JSON` de una cuenta de servicio limitada a FCM. No reutilizar la clave de firma o de publicacion Play ni incluir la cuenta de servicio en el frontend. Desplegar las Edge Functions `send-push`, `preview-admin-push`, `send-admin-push-now` y `dispatch-admin-push` con sus controles existentes antes de registrar ningun dispositivo.
+4. Para generar una build de pruebas firmada en GitHub Actions, ejecutar manualmente `Android release` desde la rama de desarrollo con `native_preview` marcado y `publish` desmarcado. Este modo activa exclusivamente para esa compilacion `VITE_NATIVE_PUSH_ENABLED=true` y `VITE_NATIVE_AUTH_ENABLED=true`, sin cambiar las variables globales ni publicar en Play; probar permiso, activacion manual desde ajustes, recepcion en segundo plano, tap, desactivacion y cierre de sesion. Probar tambien web y campanas administrativas. El texto Android de actividad es generico para no revelar nombres o contenido en pantalla bloqueada; el detalle se consulta autenticado. La prueba real de entrega FCM depende del proyecto Firebase y del dispositivo.
+5. Revisar la declaracion de privacidad y los datos de seguridad Play para el nuevo proveedor e identificadores de dispositivo antes de publicar. No activar iOS hasta integrar APNs, entitlements y su firma real.
 
 ## Integracion Continua
 
@@ -191,6 +194,7 @@ Variables usadas:
 - `VITE_HEART_AVATAR`: feature flag opcional. Si es `true`, cambia la forma del avatar a corazon.
 - `VITE_ANNUAL_WRAPPED_ENABLED`: activa el acceso a Wrapped desde Inicio y Mas, y habilita `/wrapped` cuando su valor es `true` y la fecha local esta entre el 15 de diciembre y el 31 de enero, ambos incluidos. En enero se muestra la edición del año anterior. Fuera de temporada, `/wrapped` redirige al inicio. En Inicio, Wrapped sustituye temporalmente al acceso al calendario. El valor por defecto es desactivado.
 - `VITE_VAPID_PUBLIC_KEY`: clave publica VAPID usada por el navegador para crear la suscripcion Web Push.
+- `VITE_NATIVE_PUSH_ENABLED`: opcional (por defecto `false`); activa las notificaciones Android solamente tras configurar Firebase, aplicar la migracion correspondiente, desplegar las funciones y validar el flujo. No activa iOS ni modifica Web Push.
 - `VITE_NATIVE_AUTH_ENABLED`: opcional (por defecto `false`); activa PKCE y callbacks de auth nativos tras configurar los redirect URLs de Supabase. No afecta al flujo web.
 
 Seguridad:

@@ -1,9 +1,13 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { COMMUNITY_TERMS_VERSION } from './lib/legal';
+import { notifyUserBlocksChanged } from './lib/userBlockEvents';
+
+const acceptedTerms = { community_terms_version: COMMUNITY_TERMS_VERSION, community_terms_accepted_at: '2026-12-28T12:00:00Z' };
 
 type MockSession = {
   user: {
@@ -17,18 +21,24 @@ type MockSession = {
 type MockSupabase = {
   auth: {
     getSession: ReturnType<typeof vi.fn>;
+    updateUser: ReturnType<typeof vi.fn>;
+    signOut: ReturnType<typeof vi.fn>;
     onAuthStateChange: ReturnType<typeof vi.fn>;
   };
   from: ReturnType<typeof vi.fn>;
+  rpc: ReturnType<typeof vi.fn>;
 };
 
 const { supabaseMock } = vi.hoisted(() => ({
   supabaseMock: {
     auth: {
       getSession: vi.fn(),
+      updateUser: vi.fn(),
+      signOut: vi.fn(),
       onAuthStateChange: vi.fn(),
     },
     from: vi.fn(),
+    rpc: vi.fn(),
   } satisfies MockSupabase,
 }));
 
@@ -47,6 +57,7 @@ vi.mock('./components/GroupsPage/GroupsPage', () => ({ GroupsPage: () => <div>gr
 vi.mock('./components/GroupPage/GroupPage', () => ({ GroupPage: () => <div>group-page</div> }));
 vi.mock('./components/LandingPage/LandingPage', () => ({ LandingPage: () => <div>landing-page</div> }));
 vi.mock('./components/ProfilePage/ProfilePage', () => ({ ProfilePage: () => <div>profile-page</div> }));
+vi.mock('./components/BlockedUsersPage/BlockedUsersPage', () => ({ BlockedUsersPage: ({ viewerId }: { viewerId: string }) => <div>blocked-users-page:{viewerId}</div> }));
 vi.mock('./components/PrivacyPage/PrivacyPage', () => ({ PrivacyPage: () => <div>privacy-page</div> }));
 vi.mock('./components/UserDashboardPage/UserDashboardPage', () => ({ UserDashboardPage: () => <div>user-dashboard-page</div> }));
 vi.mock('./components/AdminReportsPage/AdminReportsPage', () => ({ AdminReportsPage: () => <div>admin-reports-page</div> }));
@@ -118,12 +129,43 @@ beforeEach(() => {
   supabaseMock.auth.onAuthStateChange.mockReturnValue({
     data: { subscription: { unsubscribe: vi.fn() } },
   });
+  supabaseMock.rpc.mockResolvedValue({ data: true, error: null });
   mockProfileQuery();
 });
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe('App functional flows', () => {
+  it('opens the blocked users page for the signed-in user and preserves it when refreshing blocks', async () => {
+    supabaseMock.auth.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: acceptedTerms, app_metadata: {} } } },
+    });
+    renderAppAt('/profile/blocked-users');
+    expect(await screen.findByText('blocked-users-page:user-1')).toBeVisible();
+    act(() => notifyUserBlocksChanged('unblocked'));
+    expect(await screen.findByText('blocked-users-page:user-1')).toBeVisible();
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.unblockSuccess');
+  });
+
+  it('does not expose the blocked users page to guests', async () => {
+    renderAppAt('/profile/blocked-users');
+    expect(await screen.findByText('locked-content')).toBeVisible();
+    expect(screen.queryByText(/blocked-users-page:/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the confirmation visible after refreshing the social routes', async () => {
+    supabaseMock.auth.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: acceptedTerms, app_metadata: {} } } },
+    });
+    renderAppAt('/feed');
+    expect(await screen.findByText('feed-page')).toBeVisible();
+    act(() => notifyUserBlocksChanged('blocked'));
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.blockSuccess');
+    expect(await screen.findByText('feed-page')).toBeVisible();
+    act(() => notifyUserBlocksChanged('unblocked'));
+    expect(await screen.findByRole('status')).toHaveTextContent('legal.unblockSuccess');
+  });
+
   it.each([
     { flag: undefined, target: 'dashboard-page' },
     { flag: 'false', target: 'dashboard-page' },
@@ -131,11 +173,60 @@ describe('App functional flows', () => {
   ])('routes signed-in visitors at /wrapped according to the flag $flag', async ({ flag, target }) => {
     vi.stubEnv('VITE_ANNUAL_WRAPPED_ENABLED', flag);
     supabaseMock.auth.getSession.mockResolvedValue({
-      data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: {}, app_metadata: {} } } },
+      data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: acceptedTerms, app_metadata: {} } } },
     });
     renderAppAt('/wrapped');
     expect(await screen.findByText(target)).toBeInTheDocument();
     if (flag === 'true') expect(screen.queryByText('bottom-nav')).not.toBeInTheDocument();
+  });
+
+  it('allows the public account deletion page without a session', async () => {
+    supabaseMock.auth.getSession.mockImplementation(() => new Promise(() => {}));
+    renderAppAt('/delete-account');
+    expect(await screen.findByRole('heading', { name: 'legal.deleteTitle' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'legal.sendRequest' })).toHaveAttribute('href', expect.stringContaining('mailto:burgerwrapped@gmail.com'));
+    expect(screen.queryByText('auth-screen')).not.toBeInTheDocument();
+  });
+
+  it('exposes child safety standards even without a session or completed authentication', async () => {
+    supabaseMock.auth.getSession.mockImplementation(() => new Promise(() => {}));
+    renderAppAt('/community-guidelines');
+    expect(await screen.findByRole('heading', { name: 'legal.guidelinesTitle' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'legal.childSafetyTitle' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'burgerwrapped@gmail.com' })).toHaveAttribute('href', 'mailto:burgerwrapped@gmail.com');
+    expect(screen.queryByText('auth-screen')).not.toBeInTheDocument();
+  });
+
+  it('blocks authenticated publishing pages until the current terms are explicitly accepted', async () => {
+    const user = userEvent.setup();
+    const account = { id: 'user-1', email: 'user@example.com', user_metadata: {}, app_metadata: {} };
+    supabaseMock.auth.getSession.mockResolvedValue({ data: { session: { user: account } } });
+    supabaseMock.rpc.mockImplementation(async (name: string) => ({ data: name === 'accept_community_terms', error: null }));
+    renderAppAt('/feed');
+    expect(await screen.findByRole('heading', { name: 'legal.consentTitle' })).toBeVisible();
+    expect(screen.queryByText('feed-page')).not.toBeInTheDocument();
+    const accept = screen.getByRole('button', { name: 'legal.accept' });
+    expect(accept).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'legal.consentLabel' }));
+    await user.click(accept);
+    expect(supabaseMock.rpc).toHaveBeenCalledWith('accept_community_terms', { p_version: COMMUNITY_TERMS_VERSION });
+    expect(await screen.findByText('feed-page')).toBeInTheDocument();
+  });
+
+  it('does not substitute editable metadata for a server acceptance record', async () => {
+    supabaseMock.auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: acceptedTerms, app_metadata: {} } } } });
+    supabaseMock.rpc.mockResolvedValue({ data: false, error: null });
+    renderAppAt('/feed');
+    expect(await screen.findByRole('heading', { name: 'legal.consentTitle' })).toBeVisible();
+    expect(screen.queryByText('feed-page')).not.toBeInTheDocument();
+  });
+
+  it('does not prevent an unconsented account from accessing deletion', async () => {
+    supabaseMock.auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1', email: 'user@example.com', user_metadata: {}, app_metadata: {} } } } });
+    supabaseMock.rpc.mockResolvedValue({ data: false, error: null });
+    renderAppAt('/delete-account');
+    expect(await screen.findByRole('heading', { name: 'legal.deleteTitle' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'legal.consentTitle' })).not.toBeInTheDocument();
   });
 
   it('requires login for Wrapped even when enabled', async () => {
@@ -162,7 +253,7 @@ describe('App functional flows', () => {
       user: {
         id: 'user-1',
         email: 'user@example.com',
-        user_metadata: {},
+        user_metadata: acceptedTerms,
         app_metadata: {},
       },
     };
@@ -213,7 +304,7 @@ describe('App functional flows', () => {
       user: {
         id: 'user-2',
         email: 'member@example.com',
-        user_metadata: {},
+        user_metadata: acceptedTerms,
         app_metadata: {},
       },
     };
@@ -229,6 +320,7 @@ describe('App functional flows', () => {
         id: 'google-user',
         email: 'google@example.com',
         user_metadata: {
+          ...acceptedTerms,
           username: 'google',
           username_set: false,
         },

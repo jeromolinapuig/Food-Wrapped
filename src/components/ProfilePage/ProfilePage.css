@@ -370,6 +370,57 @@
   margin-top: 4px;
 }
 
+
+.bw-settings-blocked-link {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  text-align: start;
+  border: 1px solid color-mix(in srgb, var(--bw-text) 9%, transparent);
+  border-radius: 16px;
+  background: var(--bw-card-bg);
+  color: var(--bw-text);
+  cursor: pointer;
+}
+
+.bw-settings-blocked-link:not(:disabled):hover {
+  border-color: var(--bw-accent);
+  background: var(--bw-accent-soft);
+}
+
+.bw-settings-blocked-link:focus-visible {
+  outline: 2px solid var(--bw-accent);
+  outline-offset: 3px;
+}
+
+.bw-settings-blocked-link:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+
+.bw-settings-blocked-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--bw-accent-soft);
+  color: var(--bw-accent);
+}
+
+.bw-settings-blocked-content {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bw-settings-blocked-chevron {
+  color: var(--bw-text-muted);
+}
+
 .bw-switch {
   position: relative;
   display: inline-flex;
@@ -436,3 +487,6 @@
     padding: 8px 0 0;
   }
 }
+
+.bw-account-legal-links { display: grid; gap: 8px; margin-top: 16px; }
+.bw-account-legal-links .bw-btn { white-space: normal; }

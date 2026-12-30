@@ -2,12 +2,18 @@ name: Android release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*.*.*'
   workflow_dispatch:
     inputs:
       publish:
         description: 'Also submit the signed AAB to the configured Play track (main only)'
+        type: boolean
+        default: false
+      native_preview:
+        description: 'Enable native Google login and Android FCM for a test-only signed AAB; do not publish'
         type: boolean
         default: false
 
@@ -20,7 +26,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - name: Check release commit and previous version
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Plan Android release
+        id: plan
+        env:
+          RELEASE_BEFORE_SHA: ${{ github.event.before }}
+        run: node scripts/android-release-plan.mjs
+
   build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: android-release
@@ -38,8 +69,13 @@ jobs:
       - name: Restrict publishing to main and its version tags
         env:
           REQUEST_PUBLISH: ${{ inputs.publish || false }}
+          REQUEST_NATIVE_PREVIEW: ${{ inputs.native_preview || false }}
         run: |
           set -euo pipefail
+          if [[ "$REQUEST_NATIVE_PREVIEW" == true && ( "$REQUEST_PUBLISH" == true || "$GITHUB_REF_TYPE" != branch ) ]]; then
+            echo 'Native preview is a test-only branch build; leave publish unchecked.'
+            exit 1
+          fi
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             git merge-base --is-ancestor HEAD origin/main || {
               echo 'Version tags must point to a commit on main.'
@@ -91,7 +127,9 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_ANNUAL_WRAPPED_ENABLED: ${{ vars.VITE_ANNUAL_WRAPPED_ENABLED || 'false' }}
           VITE_HEART_AVATAR: ${{ vars.VITE_HEART_AVATAR || 'false' }}
-          VITE_NATIVE_AUTH_ENABLED: ${{ vars.VITE_NATIVE_AUTH_ENABLED || 'false' }}
+          VITE_NATIVE_PUSH_ENABLED: ${{ inputs.native_preview && 'true' || vars.VITE_NATIVE_PUSH_ENABLED || 'false' }}
+          BW_FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.BW_FIREBASE_GOOGLE_SERVICES_JSON }}
+          VITE_NATIVE_AUTH_ENABLED: ${{ inputs.native_preview && 'true' || vars.VITE_NATIVE_AUTH_ENABLED || 'false' }}
           BW_ANDROID_KEYSTORE_B64: ${{ secrets.BW_ANDROID_KEYSTORE_B64 }}
           BW_ANDROID_STORE_PASSWORD: ${{ secrets.BW_ANDROID_STORE_PASSWORD }}
           BW_ANDROID_KEY_ALIAS: ${{ secrets.BW_ANDROID_KEY_ALIAS }}
@@ -104,7 +142,15 @@ jobs:
             exit 1
           fi
           export BW_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/bw-upload.jks"
-          trap 'rm -f "$BW_ANDROID_KEYSTORE_PATH"' EXIT
+          trap 'rm -f "$BW_ANDROID_KEYSTORE_PATH" android/app/google-services.json' EXIT
+          if [[ "$VITE_NATIVE_PUSH_ENABLED" == 'true' ]]; then
+            if [[ -z "$BW_FIREBASE_GOOGLE_SERVICES_JSON" ]]; then
+              echo 'Configure the Firebase Android app before enabling native push.'
+              exit 1
+            fi
+            printf '%s' "$BW_FIREBASE_GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          fi
+          unset BW_FIREBASE_GOOGLE_SERVICES_JSON
           printf '%s' "$BW_ANDROID_KEYSTORE_B64" | base64 --decode > "$BW_ANDROID_KEYSTORE_PATH"
           unset BW_ANDROID_KEYSTORE_B64
           npm run android:bundle
@@ -123,7 +169,7 @@ jobs:
       - name: Retain signed AAB
         uses: actions/upload-artifact@v4
         with:
-          name: burger-wrapped-${{ steps.version.outputs.version }}-aab
+          name: burger-wrapped-${{ steps.version.outputs.version }}${{ inputs.native_preview && '-native-preview' || '' }}-aab
           path: release/
           if-no-files-found: error
           retention-days: 30
@@ -131,8 +177,8 @@ jobs:
   publish:
     needs: build
     if: >-
-      (github.event_name == 'push' && vars.GOOGLE_PLAY_AUTO_PUBLISH == 'true') ||
-      (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GOOGLE_PLAY_AUTO_PUBLISH == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish && !inputs.native_preview && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: google-play

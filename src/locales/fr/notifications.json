@@ -24,6 +24,8 @@
     "activating": "Activation...",
     "activationError": "Impossible d'activer les notifications. Réessayez.",
     "permissionDenied": "L'autorisation a été refusée. Modifiez-la dans les réglages du navigateur ou du système.",
+    "androidPermissionDeniedSettings": "Les notifications sont bloquées. Ouvrez Paramètres > Applications > Burger Wrapped > Notifications.",
+    "signOutError": "Impossible de vous déconnecter. Vérifiez votre connexion et réessayez.",
     "permissionDeniedSettings": "Les notifications sont bloquées. Autorisez Burger Wrapped dans les réglages du navigateur ou du système.",
     "settingsTitle": "Notifications push",
     "settingsDescription": "Gérez cet appareil et choisissez les activités à recevoir.",

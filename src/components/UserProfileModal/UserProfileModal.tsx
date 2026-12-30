@@ -1,3 +1,5 @@
+import { UserBlockPanel } from '../UserBlockPanel/UserBlockPanel';
+import { UserReportPanel } from '../UserReportPanel/UserReportPanel';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
@@ -360,6 +362,12 @@ export function UserProfileModal({
                 </p>
               )}
             </div>
+            {session && session.user.id !== profile.id && (
+              <div className="bw-profile-safety-actions bw-profile-safety-actions--center">
+                <UserReportPanel key={`${session.user.id}:${profile.id}`} reportedUserId={profile.id} viewerId={session.user.id} />
+                <UserBlockPanel key={`block:${session.user.id}:${profile.id}`} viewerId={session.user.id} targetId={profile.id} label={profile.username ?? profile.display_name} onBlocked={() => { onFollowChange?.(profile.id, false); onClose(); }} />
+              </div>
+            )}
           </div>
         )}
       </ModalBase>
