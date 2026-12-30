@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
+import {
+  ANDROID_PUSH_INSTALLATION_KEY, readAndroidPushStatusCache, writeAndroidPushStatusCache,
+} from './androidPushStatusCache';
 
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(), getSession: vi.fn(), listeners: new Map<string, (value: unknown) => void>(),
@@ -83,7 +86,10 @@ describe('native Android push opt-in', () => {
 
   it('removes the server registration before unregistering the native device', async () => {
     const { unregisterAndroidPush } = await import('./nativePushNotifications');
+    window.localStorage.setItem(ANDROID_PUSH_INSTALLATION_KEY, 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+    writeAndroidPushStatusCache('alice', { subscribed: true, permission: 'granted' });
     await unregisterAndroidPush();
+    expect(readAndroidPushStatusCache('alice')).toBeNull();
     expect(mocks.rpc).toHaveBeenCalledWith('unregister_android_push_subscription', expect.objectContaining({ p_user_id: 'alice' }));
     expect(PushNotifications.unregister).toHaveBeenCalledOnce();
     expect(PushNotifications.removeAllDeliveredNotifications).toHaveBeenCalledOnce();
