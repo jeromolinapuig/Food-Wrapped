@@ -7,6 +7,7 @@ import { PushNotifications } from '@capacitor/push-notifications';
 import { androidPushEnabled } from '../../lib/nativePushNotifications';
 import { isNativeApp, nativeAuthEnabled, parseNativeAuthCallback, parsePushNavigation } from '../../lib/platform';
 import { supabase } from '../../lib/supabaseClient';
+import { notifyInboxRefresh } from '../../lib/notificationEvents';
 
 // A cold start can deliver the same callback via both getLaunchUrl and appUrlOpen.
 const handledCodes = new Set<string>();
@@ -44,12 +45,17 @@ export function NativeAppBridge() {
     };
 
     const start = async () => {
+      await keep(NativeApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) notifyInboxRefresh();
+      }));
+      if (disposed) return;
       if (nativeAuthEnabled()) {
         await keep(NativeApp.addListener('appUrlOpen', ({ url }) => { void handleUrl(url); }));
         const launch = await NativeApp.getLaunchUrl();
         if (!disposed && launch?.url) void handleUrl(launch.url);
       }
       if (androidPushEnabled() && !disposed) {
+        await keep(PushNotifications.addListener('pushNotificationReceived', () => notifyInboxRefresh()));
         await keep(PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
           const path = parsePushNavigation(notification.data?.url);
           if (!path) return;

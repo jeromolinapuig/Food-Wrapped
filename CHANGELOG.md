@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.18.5
+
+- The notification bell waits for a verified unread state instead of flashing a stale cached badge on startup; cached history still renders immediately.
+- Mentions and replies remain visible if profile or group details cannot be loaded. The native inbox refreshes on resume and foreground push arrival, and the badge only counts notifications displayed by the inbox.
+
 ## 1.18.4
 
 - Native notification inbox cache, synchronized read state with offline retry, unread indicators and localized dates.

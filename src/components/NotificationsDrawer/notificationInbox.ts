@@ -31,18 +31,27 @@ export type NotificationItem = {
 
 export const MAX_NOTIFICATION_ROWS = 200;
 
+// Only count notifications we can actually render and navigate to.
+const displayable = (row: NotificationRow): boolean => {
+  if (!row.id || !row.actor_id) return false;
+  switch (row.type) {
+    case 'like': case 'comment': case 'mention': case 'reply': return Boolean(row.entry_id);
+    case 'follow': return true;
+    case 'group_invite': return Boolean(row.group_id);
+    default: return false;
+  }
+};
+
 export function unreadIds(snapshot: InboxSnapshot): string[] {
   const pending = new Set(snapshot.pendingReadIds);
-  return snapshot.rows.filter(row => !row.read_at && !pending.has(row.id)).map(row => row.id);
+  return snapshot.rows.filter(row => displayable(row) && !row.read_at && !pending.has(row.id)).map(row => row.id);
 }
 
 export function groupNotifications(snapshot: InboxSnapshot): NotificationItem[] {
   const unread = new Set(unreadIds(snapshot));
   const grouped = new Map<string, NotificationItem>();
   for (const row of snapshot.rows) {
-    if (!row.actor_id) continue;
-    if (['like', 'comment', 'mention', 'reply'].includes(row.type) && !row.entry_id) continue;
-    if (row.type === 'group_invite' && !row.group_id) continue;
+    if (!displayable(row) || !row.actor_id) continue;
     // Keep individual mentions and replies linked to the exact comment.
     const id = row.type === 'like' || row.type === 'comment' ? row.type + '-' + row.entry_id : row.id;
     const existing = grouped.get(id);
