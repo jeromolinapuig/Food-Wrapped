@@ -152,7 +152,9 @@ describe('BottomNav functional flows', () => {
 
     render(<BottomNav session={null} />);
 
-    expect(screen.getByRole('button', { name: 'More' })).toHaveClass('is-active');
+    const currentSection = screen.getByRole('button', { name: 'More', current: true });
+    expect(currentSection).toHaveClass('is-active');
+    expect(screen.getAllByRole('button', { current: true })).toEqual([currentSection]);
   });
 
   it('dismisses the incomplete profile suggestion', async () => {

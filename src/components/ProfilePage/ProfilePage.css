@@ -68,10 +68,6 @@
   text-decoration: none;
 }
 
-.bw-follow-link:active {
-  transform: translateY(1px);
-}
-
 .bw-follow-separator {
   color: var(--bw-text-muted);
 }
@@ -386,9 +382,11 @@
   cursor: pointer;
 }
 
-.bw-settings-blocked-link:not(:disabled):hover {
-  border-color: var(--bw-accent);
-  background: var(--bw-accent-soft);
+@media (hover: hover) and (pointer: fine) {
+  .bw-settings-blocked-link:not(:disabled):hover {
+    border-color: var(--bw-accent);
+    background: var(--bw-accent-soft);
+  }
 }
 
 .bw-settings-blocked-link:focus-visible {

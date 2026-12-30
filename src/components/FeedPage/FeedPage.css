@@ -124,10 +124,11 @@
   height: 28px;
   border-radius: 50%;
   cursor: pointer;
+  transition: scale var(--bw-interaction-duration) ease-out, filter var(--bw-interaction-duration) ease-out;
 }
 
-.bw-feed-search-clear:active {
-  transform: translateY(-50%) scale(0.96);
+.bw-feed-search-clear:is(:active, [data-bw-pressed]) {
+  scale: var(--bw-press-scale-icon);
 }
 
 .bw-user-results {

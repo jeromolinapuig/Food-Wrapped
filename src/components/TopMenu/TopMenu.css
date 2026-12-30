@@ -43,6 +43,7 @@
 }
 
 .bw-menu-item {
+  --bw-press-filter: none;
   border: none;
   background: transparent;
   padding: 10px 12px;
@@ -54,10 +55,17 @@
   gap: 8px;
   font-weight: 600;
   color: var(--bw-text);
+  transition: background-color var(--bw-interaction-duration) ease;
 }
 
-.bw-menu-item:hover {
-  background: var(--bw-card-bg);
+@media (hover: hover) and (pointer: fine) {
+  .bw-menu-item:hover {
+    background: var(--bw-card-bg);
+  }
+}
+
+.bw-menu-item:is(:active, [data-bw-pressed]) {
+  background: var(--bw-accent-soft);
 }
 
 .bw-menu-icon {

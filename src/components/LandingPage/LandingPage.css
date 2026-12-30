@@ -86,10 +86,6 @@
   transition: transform 0.1s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
-.landing-btn:active {
-  transform: translateY(1px);
-}
-
 .landing-btn-primary {
   width: 100%;
   background: #ff0a7a;

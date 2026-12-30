@@ -132,10 +132,6 @@
   box-shadow: 0 10px 18px rgba(0, 0, 0, 0.12);
 }
 
-.bw-meat-card:active {
-  transform: translateY(1px);
-}
-
 .bw-meat-emoji {
   display: inline-flex;
   align-items: center;
@@ -232,8 +228,10 @@
   font-size: 13px;
 }
 
-.bw-suggestions li:hover {
-  background: var(--bw-card-bg);
+@media (hover: hover) and (pointer: fine) {
+  .bw-suggestions li:hover {
+    background: var(--bw-card-bg);
+  }
 }
 
 .bw-suggestions-add {
@@ -290,10 +288,12 @@
   transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.bw-restaurant-review-best-match:hover {
-  transform: translateY(-1px);
-  border-color: rgba(255, 59, 139, 0.5);
-  box-shadow: 0 10px 28px rgba(255, 59, 139, 0.12);
+@media (hover: hover) and (pointer: fine) {
+  .bw-restaurant-review-best-match:hover {
+    transform: translateY(-1px);
+    border-color: rgba(255, 59, 139, 0.5);
+    box-shadow: 0 10px 28px rgba(255, 59, 139, 0.12);
+  }
 }
 
 .bw-restaurant-review-best-match:disabled {
@@ -370,8 +370,10 @@
   text-align: left;
 }
 
-.bw-restaurant-review-option:hover {
-  background: var(--bw-card-bg);
+@media (hover: hover) and (pointer: fine) {
+  .bw-restaurant-review-option:hover {
+    background: var(--bw-card-bg);
+  }
 }
 
 :root[data-theme="dark"] .bw-restaurant-review-option {
@@ -521,9 +523,11 @@
     transform 160ms ease;
 }
 
-.bw-origin-card:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.1);
+@media (hover: hover) and (pointer: fine) {
+  .bw-origin-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.1);
+  }
 }
 
 .bw-origin-card.is-active {
@@ -586,10 +590,12 @@
     box-shadow 160ms ease;
 }
 
-.bw-photo-card-trigger:hover:not(:disabled) {
-  border-color: var(--bw-accent);
-  background: var(--bw-accent-soft);
-  box-shadow: 0 10px 26px rgba(255, 59, 141, 0.12);
+@media (hover: hover) and (pointer: fine) {
+  .bw-photo-card-trigger:hover:not(:disabled) {
+    border-color: var(--bw-accent);
+    background: var(--bw-accent-soft);
+    box-shadow: 0 10px 26px rgba(255, 59, 141, 0.12);
+  }
 }
 
 .bw-photo-card-trigger:focus-visible {
@@ -747,8 +753,10 @@
   text-align: left;
 }
 
-.bw-suggestions li > button:hover {
-  background: var(--bw-card-bg);
+@media (hover: hover) and (pointer: fine) {
+  .bw-suggestions li > button:hover {
+    background: var(--bw-card-bg);
+  }
 }
 
 .bw-suggestions-add {
