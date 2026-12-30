@@ -1,0 +1,97 @@
+name: Publish Android 1.18.0 preview
+
+# One-time promotion of the exact signed, tested preview artifact.
+# Application source stays on the feature branch; only this trusted workflow runs on main.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  publish-internal:
+    if: github.repository == 'jeromolinapuig/Food-Wrapped' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: google-play
+    steps:
+      - name: Check out trusted publisher from main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download and verify the exact native preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          run_id=52718174627
+          artifact_id=18227937054
+          expected_sha=f3e63896001ea131e39197d30ddacf853fc842a6
+          expected_digest=sha256:e35f77ec14ad253284807f32419f20db3f47ce969c9dd05a04f7046ce3f3d615
+          artifact_name=burger-wrapped-1.18.0-native-preview-aab
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" | jq -e --arg sha "$expected_sha" '
+            .status == "completed" and .conclusion == "success" and
+            .event == "workflow_dispatch" and .head_sha == $sha and
+            .head_branch == "feature/native-auth-and-push"
+          ' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id" | jq -e \
+            --arg sha "$expected_sha" --arg digest "$expected_digest" \
+            --arg name "$artifact_name" --argjson run "$run_id" '
+            .name == $name and .expired == false and .digest == $digest and
+            .workflow_run.id == $run and .workflow_run.head_sha == $sha
+          ' >/dev/null
+          archive="$RUNNER_TEMP/bw-preview.zip"
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" \
+            --output "$archive"
+          printf '%s  %s\n' "${expected_digest#sha256:}" "$archive" | sha256sum --check --strict
+          export PREVIEW_ARCHIVE="$archive"
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import re
+          import zipfile
+          from pathlib import Path
+
+          release = Path(os.environ["RUNNER_TEMP"]) / "bw-preview"
+          release.mkdir(mode=0o700, exist_ok=False)
+          with zipfile.ZipFile(os.environ["PREVIEW_ARCHIVE"]) as z:
+              expected = {"Burger-Wrapped.aab", "SHA256SUMS", "version.txt"}
+              names = z.namelist()
+              if len(names) != len(expected) or set(names) != expected:
+                  raise SystemExit("Unexpected preview archive contents")
+              if z.read("version.txt") != b"Burger Wrapped 1.18.0\n":
+                  raise SystemExit("Unexpected preview version")
+              checksum = re.fullmatch(rb"([0-9a-f]{64})  Burger-Wrapped\.aab\n", z.read("SHA256SUMS"))
+              if checksum is None:
+                  raise SystemExit("Invalid bundle checksum")
+              bundle = z.read("Burger-Wrapped.aab")
+              if hashlib.sha256(bundle).hexdigest().encode() != checksum.group(1):
+                  raise SystemExit("Preview bundle checksum mismatch")
+              (release / "Burger-Wrapped.aab").write_bytes(bundle)
+          print("Verified exact signed Burger Wrapped 1.18.0 preview artifact.")
+          PY
+
+      - name: Install trusted Google API authentication dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/play-venv"
+          "$RUNNER_TEMP/play-venv/bin/python" -m pip install -r scripts/requirements-google-play.txt
+
+      - name: Publish preview to internal testing only
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          "$RUNNER_TEMP/play-venv/bin/python" scripts/google_play_release.py \
+            --bundle "$RUNNER_TEMP/bw-preview/Burger-Wrapped.aab" \
+            --version 1.18.0 \
+            --version-code 6 \
+            --track internal
