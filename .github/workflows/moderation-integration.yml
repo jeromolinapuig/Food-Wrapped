@@ -30,7 +30,8 @@ jobs:
           supabase init
           mkdir -p supabase/migrations supabase/functions
           cp "$GITHUB_WORKSPACE/scripts/moderation-integration/fixture.sql" supabase/migrations/20260101000000_fixture.sql
-          for name in add_moderation_media_and_account_deletion_requests add_comment_reports_and_review guard_confirmed_account_erasure record_community_terms_and_stage_enforcement add_android_push_subscriptions add_comment_mentions_and_replies; do
+          cp "$GITHUB_WORKSPACE/scripts/moderation-integration/admin-notification-fixture.sql" supabase/migrations/20260101000001_admin_fixture.sql
+          for name in add_moderation_media_and_account_deletion_requests add_comment_reports_and_review guard_confirmed_account_erasure record_community_terms_and_stage_enforcement add_android_push_subscriptions add_comment_mentions_and_replies localize_admin_notification_campaigns; do
             cp "$GITHUB_WORKSPACE"/supabase/migrations/*_"$name".sql supabase/migrations/
           done
           cp -r "$GITHUB_WORKSPACE"/supabase/functions/{_shared,moderate-media,fulfill-account-deletion,send-push} supabase/functions/
@@ -45,6 +46,7 @@ jobs:
         run: |
           node scripts/moderation-integration/run.mjs "$RUNNER_TEMP/bw-local-status.json"
           node scripts/moderation-integration/mentions.mjs "$RUNNER_TEMP/bw-local-status.json"
+          node scripts/moderation-integration/admin-notifications.mjs "$RUNNER_TEMP/bw-local-status.json"
       - name: Stop disposable stack
         if: always()
         working-directory: ${{ runner.temp }}/bw-moderation

@@ -42,7 +42,7 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'Unauthorized' }, 401);
   }
 
-  let payload: { title?: unknown; body?: unknown; targetUrl?: unknown };
+  let payload: { title?: unknown; body?: unknown; targetUrl?: unknown; defaultLanguage?: unknown; translations?: unknown; fallbackToDefault?: unknown };
   try {
     payload = await request.json();
   } catch {
@@ -58,13 +58,21 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'Invalid notification' }, 400);
   }
 
+  const localized = payload.defaultLanguage !== undefined || payload.translations !== undefined || payload.fallbackToDefault !== undefined;
+  if (localized && (typeof payload.defaultLanguage !== 'string' ||
+      !['es', 'en', 'de', 'fr', 'it', 'ja', 'th'].includes(payload.defaultLanguage) ||
+      !payload.translations || typeof payload.translations !== 'object' || Array.isArray(payload.translations) ||
+      typeof payload.fallbackToDefault !== 'boolean')) {
+    return jsonResponse({ error: 'Invalid notification languages' }, 400);
+  }
   const { data: campaignId, error: campaignError } = await supabase.rpc(
-    'create_immediate_admin_notification_campaign',
+    localized ? 'create_immediate_admin_notification_campaign_localized' : 'create_immediate_admin_notification_campaign',
     {
       p_created_by: userId,
       p_title: title,
       p_body: body,
       p_target_url: targetUrl,
+      ...(localized ? { p_default_language: payload.defaultLanguage, p_translations: payload.translations, p_fallback_to_default: payload.fallbackToDefault } : {}),
     }
   );
 

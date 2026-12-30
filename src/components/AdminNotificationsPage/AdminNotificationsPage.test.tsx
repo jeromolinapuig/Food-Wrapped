@@ -42,6 +42,9 @@ const scheduledCampaign = {
   failed_count: 0,
   skipped_count: 0,
   can_edit: true,
+  default_language: 'es',
+  translations: {},
+  fallback_to_default: true,
 };
 
 describe('AdminNotificationsPage', () => {
@@ -56,7 +59,7 @@ describe('AdminNotificationsPage', () => {
       error: null,
     }));
     supabaseMock.rpc.mockImplementation(async (functionName: string) => {
-      if (functionName === 'admin_list_notification_campaigns') {
+      if (functionName === 'admin_list_notification_campaigns_localized') {
         return { data: [scheduledCampaign], error: null };
       }
       return { data: null, error: null };
@@ -75,7 +78,10 @@ describe('AdminNotificationsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Programar notificación' }));
 
     await waitFor(() => {
-      expect(supabaseMock.rpc).toHaveBeenCalledWith('admin_create_notification_campaign', {
+      expect(supabaseMock.rpc).toHaveBeenCalledWith('admin_create_notification_campaign_localized', {
+        p_default_language: 'es',
+        p_translations: {},
+        p_fallback_to_default: true,
         p_title: 'Burger Wrapped',
         p_body: 'Nueva campaña disponible',
         p_target_url: '/',
@@ -97,7 +103,10 @@ describe('AdminNotificationsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Programar notificación' }));
 
     await waitFor(() => {
-      expect(supabaseMock.rpc).toHaveBeenCalledWith('admin_create_notification_campaign', {
+      expect(supabaseMock.rpc).toHaveBeenCalledWith('admin_create_notification_campaign_localized', {
+        p_default_language: 'es',
+        p_translations: {},
+        p_fallback_to_default: true,
         p_title: 'Burger Wrapped',
         p_body: 'Vamos, registra tu burger de hoy',
         p_target_url: '/?action=add-entry',
@@ -143,6 +152,9 @@ describe('AdminNotificationsPage', () => {
       body: {
         title: 'Burger Wrapped',
         body: 'Aviso inmediato',
+        defaultLanguage: 'es',
+        translations: {},
+        fallbackToDefault: true,
         targetUrl: '/',
       },
     });
@@ -160,8 +172,11 @@ describe('AdminNotificationsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     await waitFor(() => {
-      expect(supabaseMock.rpc).toHaveBeenCalledWith('admin_update_notification_campaign', {
+      expect(supabaseMock.rpc).toHaveBeenCalledWith('admin_update_notification_campaign_localized', {
         p_campaign_id: 'campaign-1',
+        p_default_language: 'es',
+        p_translations: {},
+        p_fallback_to_default: true,
         p_title: 'Novedad',
         p_body: 'Resumen actualizado',
         p_target_url: '/feed',
@@ -169,4 +184,52 @@ describe('AdminNotificationsPage', () => {
       });
     });
   });
+  it('schedules selected translations, optionally excludes other languages and previews the selected text', async () => {
+    const user = userEvent.setup();
+    render(<AdminNotificationsPage session={session as never} />);
+    await user.type(await screen.findByLabelText('Mensaje'), 'Nueva burger');
+    await user.selectOptions(screen.getByLabelText('Añadir idioma'), 'en');
+    await user.type(screen.getByLabelText('Mensaje · English'), 'New burger');
+    await user.selectOptions(screen.getByLabelText('Idioma de prueba'), 'en');
+    await user.click(screen.getByRole('button', { name: 'Probar en este dispositivo' }));
+    expect(supabaseMock.functions.invoke).toHaveBeenCalledWith('preview-admin-push', {
+      body: { endpoint: 'admin-endpoint', title: 'Burger Wrapped', body: 'New burger', targetUrl: '/' },
+    });
+    await user.click(screen.getByLabelText('Enviar el idioma principal a usuarios sin traducción'));
+    await user.clear(screen.getByLabelText('Fecha y hora local'));
+    await user.type(screen.getByLabelText('Fecha y hora local'), '2099-08-01T20:00');
+    await user.click(screen.getByRole('button', { name: 'Programar notificación' }));
+    await waitFor(() => expect(supabaseMock.rpc).toHaveBeenCalledWith('admin_create_notification_campaign_localized', {
+      p_title: 'Burger Wrapped', p_body: 'Nueva burger', p_target_url: '/',
+      p_scheduled_for_local: '2099-08-01T20:00:00', p_default_language: 'es',
+      p_translations: { en: { title: 'Burger Wrapped', body: 'New burger' } }, p_fallback_to_default: false,
+    }));
+  });
+
+  it('rejects incomplete translations before sending and allows removing them', async () => {
+    const user = userEvent.setup();
+    render(<AdminNotificationsPage session={session as never} />);
+    await user.type(await screen.findByLabelText('Mensaje'), 'Nueva burger');
+    await user.selectOptions(screen.getByLabelText('Añadir idioma'), 'fr');
+    await user.click(screen.getByRole('button', { name: 'Programar notificación' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Completa el título y el mensaje de Français');
+    await user.click(screen.getByRole('button', { name: 'Quitar Français' }));
+    expect(screen.queryByLabelText('Mensaje · Français')).not.toBeInTheDocument();
+  });
+
+  it('reloads and edits stored translations', async () => {
+    supabaseMock.rpc.mockImplementation(async (name: string) => ({
+      data: name === 'admin_list_notification_campaigns_localized' ? [{
+        ...scheduledCampaign, translations: { en: { title: 'News', body: 'Your recap is ready' } },
+        fallback_to_default: false,
+      }] : null, error: null,
+    }));
+    const user = userEvent.setup();
+    render(<AdminNotificationsPage session={session as never} />);
+    await user.click(await screen.findByRole('button', { name: 'Editar Novedad' }));
+    expect(screen.getByLabelText('Título · English')).toHaveValue('News');
+    expect(screen.getByLabelText('Mensaje · English')).toHaveValue('Your recap is ready');
+    expect(screen.getByLabelText('Enviar el idioma principal a usuarios sin traducción')).not.toBeChecked();
+  });
+
 });

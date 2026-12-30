@@ -4,6 +4,9 @@
 
 ## 1.18.5
 
+- Detailed, recipient-localized Android activity push notifications match Web Push.
+- Admin campaigns support custom titles and messages in selected languages, per-language device previews, and a choice between fallback text and language-only delivery.
+
 - The notification bell waits for a verified unread state instead of flashing a stale cached badge on startup or return from the background; cached history still renders immediately.
 - Mentions and replies remain visible if profile or group details cannot be loaded. The native inbox refreshes on resume and foreground push arrival, and the badge only counts notifications displayed by the inbox.
 
