@@ -13,7 +13,7 @@
     "mobile:sync": "npm run build && cap sync",
     "android:bundle": "node scripts/android-release.mjs --build",
     "android:check-release": "node scripts/android-release.mjs --check",
-    "test:release": "node --experimental-strip-types --test scripts/android-release.node-tests.mjs scripts/firebase-push.node-tests.mjs",
+    "test:release": "node --experimental-strip-types --test scripts/android-release.node-tests.mjs scripts/android-release-plan.node-tests.mjs scripts/firebase-push.node-tests.mjs",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
     "ios:sync": "npm run build && cap sync ios",

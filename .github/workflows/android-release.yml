@@ -2,6 +2,8 @@ name: Android release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*.*.*'
   workflow_dispatch:
@@ -24,7 +26,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - name: Check release commit and previous version
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Plan Android release
+        id: plan
+        env:
+          RELEASE_BEFORE_SHA: ${{ github.event.before }}
+        run: node scripts/android-release-plan.mjs
+
   build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: android-release
@@ -150,7 +177,7 @@ jobs:
   publish:
     needs: build
     if: >-
-      (github.event_name == 'push' && vars.GOOGLE_PLAY_AUTO_PUBLISH == 'true') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GOOGLE_PLAY_AUTO_PUBLISH == 'true') ||
       (github.event_name == 'workflow_dispatch' && inputs.publish && !inputs.native_preview && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 15

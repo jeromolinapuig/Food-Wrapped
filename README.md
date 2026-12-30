@@ -117,29 +117,22 @@ El workflow `.github/workflows/android-release.yml` compila y verifica un AAB fi
   | `VITE_SUPABASE_ANON_KEY` | Clave publica anon o publishable (no service_role). |
 
   Para copiar el JKS codificado al portapapeles desde PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes($keyPath)) | Set-Clipboard`. Pegar directamente en el secret de GitHub, vaciar el portapapeles despues y conservar el original y las contrasenas en un lugar seguro. No enviar el JKS, Base64 ni contrasenas por chat, issue o commit.
-- Configurar las variables opcionales `VITE_ANNUAL_WRAPPED_ENABLED`, `VITE_HEART_AVATAR` y `VITE_NATIVE_AUTH_ENABLED` en el entorno `android-release` o en las variables del repositorio, segun las funciones habilitadas; por defecto son `false`. Activar auth nativo solo despues de configurar y probar los callbacks de Supabase.
+- Configurar las variables opcionales `VITE_ANNUAL_WRAPPED_ENABLED`, `VITE_HEART_AVATAR`, `VITE_NATIVE_PUSH_ENABLED` y `VITE_NATIVE_AUTH_ENABLED` en el entorno `android-release` o en las variables del repositorio, segun las funciones habilitadas; por defecto son `false`. Activar auth nativo solo despues de configurar y probar los callbacks de Supabase.
 - Para habilitar la subida automatica, en Google Cloud activar **Google Play Android Developer API**, crear una cuenta de servicio y autorizarla en **Play Console > Usuarios y permisos** con acceso unicamente a Burger Wrapped y al canal que deba gestionar. Crear una clave JSON y guardarla como secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` en un segundo entorno de GitHub denominado `google-play`. No compartir el JSON ni guardar su fichero en el repo. Restringir dicho entorno a `main` y a tags de version de confianza; configurar aprobaciones requeridas si se desea una confirmacion humana.
 - En **Settings > Secrets and variables > Actions > Variables** (variables de repositorio, no solo del entorno), crear:
 
   | Variable | Valor |
   | --- | --- |
-  | `GOOGLE_PLAY_AUTO_PUBLISH` | `false` inicialmente. `true` permite enviar el AAB al crear una etiqueta de version. |
+  | `GOOGLE_PLAY_AUTO_PUBLISH` | `false` inicialmente. `true` permite enviar el AAB automaticamente cuando una nueva version llega a `main`. |
   | `GOOGLE_PLAY_TRACK` | `internal` por defecto. Se puede usar el ID de un canal cerrado existente; `production` debe elegirse explicitamente cuando Play conceda acceso y se quiera distribuir a todos los usuarios. |
 
 #### Publicar nuevas versiones
 
 Una vez integrado este workflow en `main`, para generar un AAB sin enviar nada a Play usar **Actions > Android release > Run workflow** y dejar `publish` desmarcado. Descargar el artefacto `burger-wrapped-<version>-aab`. La primera alta de la app y sus permisos se configuran manualmente en Play Console; no crear una cuenta, claves reales o una publicacion con el workflow.
 
-En las siguientes versiones, actualizar una sola vez `package.json`, `package-lock.json`, `android/app/build.gradle` (versionName y versionCode creciente), `ios/App/App.xcodeproj/project.pbxproj` y el changelog. Tras integrar el commit de release en `main`, crear una etiqueta que coincida con la version exacta. Ejemplo para esta version, **solo cuando se decida publicarla**:
+En las siguientes versiones, actualizar una sola vez `package.json`, `package-lock.json`, `android/app/build.gradle` (versionName y versionCode creciente), `ios/App/App.xcodeproj/project.pbxproj` y el changelog. Al integrar la release en `main`, el workflow compara la version y el versionCode con el commit anterior al push. Si ambos aumentan, ejecuta las pruebas y genera el AAB firmado; con `GOOGLE_PLAY_AUTO_PUBLISH=true` lo envia al canal configurado. Si la version no cambia, omite la compilacion y la subida; si solo aumenta uno de los valores o retroceden, falla antes de utilizar secretos. Las etiquetas `vX.Y.Z` son opcionales y generan solamente un artefacto; no provocan una segunda subida automatica. Se puede solicitar esa subida explicitamente con el input manual `publish` desde main. Un tag que no pertenezca a main o que no coincida con la version no es valido.
 
-```bash
-git checkout main
-git pull --ff-only
-git tag -a v1.16.3 -m "Burger Wrapped 1.16.3"
-git push origin v1.16.3
-```
-
-La etiqueta activa las pruebas y genera un AAB firmado automaticamente. Si `GOOGLE_PLAY_AUTO_PUBLISH=true`, tambien lo envia a Google Play mediante su API oficial. Se puede solicitar esa subida explicitamente con el input manual `publish` desde main. Un tag que no pertenezca a main o que no coincida con la version no es valido. La subida valida la versionCode contra los bundles y todos los tracks de Play, no reemplaza borradores ni despliegues parciales en el destino y solicita que Google no cancele una revision existente. La API inicia la publicacion para el canal configurado con estado completed; la revision, el acceso a produccion y la disponibilidad final dependen de Google. Para produccion con porcentaje gradual usar Play Console manualmente. Promover el mismo AAB de una prueba a produccion se realiza desde Play Console, sin subir de nuevo el mismo versionCode.
+La subida valida el versionCode contra los bundles y todos los tracks de Play, no reemplaza borradores ni despliegues parciales en el destino y solicita que Google no cancele una revision existente. La API inicia la publicacion para el canal configurado con estado completed; la revision, el acceso a produccion y la disponibilidad final dependen de Google. Para produccion con porcentaje gradual usar Play Console manualmente. Promover el mismo AAB de una prueba a produccion se realiza desde Play Console, sin subir de nuevo el mismo versionCode. Si un AAB de vista previa se sube a una pista de Play antes del merge, reservar un versionCode superior para el AAB final de main o promocionar manualmente el AAB existente; no intentar re-subir un codigo utilizado.
 
 Si falla la publicacion, revisar Play Console antes de reintentar: si el versionCode ya existe, no se puede volver a subir; conservar la release existente o preparar una nueva version creciente. La version web sigue desplegandose independientemente en Vercel. No etiquetar cambios sin revisar en main. No hay automatizacion de iOS en este workflow.
 
