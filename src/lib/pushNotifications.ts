@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient';
 import { isNativeApp } from './platform';
+import { setAndroidAccountPromptDismissed } from './androidPushPromptPreference';
 import {
   androidPushEnabled, androidPushPermission, getAndroidPushSubscription,
   registerAndroidPush, requestAndroidPushPermission, unregisterAndroidPush,
@@ -105,6 +106,22 @@ export const getPushPermission = async (): Promise<NotificationPermission> => {
   return typeof Notification === 'undefined' ? 'default' : Notification.permission;
 };
 
+// Keep the raw Android permission state: "prompt-with-rationale" is not
+// a first-time permission request, even though web-style APIs map it to default.
+export const getNativePushPromptState = async () => {
+  if (!androidPushEnabled()) return null;
+  const [permission, subscription] = await Promise.all([
+    androidPushPermission(),
+    getAndroidPushSubscription(),
+  ]);
+  return { permission, subscribed: Boolean(subscription) };
+};
+
+export const requestNativePushPermission = async () => {
+  if (!androidPushEnabled()) return null;
+  return (await requestAndroidPushPermission()).receive;
+};
+
 export const getCurrentPushSubscription = async () => {
   if (androidPushEnabled()) return getAndroidPushSubscription();
   if (getPushEnvironment() !== 'ready') return null;
@@ -146,15 +163,20 @@ const registerSubscription = async (subscription: PushSubscription, userId: stri
   }
 };
 
-export const subscribeToPushNotifications = async (userId: string) => {
+export const subscribeToPushNotifications = async (
+  userId: string,
+  { requestPermission = true }: { requestPermission?: boolean } = {},
+) => {
   if (androidPushEnabled()) {
     try {
       const current = await androidPushPermission();
-      const permission = current === 'granted' ? current : (await requestAndroidPushPermission()).receive;
+      const permission = current === 'granted' || !requestPermission
+        ? current : (await requestAndroidPushPermission()).receive;
       if (permission !== 'granted') throw new PushNotificationError(
         permission === 'denied' ? 'permission_denied' : 'subscription_failed', 'Notification permission was not granted.'
       );
       const subscription = await registerAndroidPush(userId, getDeviceTimeZone());
+      setAndroidAccountPromptDismissed(userId, false);
       dispatchSubscriptionChanged();
       return subscription;
     } catch (error) {

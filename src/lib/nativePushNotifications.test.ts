@@ -102,4 +102,28 @@ describe('native Android push opt-in', () => {
     await expect(unregisterAndroidPush()).rejects.toThrow('Could not remove');
     expect(PushNotifications.unregister).not.toHaveBeenCalled();
   });
+
+  it('does not issue a second permission request after an affirmative system response', async () => {
+    const { subscribeToPushNotifications } = await import('./pushNotifications');
+    vi.mocked(PushNotifications.checkPermissions).mockResolvedValue({ receive: 'prompt' });
+    await expect(subscribeToPushNotifications('alice', { requestPermission: false })).rejects.toMatchObject({ code: 'subscription_failed' });
+    expect(PushNotifications.requestPermissions).not.toHaveBeenCalled();
+    expect(PushNotifications.register).not.toHaveBeenCalled();
+  });
+
+  it('does not repeat a native permission request already in progress', async () => {
+    const { requestAndroidPushPermission } = await import('./nativePushNotifications');
+    await Promise.all([requestAndroidPushPermission(), requestAndroidPushPermission()]);
+    expect(PushNotifications.requestPermissions).toHaveBeenCalledOnce();
+  });
+
+  it('clears only the activated account opt-out after explicit activation', async () => {
+    const { subscribeToPushNotifications } = await import('./pushNotifications');
+    const { setAndroidAccountPromptDismissed, isAndroidAccountPromptDismissed } = await import('./androidPushPromptPreference');
+    setAndroidAccountPromptDismissed('alice', true);
+    setAndroidAccountPromptDismissed('bob', true);
+    await subscribeToPushNotifications('alice');
+    expect(isAndroidAccountPromptDismissed('alice')).toBe(false);
+    expect(isAndroidAccountPromptDismissed('bob')).toBe(true);
+  });
 });

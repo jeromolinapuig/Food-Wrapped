@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 1.18.3
+
+- Android asks for notification permission using the system dialog after sign-in, once per installation when eligible. When system permission is already granted but this account is not registered, the existing in-app opt-in dialog is used; dismissing or disabling notifications respects that account’s choice. Existing Web Push behavior is unchanged.
 - Notification settings show the last verified Android device state immediately, or a loading state while checking. Device status is checked independently of preference loading and token renewal, and failed checks show a retry instead of falsely reporting inactive notifications.
 
 ## 1.18.2
