@@ -25,6 +25,15 @@ type AdminNotificationsPageProps = {
   session: Session;
 };
 
+const LANGUAGES = {
+  es: 'Español', en: 'English', de: 'Deutsch', fr: 'Français',
+  it: 'Italiano', ja: '日本語', th: 'ไทย',
+} as const;
+type Language = keyof typeof LANGUAGES;
+type Translation = { title: string; body: string };
+type Translations = Partial<Record<Language, Translation>>;
+const languageEntries = Object.entries(LANGUAGES) as [Language, string][];
+
 type CampaignStatus = 'scheduled' | 'completed' | 'cancelled';
 type DeliveryMode = 'scheduled' | 'immediate';
 
@@ -32,6 +41,9 @@ type NotificationCampaign = {
   id: string;
   title: string;
   body: string;
+  default_language: Language | null;
+  translations: Translations;
+  fallback_to_default: boolean;
   target_url: string;
   scheduled_for_local: string;
   delivery_mode: DeliveryMode;
@@ -47,6 +59,9 @@ type NotificationCampaign = {
 type CampaignForm = {
   title: string;
   body: string;
+  defaultLanguage: Language;
+  translations: Translations;
+  fallbackToDefault: boolean;
   targetUrl: NotificationTargetUrl;
   scheduledForLocal: string;
 };
@@ -60,6 +75,9 @@ const getDefaultSchedule = () => {
 const EMPTY_FORM: CampaignForm = {
   title: 'Burger Wrapped',
   body: '',
+  defaultLanguage: 'es',
+  translations: {},
+  fallbackToDefault: true,
   targetUrl: '/',
   scheduledForLocal: '',
 };
@@ -93,6 +111,7 @@ const getErrorMessage = (error: unknown, fallback: string) => {
 export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsPageProps>) {
   const [campaigns, setCampaigns] = useState<NotificationCampaign[]>([]);
   const [form, setForm] = useState<CampaignForm>(getInitialForm);
+  const [previewLanguage, setPreviewLanguage] = useState<Language | 'default'>('default');
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('scheduled');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [cancelCampaign, setCancelCampaign] = useState<NotificationCampaign | null>(null);
@@ -106,7 +125,7 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
   const [success, setSuccess] = useState<string | null>(null);
 
   const loadCampaigns = useCallback(async () => {
-    const { data, error: loadError } = await supabase.rpc('admin_list_notification_campaigns');
+    const { data, error: loadError } = await supabase.rpc('admin_list_notification_campaigns_localized');
     if (loadError) {
       setError(loadError.message);
       setLoading(false);
@@ -143,6 +162,7 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
     setEditingId(null);
     setDeliveryMode('scheduled');
     setForm(getInitialForm());
+    setPreviewLanguage('default');
     setError(null);
   };
 
@@ -152,12 +172,37 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
     setSuccess(null);
   };
 
+  const trimmedTranslations = () => Object.fromEntries(
+    Object.entries(form.translations).map(([lang, message]) => [lang, {
+      title: message.title.trim(), body: message.body.trim(),
+    }])
+  );
+
+  const availableLanguages = languageEntries.filter(([lang]) => lang !== form.defaultLanguage && !form.translations[lang]);
+  const changeDefaultLanguage = (language: Language) => {
+    setForm((current) => ({ ...current, defaultLanguage: language }));
+    setError(null);
+    setSuccess(null);
+  };
+  const removeTranslation = (language: Language) => {
+    const translations = { ...form.translations };
+    delete translations[language];
+    updateField('translations', translations);
+    if (previewLanguage === language) setPreviewLanguage('default');
+  };
+
   const validateContent = () => {
     if (!form.title.trim() || form.title.trim().length > 80) {
       return 'El título debe tener entre 1 y 80 caracteres.';
     }
     if (!form.body.trim() || form.body.trim().length > 240) {
       return 'El mensaje debe tener entre 1 y 240 caracteres.';
+    }
+    for (const [language, translation] of Object.entries(form.translations)) {
+      if (!translation.title.trim() || translation.title.trim().length > 80 ||
+          !translation.body.trim() || translation.body.trim().length > 240) {
+        return `Completa el título y el mensaje de ${LANGUAGES[language as Language]}.`;
+      }
     }
     if (!isNotificationTargetUrl(form.targetUrl)) {
       return 'Elige una ruta válida de la aplicación.';
@@ -180,17 +225,20 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
     setError(null);
     setSuccess(null);
     const parameters = {
+      p_default_language: form.defaultLanguage,
+      p_translations: trimmedTranslations(),
+      p_fallback_to_default: form.fallbackToDefault,
       p_title: form.title.trim(),
       p_body: form.body.trim(),
       p_target_url: form.targetUrl.trim(),
       p_scheduled_for_local: `${form.scheduledForLocal}:00`,
     };
     const result = editingId
-      ? await supabase.rpc('admin_update_notification_campaign', {
+      ? await supabase.rpc('admin_update_notification_campaign_localized', {
           p_campaign_id: editingId,
           ...parameters,
         })
-      : await supabase.rpc('admin_create_notification_campaign', parameters);
+      : await supabase.rpc('admin_create_notification_campaign_localized', parameters);
 
     if (result.error) {
       setError(result.error.message);
@@ -223,6 +271,9 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
         title: form.title.trim(),
         body: form.body.trim(),
         targetUrl: form.targetUrl.trim(),
+        defaultLanguage: form.defaultLanguage,
+        translations: trimmedTranslations(),
+        fallbackToDefault: form.fallbackToDefault,
       },
     });
 
@@ -279,11 +330,12 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
     setPreviewing(true);
     setError(null);
     setSuccess(null);
+    const preview = previewLanguage === 'default' ? form : form.translations[previewLanguage] ?? form;
     const { error: previewError } = await supabase.functions.invoke('preview-admin-push', {
       body: {
         endpoint: currentEndpoint,
-        title: form.title.trim(),
-        body: form.body.trim(),
+        title: preview.title.trim(),
+        body: preview.body.trim(),
         targetUrl: form.targetUrl.trim(),
       },
     });
@@ -302,11 +354,15 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
     setForm({
       title: campaign.title,
       body: campaign.body,
+      defaultLanguage: campaign.default_language ?? 'es',
+      translations: campaign.translations ?? {},
+      fallbackToDefault: campaign.fallback_to_default ?? true,
       targetUrl: isNotificationTargetUrl(campaign.target_url) ? campaign.target_url : '/',
       scheduledForLocal: campaign.scheduled_for_local.slice(0, 16),
     });
     setError(null);
     setSuccess(null);
+    setPreviewLanguage('default');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -344,7 +400,7 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
               <p className="bw-helper">
                 {deliveryMode === 'scheduled'
                   ? 'La fecha y la hora se interpretarán localmente en cada dispositivo suscrito.'
-                  : 'La notificación comenzará a enviarse a todos los dispositivos al confirmar.'}
+                  : 'La notificación comenzará a enviarse a los dispositivos elegibles al confirmar.'}
               </p>
             </div>
             <Schedule aria-hidden="true" />
@@ -372,6 +428,16 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
           ) : null}
 
           <div className="bw-field">
+            <label className="bw-label" htmlFor="admin-notification-language">Idioma principal</label>
+            <select id="admin-notification-language" className="bw-select" value={form.defaultLanguage}
+              onChange={(event) => changeDefaultLanguage(event.target.value as Language)}>
+              {languageEntries.filter(([lang]) => !form.translations[lang]).map(([lang, label]) => (
+                <option key={lang} value={lang}>{label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="bw-field">
             <label className="bw-label" htmlFor="admin-notification-title">Título</label>
             <input
               id="admin-notification-title"
@@ -395,6 +461,58 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
             />
             <span className="bw-admin-notification-counter">{form.body.length}/240</span>
           </div>
+
+          <section className="bw-admin-notification-translations" aria-labelledby="admin-notification-translations-title">
+            <h3 id="admin-notification-translations-title">Otros idiomas</h3>
+            {languageEntries.filter(([lang]) => form.translations[lang]).map(([lang, label]) => {
+              const translation = form.translations[lang]!;
+              return (
+                <div className="bw-admin-notification-translation" key={lang}>
+                  <div className="bw-admin-notification-campaign-header">
+                    <strong>{label}</strong>
+                    <button className="bw-btn bw-btn-ghost" type="button" onClick={() => removeTranslation(lang)}
+                      aria-label={`Quitar ${label}`}>Quitar</button>
+                  </div>
+                  <div className="bw-field">
+                    <label className="bw-label" htmlFor={`admin-title-${lang}`}>Título · {label}</label>
+                    <input id={`admin-title-${lang}`} className="bw-input" maxLength={80}
+                      value={translation.title} onChange={(event) => updateField('translations', {
+                        ...form.translations, [lang]: { ...translation, title: event.target.value },
+                      })} />
+                    <span className="bw-admin-notification-counter">{translation.title.length}/80</span>
+                  </div>
+                  <div className="bw-field">
+                    <label className="bw-label" htmlFor={`admin-body-${lang}`}>Mensaje · {label}</label>
+                    <textarea id={`admin-body-${lang}`} className="bw-textarea" maxLength={240}
+                      value={translation.body} onChange={(event) => updateField('translations', {
+                        ...form.translations, [lang]: { ...translation, body: event.target.value },
+                      })} />
+                    <span className="bw-admin-notification-counter">{translation.body.length}/240</span>
+                  </div>
+                </div>
+              );
+            })}
+            {availableLanguages.length > 0 && (
+              <select aria-label="Añadir idioma" className="bw-select" value=""
+                onChange={(event) => {
+                  const lang = event.target.value as Language;
+                  if (availableLanguages.some(([available]) => available === lang)) {
+                    updateField('translations', { ...form.translations, [lang]: { title: 'Burger Wrapped', body: '' } });
+                  }
+                }}>
+                <option value="" disabled>+ Añadir idioma</option>
+                {availableLanguages.map(([lang, label]) => <option key={lang} value={lang}>{label}</option>)}
+              </select>
+            )}
+            <label className="bw-admin-notification-fallback">
+              <input type="checkbox" checked={form.fallbackToDefault}
+                onChange={(event) => updateField('fallbackToDefault', event.target.checked)} />
+              <span>Enviar el idioma principal a usuarios sin traducción</span>
+            </label>
+            <p className="bw-helper">{form.fallbackToDefault
+              ? 'Cada usuario recibirá su idioma si está preparado; el resto recibirá el idioma principal.'
+              : 'Solo se enviará a usuarios que tengan uno de los idiomas preparados.'}</p>
+          </section>
 
           <div className="bw-field">
             <label className="bw-label" htmlFor="admin-notification-url">Ruta al abrir</label>
@@ -427,6 +545,19 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
 
           {error ? <p className="bw-admin-notification-feedback is-error" role="alert">{error}</p> : null}
           {success ? <p className="bw-admin-notification-feedback is-success" role="status">{success}</p> : null}
+
+          {currentEndpoint && Object.keys(form.translations).length > 0 && (
+            <div className="bw-field">
+              <label className="bw-label" htmlFor="admin-preview-language">Idioma de prueba</label>
+              <select id="admin-preview-language" className="bw-select" value={previewLanguage}
+                onChange={(event) => setPreviewLanguage(event.target.value as Language | 'default')}>
+                <option value="default">{LANGUAGES[form.defaultLanguage]}</option>
+                {languageEntries.filter(([lang]) => form.translations[lang]).map(([lang, label]) => (
+                  <option value={lang} key={lang}>{label}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="bw-admin-notification-actions">
             {currentEndpoint ? (
@@ -499,6 +630,13 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
                 ) : null}
               </div>
               <p>{campaign.body}</p>
+              {campaign.default_language && (
+                <div className="bw-admin-notification-language-list">
+                  {[campaign.default_language, ...Object.keys(campaign.translations ?? {}) as Language[]]
+                    .map((lang) => <span key={lang}>{LANGUAGES[lang]}</span>)}
+                  {!campaign.fallback_to_default && <small>Solo estos idiomas</small>}
+                </div>
+              )}
               <dl className="bw-admin-notification-details">
                 {campaign.delivery_mode === 'immediate' ? (
                   <div><dt>Envío</dt><dd>Inmediato</dd></div>
@@ -529,7 +667,7 @@ export function AdminNotificationsPage({ session }: Readonly<AdminNotificationsP
         open={confirmImmediate}
         onClose={() => setConfirmImmediate(false)}
         title="Enviar notificación ahora"
-        message="La notificación empezará a enviarse inmediatamente a todos los dispositivos suscritos. Esta acción no se puede editar ni cancelar."
+        message={form.fallbackToDefault ? "La notificación empezará a enviarse inmediatamente a los dispositivos suscritos. Esta acción no se puede editar ni cancelar." : "La notificación se enviará solo a los dispositivos de usuarios con uno de los idiomas preparados. Esta acción no se puede editar ni cancelar."}
         actions={(
           <>
             <button type="button" className="bw-btn bw-btn-ghost" onClick={() => setConfirmImmediate(false)}>

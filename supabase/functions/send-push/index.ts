@@ -2,6 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.89.0';
 import webpush from 'npm:web-push@3.6.7';
 import { isFirebaseEndpoint, sendFirebasePush } from '../_shared/firebasePush.ts';
 
+import { localizedNotificationBody } from '../_shared/notificationMessages.ts';
 import { notificationTarget, type CommentEventType as NotificationType } from '../_shared/commentNotification.ts';
 
 type NotificationRow = {
@@ -44,67 +45,6 @@ const DEFAULT_PREFERENCES: NotificationPreferences = {
   mentions_enabled: true,
   follows_enabled: true,
   group_invites_enabled: true,
-};
-
-const SUPPORTED_LANGUAGES = new Set(['en', 'es', 'th', 'fr', 'it', 'de', 'ja']);
-
-const messages: Record<string, Record<NotificationType, (actor: string, group: string) => string>> = {
-  en: {
-    mention: (actor) => `@${actor} mentioned you in a comment.`,
-    reply: (actor) => `@${actor} replied to your comment.`,
-    like: (actor) => `${actor} liked your post.`,
-    comment: (actor) => `${actor} commented on your post.`,
-    follow: (actor) => `@${actor} followed you.`,
-    group_invite: (actor, group) => `@${actor} invited you to join ${group}.`,
-  },
-  es: {
-    mention: (actor) => `@${actor} te ha mencionado en un comentario.`,
-    reply: (actor) => `@${actor} ha respondido a tu comentario.`,
-    like: (actor) => `A ${actor} le ha gustado tu post.`,
-    comment: (actor) => `${actor} ha comentado tu post.`,
-    follow: (actor) => `@${actor} te ha seguido.`,
-    group_invite: (actor, group) => `@${actor} te ha invitado al grupo ${group}.`,
-  },
-  th: {
-    mention: (actor) => `@${actor} กล่าวถึงคุณในความคิดเห็น`,
-    reply: (actor) => `@${actor} ตอบกลับความคิดเห็นของคุณ`,
-    like: (actor) => `${actor} ถูกใจโพสต์ของคุณ`,
-    comment: (actor) => `${actor} แสดงความคิดเห็นในโพสต์ของคุณ`,
-    follow: (actor) => `@${actor} ติดตามคุณ`,
-    group_invite: (actor, group) => `@${actor} เชิญคุณเข้าร่วม ${group}`,
-  },
-  fr: {
-    mention: (actor) => `@${actor} vous a mentionné dans un commentaire.`,
-    reply: (actor) => `@${actor} a répondu à votre commentaire.`,
-    like: (actor) => `${actor} a aimé votre publication.`,
-    comment: (actor) => `${actor} a commenté votre publication.`,
-    follow: (actor) => `@${actor} vous suit.`,
-    group_invite: (actor, group) => `@${actor} vous a invité à rejoindre ${group}.`,
-  },
-  it: {
-    mention: (actor) => `@${actor} ti ha menzionato in un commento.`,
-    reply: (actor) => `@${actor} ha risposto al tuo commento.`,
-    like: (actor) => `${actor} ha messo Mi piace al tuo post.`,
-    comment: (actor) => `${actor} ha commentato il tuo post.`,
-    follow: (actor) => `@${actor} ha iniziato a seguirti.`,
-    group_invite: (actor, group) => `@${actor} ti ha invitato a unirti a ${group}.`,
-  },
-  de: {
-    mention: (actor) => `@${actor} hat dich in einem Kommentar erwähnt.`,
-    reply: (actor) => `@${actor} hat auf deinen Kommentar geantwortet.`,
-    like: (actor) => `${actor} gefällt dein Beitrag.`,
-    comment: (actor) => `${actor} hat deinen Beitrag kommentiert.`,
-    follow: (actor) => `@${actor} folgt dir jetzt.`,
-    group_invite: (actor, group) => `@${actor} hat dich zu ${group} eingeladen.`,
-  },
-  ja: {
-    mention: (actor) => `@${actor} さんがコメントであなたにメンションしました。`,
-    reply: (actor) => `@${actor} さんがあなたのコメントに返信しました。`,
-    like: (actor) => `${actor}さんがあなたの投稿に「いいね」しました。`,
-    comment: (actor) => `${actor}さんがあなたの投稿にコメントしました。`,
-    follow: (actor) => `@${actor}さんがあなたをフォローしました。`,
-    group_invite: (actor, group) => `@${actor}さんが${group}に招待しました。`,
-  },
 };
 
 const preferenceForType: Record<NotificationType, keyof NotificationPreferences> = {
@@ -241,11 +181,8 @@ Deno.serve(async (request) => {
       : Promise.resolve({ data: null, error: null }),
   ]);
 
-  const requestedLanguage = recipientProfile?.preferred_language ?? 'en';
-  const language = SUPPORTED_LANGUAGES.has(requestedLanguage) ? requestedLanguage : 'en';
-  const actor = actorProfile?.username ?? actorProfile?.display_name ?? (language === 'es' ? 'Alguien' : 'Someone');
-  const group = groupResponse.data?.name ?? (language === 'es' ? 'tu grupo' : 'your group');
-  const body = messages[language][notification.type](actor, group);
+  const body = localizedNotificationBody(recipientProfile?.preferred_language, notification.type,
+    actorProfile?.username ?? actorProfile?.display_name, groupResponse.data?.name);
 
   const pushPayload = JSON.stringify({
     title: 'Burger Wrapped',
@@ -267,15 +204,10 @@ Deno.serve(async (request) => {
   await Promise.all(subscriptionRows.map(async (subscription) => {
     try {
       if (isFirebaseEndpoint(subscription.endpoint)) {
-        // Keep lock-screen content generic even if a stale registration survives a
-        // remote sign-out. Account-specific activity remains in the authenticated inbox.
-        const generic: Record<string, string> = {
-          en: 'You have a new notification.', es: 'Tienes una nueva notificación.',
-          de: 'Du hast eine neue Benachrichtigung.', fr: 'Vous avez une nouvelle notification.',
-          it: 'Hai una nuova notifica.', th: 'คุณมีการแจ้งเตือนใหม่', ja: '新しい通知があります。',
-        };
+        // Match Web Push: detailed activity can be visible on the lock screen,
+        // subject to the recipient's device privacy settings.
         await sendFirebasePush(subscription.endpoint, {
-          title: 'Burger Wrapped', body: generic[language] ?? generic.en,
+          title: 'Burger Wrapped', body,
           targetUrl: notificationTarget(notification), tag: 'burger-wrapped-' + notification.id,
           recipientId: notification.user_id,
         });

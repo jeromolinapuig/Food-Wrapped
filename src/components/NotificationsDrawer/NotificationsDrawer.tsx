@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { AlternateEmail, ChatBubbleOutline, Favorite, GroupAdd, Notifications, PersonAdd } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { lockBodyScroll } from '../../utils/scrollLock';
-import { formatNotificationDate, groupNotifications, unreadIds, type NotificationItem } from './notificationInbox';
+import { formatNotificationDate, groupNotifications, type NotificationItem } from './notificationInbox';
 import { useNotificationInbox } from './useNotificationInbox';
 import '../../styles/shared.css';
 import './NotificationsDrawer.css';
@@ -29,9 +29,9 @@ function NotificationsDrawerForUser({
   onCountChange, onLatestChange, onUnreadChange,
 }: Readonly<NotificationsDrawerProps>) {
   const { t, i18n } = useTranslation();
-  const { snapshot, highlighted, loading, error, refresh } = useNotificationInbox(currentUserId, open);
+  const { snapshot, verified, highlighted, loading, error, refresh } = useNotificationInbox(currentUserId, open);
   const items = useMemo(() => snapshot ? groupNotifications(snapshot) : [], [snapshot]);
-  const hasUnread = Boolean(snapshot && unreadIds(snapshot).length);
+  const hasUnread = !open && verified && items.some(item => item.unread);
   useEffect(() => { if (open) return lockBodyScroll(); }, [open]);
   useEffect(() => { onUnreadChange?.(hasUnread); }, [hasUnread, onUnreadChange, snapshot]);
   useEffect(() => { onCountChange?.(items.length); onLatestChange?.(items[0]?.createdAt ?? null); }, [items, onCountChange, onLatestChange]);
@@ -87,7 +87,7 @@ function NotificationsDrawerForUser({
           {!loading && !error && !items.length && <p className="bw-helper">{t('notifications.noNotifications')}</p>}
           {!!items.length && <div className="bw-notify-list">
             {items.map(item => {
-              const isNew = item.unread || item.rowIds.some(id => highlighted.has(id));
+              const isNew = (verified && item.unread) || item.rowIds.some(id => highlighted.has(id));
               const date = formatNotificationDate(item.createdAt, i18n?.resolvedLanguage ?? i18n?.language ?? 'en');
               return <button key={item.id} type="button" className={'bw-notify-item' + (isNew ? ' is-unread' : '')} onClick={() => openItem(item)}>
                 <span className={'bw-notify-icon bw-notify-' + (item.type === 'group_invite' ? 'invite' : item.type)}>{iconFor(item)}</span>

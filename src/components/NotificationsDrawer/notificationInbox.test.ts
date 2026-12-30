@@ -15,6 +15,16 @@ describe('notification inbox', () => {
     expect(items[1]).toMatchObject({commentId:'c1',unread:false});
     expect(items[2]).toMatchObject({commentId:'c2',unread:true});
   });
+  it('never counts unread rows that cannot appear in the list', () => {
+    const snapshot: InboxSnapshot = {rows:[
+      {...row('orphan','reply','c1'),entry_id:null},
+      {...row('no-actor','mention','c2'),actor_id:null},
+      {...row('unsupported','like'),type:'new_type' as NotificationRow['type']},
+      row('valid','reply','c3'),
+    ], profiles:{},groups:{},pendingReadIds:[]};
+    expect(unreadIds(snapshot)).toEqual(['valid']);
+    expect(groupNotifications(snapshot).map(item=>item.id)).toEqual(['valid']);
+  });
   it('uses localized dates and exact comment links', () => {
     const now = new Date(2026,11,30,12);
     expect(formatNotificationDate(new Date(2026,11,30,9).toISOString(),'es',now)).toMatch(/hoy/i);
