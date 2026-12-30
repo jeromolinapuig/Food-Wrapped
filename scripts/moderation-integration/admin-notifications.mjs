@@ -12,8 +12,9 @@ const make=async(language, isAdmin=false, optedOut=false)=>{
   const email=randomUUID()+'@example.invalid',password='BW-test-'+randomUUID();
   const id=check(await service.auth.admin.createUser({email,password,email_confirm:true}),'create fake account').user.id;
   check(await service.from('profiles').insert({id,username:'admin-test-'+randomUUID(),preferred_language:language,is_admin:isAdmin}),'create profile');
-  const endpoint='fcm:synthetic-'+randomUUID();
-  check(await service.from('push_subscriptions').insert({user_id:id,endpoint,p256dh:'fake',auth:'fake'}),'fake subscription');
+  const native=language!=='fr';
+  const endpoint=(native?'fcm:synthetic-':'https://example.invalid/push/')+randomUUID();
+  check(await service.from('push_subscriptions').insert({user_id:id,endpoint,native_installation_id:native?randomUUID():null,p256dh:native?'':'fake',auth:native?'':'fake'}),'fake subscription');
   if(optedOut) check(await service.from('notification_preferences').insert({user_id:id,admin_announcements_enabled:false}),'opt out');
   const client=createClient(status.API_URL,status.ANON_KEY,config);
   check(await client.auth.signInWithPassword({email,password}),'sign in');
