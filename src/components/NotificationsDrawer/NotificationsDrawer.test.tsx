@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NativeCacheContext } from '../../context/NativeCacheContext';
 import type { NativeCache } from '../../lib/nativeCache';
 import { NotificationsDrawer } from './NotificationsDrawer';
-import { notifyInboxRefresh } from '../../lib/notificationEvents';
+import { notifyInboxActivity, notifyInboxRefresh } from '../../lib/notificationEvents';
 import type { NotificationRow, InboxSnapshot } from './notificationInbox';
 
 type MockSupabase = {
@@ -203,6 +203,21 @@ describe('cached badge and comment events', () => {
     rerender(<NotificationsDrawer {...props} open/>);
     expect(onUnreadChange).toHaveBeenLastCalledWith(false);
     expect(await screen.findByText('notifications.replied')).toBeInTheDocument();
+  });
+
+  it('rechecks unread state upon returning from the background without flashing an old badge', async () => {
+    let rows = [row('old','mention')];
+    mockRows(async()=>({data:rows,error:null}));
+    const onUnreadChange=vi.fn();
+    render(<NotificationsDrawer {...baseProps} open={false} onUnreadChange={onUnreadChange}/>);
+    await waitFor(()=>expect(onUnreadChange).toHaveBeenLastCalledWith(true));
+    await act(async()=>notifyInboxActivity(false));
+    expect(onUnreadChange).toHaveBeenLastCalledWith(false);
+    rows=[row('old','mention','2026-12-30T10:00:00Z')];
+    onUnreadChange.mockClear();
+    await act(async()=>notifyInboxActivity(true));
+    await waitFor(()=>expect(onUnreadChange).toHaveBeenLastCalledWith(false));
+    expect(onUnreadChange).not.toHaveBeenCalledWith(true);
   });
 
   it('renders both mentions and replies, including read history, when actor lookup fails', async () => {

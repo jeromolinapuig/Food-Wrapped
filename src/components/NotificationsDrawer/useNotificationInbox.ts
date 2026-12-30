@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNativeCache } from '../../context/NativeCacheContext';
 import { supabase } from '../../lib/supabaseClient';
-import { NOTIFICATION_INBOX_REFRESH_EVENT } from '../../lib/notificationEvents';
+import { NOTIFICATION_INBOX_ACTIVITY_EVENT, NOTIFICATION_INBOX_REFRESH_EVENT } from '../../lib/notificationEvents';
 import { USER_BLOCKS_CHANGED } from '../../lib/userBlockEvents';
 import { MAX_NOTIFICATION_ROWS, unreadIds, type InboxSnapshot, type NotificationRow, type NotificationProfile } from './notificationInbox';
 
@@ -21,6 +21,7 @@ export function useNotificationInbox(userId: string, open: boolean) {
   const [highlighted, setHighlighted] = useState<Set<string>>(() => new Set());
   const current = useRef(snapshot);
   const openRef = useRef(open);
+  const suspended = useRef(false);
   const epoch = useRef(0);
   const running = useRef(false);
   const queued = useRef(false);
@@ -33,7 +34,7 @@ export function useNotificationInbox(userId: string, open: boolean) {
   }, [cache]);
 
   const markDisplayed = useCallback(() => {
-    if (!openRef.current || !current.current) return;
+    if (suspended.current || !openRef.current || !current.current) return;
     const ids = unreadIds(current.current);
     if (!ids.length) return;
     setHighlighted(previous => new Set([...previous, ...ids]));
@@ -64,6 +65,7 @@ export function useNotificationInbox(userId: string, open: boolean) {
   }, [publish, userId]);
 
   const refresh = useCallback(async () => {
+    if (suspended.current) return;
     if (running.current) { queued.current = true; return; }
     running.current = true;
     const version = epoch.current;
@@ -120,7 +122,22 @@ export function useNotificationInbox(userId: string, open: boolean) {
 
   useEffect(() => {
     epoch.current += 1;
-    const resume = () => { if (document.visibilityState === 'visible') void refresh(); };
+    const activityChanged = (active: boolean) => {
+      suspended.current = !active;
+      if (active) {
+        void refresh();
+      } else {
+        // On the next foreground entry, recheck instead of showing an old dot.
+        epoch.current += 1;
+        running.current = false;
+        queued.current = false;
+        setView(previous => ({ ...previous, verified: false }));
+        setHighlighted(new Set());
+      }
+    };
+    const visibilityChanged = () => activityChanged(document.visibilityState === 'visible');
+    const nativeActivity = (event: Event) => activityChanged((event as CustomEvent<boolean>).detail === true);
+    const focus = () => { if (document.visibilityState === 'visible') activityChanged(true); };
     const online = () => void refresh();
     // Discard potentially blocked content immediately rather than serving it offline.
     const blocksChanged = () => {
@@ -135,8 +152,9 @@ export function useNotificationInbox(userId: string, open: boolean) {
     const channel = supabase.channel('notification-inbox-' + userId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + userId }, () => void refresh())
       .subscribe(status => { if (status === 'SUBSCRIBED') void refresh(); });
-    document.addEventListener('visibilitychange', resume);
-    window.addEventListener('focus', resume);
+    document.addEventListener('visibilitychange', visibilityChanged);
+    window.addEventListener('focus', focus);
+    window.addEventListener(NOTIFICATION_INBOX_ACTIVITY_EVENT, nativeActivity);
     window.addEventListener('online', online);
     window.addEventListener(NOTIFICATION_INBOX_REFRESH_EVENT, online);
     window.addEventListener(USER_BLOCKS_CHANGED, blocksChanged);
@@ -145,8 +163,9 @@ export function useNotificationInbox(userId: string, open: boolean) {
       running.current = false;
       queued.current = false;
       void supabase.removeChannel(channel);
-      document.removeEventListener('visibilitychange', resume);
-      window.removeEventListener('focus', resume);
+      document.removeEventListener('visibilitychange', visibilityChanged);
+      window.removeEventListener('focus', focus);
+      window.removeEventListener(NOTIFICATION_INBOX_ACTIVITY_EVENT, nativeActivity);
       window.removeEventListener('online', online);
       window.removeEventListener(NOTIFICATION_INBOX_REFRESH_EVENT, online);
       window.removeEventListener(USER_BLOCKS_CHANGED, blocksChanged);

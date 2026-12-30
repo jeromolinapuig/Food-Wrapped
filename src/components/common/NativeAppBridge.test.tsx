@@ -2,7 +2,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Capacitor } from '@capacitor/core';
 import { NativeAppBridge } from './NativeAppBridge';
-import { NOTIFICATION_INBOX_REFRESH_EVENT } from '../../lib/notificationEvents';
+import { NOTIFICATION_INBOX_ACTIVITY_EVENT, NOTIFICATION_INBOX_REFRESH_EVENT } from '../../lib/notificationEvents';
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -73,7 +73,9 @@ describe('native authentication callback', () => {
     vi.stubEnv('VITE_NATIVE_PUSH_ENABLED','true');
     vi.spyOn(Capacitor,'isPluginAvailable').mockReturnValue(true);
     const refresh=vi.fn();
+    const activity=vi.fn();
     window.addEventListener(NOTIFICATION_INBOX_REFRESH_EVENT,refresh);
+    window.addEventListener(NOTIFICATION_INBOX_ACTIVITY_EVENT,activity);
     try {
       const {unmount}=render(<NativeAppBridge/>);
       await waitFor(()=>expect(mocks.pushListeners.has('pushNotificationReceived')).toBe(true));
@@ -82,10 +84,14 @@ describe('native authentication callback', () => {
         mocks.listeners.get('appStateChange')?.({isActive:true});
         mocks.pushListeners.get('pushNotificationReceived')?.();
       });
-      expect(refresh).toHaveBeenCalledTimes(2);
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(activity.mock.calls.map(([event])=>event.detail)).toEqual([false,true]);
       unmount();
       await waitFor(()=>expect(mocks.pushListeners.has('pushNotificationReceived')).toBe(false));
-    } finally {window.removeEventListener(NOTIFICATION_INBOX_REFRESH_EVENT,refresh);}
+    } finally {
+      window.removeEventListener(NOTIFICATION_INBOX_REFRESH_EVENT,refresh);
+      window.removeEventListener(NOTIFICATION_INBOX_ACTIVITY_EVENT,activity);
+    }
   });
 
   it('shows a recoverable login error when the code exchange fails', async () => {
