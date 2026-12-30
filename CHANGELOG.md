@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Notification settings show the last verified Android device state immediately, or a loading state while checking. Device status is checked independently of preference loading and token renewal, and failed checks show a retry instead of falsely reporting inactive notifications.
+
 ## 1.18.2
 
 - Switching between light and dark themes reveals the new colors in a wave from the profile button, with a rotating sun and moon and a pink pulse. Reduced-motion settings apply the theme instantly.

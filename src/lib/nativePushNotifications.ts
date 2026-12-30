@@ -1,18 +1,18 @@
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { supabase } from './supabaseClient';
+import { ANDROID_PUSH_INSTALLATION_KEY, clearAndroidPushStatusCache } from './androidPushStatusCache';
 
-const INSTALLATION_KEY = 'bw-android-push-installation';
 export const androidPushEnabled = () => Capacitor.isNativePlatform() &&
   Capacitor.getPlatform() === 'android' &&
   String(import.meta.env.VITE_NATIVE_PUSH_ENABLED ?? '').toLowerCase() === 'true' &&
   Capacitor.isPluginAvailable('PushNotifications');
 
 const installationId = () => {
-  const existing = localStorage.getItem(INSTALLATION_KEY);
+  const existing = localStorage.getItem(ANDROID_PUSH_INSTALLATION_KEY);
   if (existing && /^[0-9a-f-]{36}$/i.test(existing)) return existing;
   const id = crypto.randomUUID();
-  localStorage.setItem(INSTALLATION_KEY, id);
+  localStorage.setItem(ANDROID_PUSH_INSTALLATION_KEY, id);
   return id;
 };
 
@@ -83,6 +83,7 @@ export async function unregisterAndroidPush() {
       p_installation_id: installationId(), p_user_id: userId,
     });
     if (error) throw new Error('Could not remove this device registration');
+    clearAndroidPushStatusCache();
     await PushNotifications.unregister();
     await PushNotifications.removeAllDeliveredNotifications().catch(() => undefined);
   } finally { removing = false; }
