@@ -30,11 +30,11 @@ jobs:
           supabase init
           mkdir -p supabase/migrations supabase/functions
           cp "$GITHUB_WORKSPACE/scripts/moderation-integration/fixture.sql" supabase/migrations/20260101000000_fixture.sql
-          for name in add_moderation_media_and_account_deletion_requests add_comment_reports_and_review guard_confirmed_account_erasure record_community_terms_and_stage_enforcement add_android_push_subscriptions; do
+          for name in add_moderation_media_and_account_deletion_requests add_comment_reports_and_review guard_confirmed_account_erasure record_community_terms_and_stage_enforcement add_android_push_subscriptions add_comment_mentions_and_replies; do
             cp "$GITHUB_WORKSPACE"/supabase/migrations/*_"$name".sql supabase/migrations/
           done
-          cp -r "$GITHUB_WORKSPACE"/supabase/functions/{_shared,moderate-media,fulfill-account-deletion} supabase/functions/
-          printf '%s\n' 'ENABLE_VERIFIED_ACCOUNT_DELETION=true' 'BW_PUBLIC_STORAGE_ORIGIN=http://127.0.0.1:54321' > supabase/functions/.env
+          cp -r "$GITHUB_WORKSPACE"/supabase/functions/{_shared,moderate-media,fulfill-account-deletion,send-push} supabase/functions/
+          printf '%s\n' 'ENABLE_VERIFIED_ACCOUNT_DELETION=true' 'BW_PUBLIC_STORAGE_ORIGIN=http://127.0.0.1:54321' 'PUSH_WEBHOOK_SECRET=disposable-test-only' > supabase/functions/.env
           # Never link this CLI project to any remote.
       - name: Start local database, auth, storage and functions
         working-directory: ${{ runner.temp }}/bw-moderation
@@ -42,7 +42,9 @@ jobs:
           supabase start -x studio,logflare,vector,realtime,supavisor > "$RUNNER_TEMP/bw-local-start.log" 2>&1 || { tail -60 "$RUNNER_TEMP/bw-local-start.log"; exit 1; }
           supabase status -o json > "$RUNNER_TEMP/bw-local-status.json"
       - name: Exercise real Storage, PostgREST, Auth and Edge Functions
-        run: node scripts/moderation-integration/run.mjs "$RUNNER_TEMP/bw-local-status.json"
+        run: |
+          node scripts/moderation-integration/run.mjs "$RUNNER_TEMP/bw-local-status.json"
+          node scripts/moderation-integration/mentions.mjs "$RUNNER_TEMP/bw-local-status.json"
       - name: Stop disposable stack
         if: always()
         working-directory: ${{ runner.temp }}/bw-moderation

@@ -10,5 +10,10 @@
   "loginToComment": "เข้าสู่ระบบเพื่อแสดงความคิดเห็น",
   "placeholder": "พิมพ์ความคิดเห็น...",
   "commenting": "กำลังโพสต์...",
-  "comment": "แสดงความคิดเห็น"
+  "comment": "แสดงความคิดเห็น",
+  "reply": "ตอบกลับ",
+  "replyingTo": "กำลังตอบกลับ {{name}}",
+  "cancelReply": "ยกเลิกการตอบกลับ",
+  "mentionSuggestions": "คำแนะนำการกล่าวถึง",
+  "commentUnavailable": "ความคิดเห็นนี้ไม่พร้อมใช้งานแล้ว"
 }

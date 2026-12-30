@@ -10,5 +10,10 @@
   "loginToComment": "Log in to comment.",
   "placeholder": "Write a comment...",
   "commenting": "Posting...",
-  "comment": "Comment"
+  "comment": "Comment",
+  "reply": "Reply",
+  "replyingTo": "Replying to {{name}}",
+  "cancelReply": "Cancel reply",
+  "mentionSuggestions": "Mention suggestions",
+  "commentUnavailable": "This comment is no longer available."
 }

@@ -787,3 +787,26 @@
     border-radius: 18px;
   }
 }
+
+.bw-comment-mention, .bw-comment-reply-link {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  color: var(--bw-accent);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.bw-comment-reply-link { align-self: flex-start; font-size: 12px; }
+.bw-comment-text { white-space: pre-wrap; }
+.bw-comment-focused { border-color: var(--bw-accent); outline: 1px solid var(--bw-accent); scroll-margin-block: 100px 260px; }
+.bw-comment-reply-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; border-radius: 12px; background: var(--bw-surface); font-size: 13px; color: var(--bw-text-muted); }
+.bw-comment-reply-chip button { background: transparent; border: 0; color: var(--bw-text); font-size: 20px; cursor: pointer; }
+.bw-comment-suggestions { max-height: 200px; overflow-y: auto; border: 1px solid var(--bw-border, rgba(128,128,128,.25)); border-radius: 14px; background: var(--bw-card-bg); }
+.bw-comment-suggestions > button { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; padding: 9px 12px; border: 0; background: transparent; color: var(--bw-text); cursor: pointer; font: inherit; }
+.bw-comment-suggestions > button[aria-selected="true"] { background: var(--bw-surface); }
+.bw-comment-suggestions strong, .bw-comment-suggestions small { display: block; overflow-wrap: anywhere; }
+.bw-comment-suggestions small { color: var(--bw-text-muted); }
+.bw-comment-mention:focus-visible, .bw-comment-reply-link:focus-visible, .bw-comment-suggestions button:focus-visible, .bw-comment-reply-chip button:focus-visible { outline: 2px solid var(--bw-accent); outline-offset: 2px; }

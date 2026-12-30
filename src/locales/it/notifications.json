@@ -49,7 +49,15 @@
       "comments": "Commenti sui miei post",
       "follows": "Nuovi follower",
       "groupInvites": "Inviti ai gruppi",
-      "adminAnnouncements": "Avvisi e novità dell’app"
+      "adminAnnouncements": "Avvisi e novità dell’app",
+      "mentions": "Menzioni e risposte"
     }
-  }
+  },
+  "mentioned": "{{name}} ti ha menzionato in un commento.",
+  "replied": "{{name}} ha risposto al tuo commento.",
+  "someone": "Qualcuno",
+  "cachedError": "Notifiche salvate visualizzate. Aggiornamento non riuscito.",
+  "loadError": "Impossibile caricare le notifiche.",
+  "retry": "Riprova",
+  "unread": "Non letta"
 }

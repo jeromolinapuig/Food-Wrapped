@@ -59,6 +59,7 @@ type FeedTabsProps = {
   onEditEntry?: (entry: FeedEntry) => void;
   onDeleteEntry?: (entry: FeedEntry) => void;
   commentMode?: CommentMode;
+  focusCommentId?: string | null;
   lockedPreview?: ReactNode;
 };
 
@@ -92,6 +93,7 @@ export function FeedTabs({
   onEditEntry,
   onDeleteEntry,
   commentMode = 'preview',
+  focusCommentId,
   lockedPreview,
 }: Readonly<FeedTabsProps>) {
   const PHOTO_PREVIEW_HISTORY_KEY = 'bwPhotoPreviewOpen';
@@ -177,6 +179,7 @@ export function FeedTabs({
   } = useEntryComments({
     entries,
     commentMode,
+    focusCommentId,
     headerOnly,
     refreshKey,
     viewerId,
@@ -399,6 +402,7 @@ export function FeedTabs({
                 onReportEntry={handleReportEntry}
                 onPreviewPhoto={handleOpenPhotoPreview}
                 commentMode={commentMode}
+                focusCommentId={focusCommentId}
                 comments={comments}
                 commentCount={commentCount}
                 commentLoading={isCommentLoading}
@@ -407,7 +411,7 @@ export function FeedTabs({
                 commentSubmitting={isCommentSubmitting}
                 maxCommentLength={maxCommentLength}
                 onCommentDraftChange={(value) => setCommentDraft(entry.id, value)}
-                onSubmitComment={() => submitComment(entry.id)}
+                onSubmitComment={(replyId) => submitComment(entry.id, replyId)}
                 onRequestDeleteComment={(comment) => setCommentConfirm({ entryId: entry.id, comment })}
               />
             );

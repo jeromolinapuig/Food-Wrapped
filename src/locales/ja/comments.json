@@ -10,5 +10,10 @@
   "loginToComment": "コメントするにはログインしてください。",
   "placeholder": "コメントを書く...",
   "commenting": "投稿中...",
-  "comment": "コメント"
+  "comment": "コメント",
+  "reply": "返信",
+  "replyingTo": "{{name}} への返信",
+  "cancelReply": "返信をキャンセル",
+  "mentionSuggestions": "メンション候補",
+  "commentUnavailable": "このコメントは利用できなくなりました。"
 }

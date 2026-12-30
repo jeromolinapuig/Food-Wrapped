@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.18.4
+
+- Native notification inbox cache, synchronized read state with offline retry, unread indicators and localized dates.
+- Mention users with autocomplete and reply directly to comments; in-app and push notifications open the linked comment. Dedicated notification preference and server-side visibility, block and duplicate checks.
+
 ## 1.18.3
 
 - Android asks for notification permission using the system dialog after sign-in, once per installation when eligible. When system permission is already granted but this account is not registered, the existing in-app opt-in dialog is used; dismissing or disabling notifications respects that account’s choice. Existing Web Push behavior is unchanged.

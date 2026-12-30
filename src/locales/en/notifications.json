@@ -50,7 +50,15 @@
       "comments": "Comments on my posts",
       "follows": "New followers",
       "groupInvites": "Group invitations",
-      "adminAnnouncements": "App announcements and updates"
+      "adminAnnouncements": "App announcements and updates",
+      "mentions": "Mentions and replies"
     }
-  }
+  },
+  "mentioned": "{{name}} mentioned you in a comment.",
+  "replied": "{{name}} replied to your comment.",
+  "someone": "Someone",
+  "cachedError": "Showing saved notifications. Could not refresh.",
+  "loadError": "Could not load notifications.",
+  "retry": "Retry",
+  "unread": "Unread"
 }

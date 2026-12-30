@@ -193,7 +193,6 @@ function DashboardStatSkeleton() {
 export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
   const navigate = useNavigate();
   const location = useLocation();
-  const lastSeenKey = `bw-notify-last-seen-${session.user.id}`;
   const username = (session.user.user_metadata as { username?: string } | null)?.username;
   const profileCacheKey = `bw-profile-${session.user.id}`;
   const availableCache = useNativeCache();
@@ -220,11 +219,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
   const lastRealtimeRef = useRef(0);
   const [savedError, setSavedError] = useState<string | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [notificationsLatest, setNotificationsLatest] = useState<string | null>(null);
-  const [notificationsLastSeen, setNotificationsLastSeen] = useState<string | null>(() => {
-    if (typeof window === 'undefined') return null;
-    return window.localStorage.getItem(lastSeenKey);
-  });
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
   const { formatCurrency, currency: viewerCurrency, convertAmount } = usePreferences(); const { t } = useTranslation();
   const [profileModalUserId, setProfileModalUserId] = useState<string | null>(null);
   const [isInvitesOpen, setIsInvitesOpen] = useState(false);
@@ -436,21 +431,6 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
     setGroupCount(unique.size);
   }, [session.user.id]);
 
-  const loadNotificationsMeta = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('notifications')
-      .select('created_at')
-      .eq('user_id', session.user.id)
-      .order('created_at', { ascending: false })
-      .limit(1);
-
-    if (error) {
-      console.error('Error loading notification metadata', error);
-      return;
-    }
-    setNotificationsLatest((data?.[0] as { created_at?: string | null } | undefined)?.created_at ?? null);
-  }, [session.user.id]);
-
   const loadHeaderUsername = useCallback(async () => {
     // 1) Intentar user_metadata fresca (no depende de perfiles ni cache)
     const { data: authData, error: authErr } = await supabase.auth.getUser();
@@ -593,10 +573,9 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
       void loadHistoricalYear();
       loadInvites();
       loadGroupCount();
-      loadNotificationsMeta();
       loadHeaderUsername();
     },
-    [loadEntries, loadGroupCount, loadInvites, loadNotificationsMeta, loadHeaderUsername, loadHistoricalYear],
+    [loadEntries, loadGroupCount, loadInvites, loadHeaderUsername, loadHistoricalYear],
     { minIntervalMs: 300000, maxStaleMs: 1200000, debounceMs: 500 }
   );
 
@@ -623,38 +602,6 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
     loadInvites();
     loadGroupCount();
   }, [isInvitesOpen, loadGroupCount, loadInvites]);
-
-  useEffect(() => {
-    loadNotificationsMeta();
-  }, [loadNotificationsMeta]);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel(`dashboard-notifications-${session.user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${session.user.id}`,
-        },
-        () => void loadNotificationsMeta()
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [loadNotificationsMeta, session.user.id]);
-
-  useEffect(() => {
-    if (!notificationsOpen) return;
-    const nextSeen = notificationsLatest ?? new Date().toISOString();
-      setNotificationsLastSeen(nextSeen);
-    window.localStorage.setItem(lastSeenKey, nextSeen);
-  }, [lastSeenKey, notificationsLatest, notificationsOpen]);
-
 
   const handleInstallClick = async () => {
     if (installPromptEvent) {
@@ -754,11 +701,8 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
     });
     return currentMonthKeys.size;
   }, [annualEntries]);
-  const hasUnreadNotifications = Boolean(
-    notificationsLatest && (!notificationsLastSeen || notificationsLatest > notificationsLastSeen)
-  );
-  const handleOpenPost = (entryId: string) => {
-    navigate(`/posts/${entryId}`, { state: { returnTo: location.pathname } });
+  const handleOpenPost = (entryId: string, commentId?: string) => {
+    navigate(`/posts/${entryId}${commentId ? '?comment=' + encodeURIComponent(commentId) : ''}`, { state: { returnTo: location.pathname } });
   };
 
   const handleFilterOpenChange = useCallback((open: boolean) => {
@@ -1097,7 +1041,7 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
         onOpenEntry={handleOpenPost}
         onOpenProfile={(userId) => setProfileModalUserId(userId)}
         onOpenInvites={() => setIsInvitesOpen(true)}
-        onLatestChange={setNotificationsLatest}
+        onUnreadChange={setHasUnreadNotifications}
       />
 
       <UserProfileModal

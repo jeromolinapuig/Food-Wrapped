@@ -29,6 +29,7 @@ type PushNotificationSettingsProps = {
 type NotificationPreferences = {
   likes_enabled: boolean;
   comments_enabled: boolean;
+  mentions_enabled: boolean;
   follows_enabled: boolean;
   group_invites_enabled: boolean;
   admin_announcements_enabled: boolean;
@@ -37,6 +38,7 @@ type NotificationPreferences = {
 const DEFAULT_PREFERENCES: NotificationPreferences = {
   likes_enabled: true,
   comments_enabled: true,
+  mentions_enabled: true,
   follows_enabled: true,
   group_invites_enabled: true,
   admin_announcements_enabled: true,
@@ -45,6 +47,7 @@ const DEFAULT_PREFERENCES: NotificationPreferences = {
 const preferenceOptions: Array<{ key: keyof NotificationPreferences; label: string }> = [
   { key: 'likes_enabled', label: 'likes' },
   { key: 'comments_enabled', label: 'comments' },
+  { key: 'mentions_enabled', label: 'mentions' },
   { key: 'follows_enabled', label: 'follows' },
   { key: 'group_invites_enabled', label: 'groupInvites' },
   { key: 'admin_announcements_enabled', label: 'adminAnnouncements' },
@@ -125,7 +128,7 @@ function PushNotificationSettingsForUser({ userId }: Readonly<PushNotificationSe
       try {
         const { data, error } = await supabase
           .from('notification_preferences')
-          .select('likes_enabled, comments_enabled, follows_enabled, group_invites_enabled, admin_announcements_enabled')
+          .select('likes_enabled, comments_enabled, mentions_enabled, follows_enabled, group_invites_enabled, admin_announcements_enabled')
           .eq('user_id', userId)
           .maybeSingle();
         if (cancelled) return;

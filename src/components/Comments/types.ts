@@ -1,10 +1,14 @@
 export type CommentMode = 'preview' | 'full' | 'none';
 
+export type CommentMention = { userId: string; username: string; token: string };
+
 export type EntryComment = {
   id: string;
   entryId: string;
   userId: string;
   body: string;
+  mentions?: CommentMention[];
+  replyToCommentId?: string | null;
   createdAt: string;
   username: string;
   displayName: string | null;
@@ -17,5 +21,7 @@ export type SupabaseCommentRow = {
   entry_id: string;
   user_id: string;
   body: string | null;
+  mentions?: CommentMention[];
+  reply_to_comment_id?: string | null;
   created_at: string;
 };
