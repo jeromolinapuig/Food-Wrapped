@@ -2,7 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.89.0';
 import webpush from 'npm:web-push@3.6.7';
 import { isFirebaseEndpoint, sendFirebasePush } from '../_shared/firebasePush.ts';
 
-type NotificationType = 'like' | 'comment' | 'follow' | 'group_invite';
+import { notificationTarget, type CommentEventType as NotificationType } from '../_shared/commentNotification.ts';
 
 type NotificationRow = {
   id: string;
@@ -12,6 +12,7 @@ type NotificationRow = {
   entry_id: string | null;
   group_id: string | null;
   invitation_id: string | null;
+  comment_id: string | null;
   push_sent_at: string | null;
 };
 
@@ -31,6 +32,7 @@ type NotificationPreferences = {
   push_enabled: boolean;
   likes_enabled: boolean;
   comments_enabled: boolean;
+  mentions_enabled: boolean;
   follows_enabled: boolean;
   group_invites_enabled: boolean;
 };
@@ -39,6 +41,7 @@ const DEFAULT_PREFERENCES: NotificationPreferences = {
   push_enabled: true,
   likes_enabled: true,
   comments_enabled: true,
+  mentions_enabled: true,
   follows_enabled: true,
   group_invites_enabled: true,
 };
@@ -47,42 +50,56 @@ const SUPPORTED_LANGUAGES = new Set(['en', 'es', 'th', 'fr', 'it', 'de', 'ja']);
 
 const messages: Record<string, Record<NotificationType, (actor: string, group: string) => string>> = {
   en: {
+    mention: (actor) => `@${actor} mentioned you in a comment.`,
+    reply: (actor) => `@${actor} replied to your comment.`,
     like: (actor) => `${actor} liked your post.`,
     comment: (actor) => `${actor} commented on your post.`,
     follow: (actor) => `@${actor} followed you.`,
     group_invite: (actor, group) => `@${actor} invited you to join ${group}.`,
   },
   es: {
+    mention: (actor) => `@${actor} te ha mencionado en un comentario.`,
+    reply: (actor) => `@${actor} ha respondido a tu comentario.`,
     like: (actor) => `A ${actor} le ha gustado tu post.`,
     comment: (actor) => `${actor} ha comentado tu post.`,
     follow: (actor) => `@${actor} te ha seguido.`,
     group_invite: (actor, group) => `@${actor} te ha invitado al grupo ${group}.`,
   },
   th: {
+    mention: (actor) => `@${actor} กล่าวถึงคุณในความคิดเห็น`,
+    reply: (actor) => `@${actor} ตอบกลับความคิดเห็นของคุณ`,
     like: (actor) => `${actor} ถูกใจโพสต์ของคุณ`,
     comment: (actor) => `${actor} แสดงความคิดเห็นในโพสต์ของคุณ`,
     follow: (actor) => `@${actor} ติดตามคุณ`,
     group_invite: (actor, group) => `@${actor} เชิญคุณเข้าร่วม ${group}`,
   },
   fr: {
+    mention: (actor) => `@${actor} vous a mentionné dans un commentaire.`,
+    reply: (actor) => `@${actor} a répondu à votre commentaire.`,
     like: (actor) => `${actor} a aimé votre publication.`,
     comment: (actor) => `${actor} a commenté votre publication.`,
     follow: (actor) => `@${actor} vous suit.`,
     group_invite: (actor, group) => `@${actor} vous a invité à rejoindre ${group}.`,
   },
   it: {
+    mention: (actor) => `@${actor} ti ha menzionato in un commento.`,
+    reply: (actor) => `@${actor} ha risposto al tuo commento.`,
     like: (actor) => `${actor} ha messo Mi piace al tuo post.`,
     comment: (actor) => `${actor} ha commentato il tuo post.`,
     follow: (actor) => `@${actor} ha iniziato a seguirti.`,
     group_invite: (actor, group) => `@${actor} ti ha invitato a unirti a ${group}.`,
   },
   de: {
+    mention: (actor) => `@${actor} hat dich in einem Kommentar erwähnt.`,
+    reply: (actor) => `@${actor} hat auf deinen Kommentar geantwortet.`,
     like: (actor) => `${actor} gefällt dein Beitrag.`,
     comment: (actor) => `${actor} hat deinen Beitrag kommentiert.`,
     follow: (actor) => `@${actor} folgt dir jetzt.`,
     group_invite: (actor, group) => `@${actor} hat dich zu ${group} eingeladen.`,
   },
   ja: {
+    mention: (actor) => `@${actor} さんがコメントであなたにメンションしました。`,
+    reply: (actor) => `@${actor} さんがあなたのコメントに返信しました。`,
     like: (actor) => `${actor}さんがあなたの投稿に「いいね」しました。`,
     comment: (actor) => `${actor}さんがあなたの投稿にコメントしました。`,
     follow: (actor) => `@${actor}さんがあなたをフォローしました。`,
@@ -93,18 +110,10 @@ const messages: Record<string, Record<NotificationType, (actor: string, group: s
 const preferenceForType: Record<NotificationType, keyof NotificationPreferences> = {
   like: 'likes_enabled',
   comment: 'comments_enabled',
+  mention: 'mentions_enabled',
+  reply: 'mentions_enabled',
   follow: 'follows_enabled',
   group_invite: 'group_invites_enabled',
-};
-
-const getNotificationUrl = (notification: NotificationRow) => {
-  if ((notification.type === 'like' || notification.type === 'comment') && notification.entry_id) {
-    return `/posts/${notification.entry_id}`;
-  }
-  if (notification.type === 'follow' && notification.actor_id) {
-    return `/users/${notification.actor_id}`;
-  }
-  return '/groups';
 };
 
 const getStatusCode = (error: unknown) => {
@@ -156,7 +165,7 @@ Deno.serve(async (request) => {
 
   const { data: currentNotification, error: notificationError } = await supabase
     .from('notifications')
-    .select('id,user_id,actor_id,type,entry_id,group_id,invitation_id,push_sent_at')
+    .select('id,user_id,actor_id,type,entry_id,group_id,invitation_id,comment_id,push_sent_at')
     .eq('id', notification.id)
     .maybeSingle();
 
@@ -172,10 +181,17 @@ Deno.serve(async (request) => {
     return Response.json({ sent: 0, skipped: 'already_processed' });
   }
 
+  if (notification.comment_id) {
+    const { data: visible, error } = await supabase.rpc('can_deliver_comment_notification', { p_notification_id: notification.id });
+    if (error) return new Response('Database error', { status: 500 });
+    if (!visible) return Response.json({ sent: 0, skipped: 'comment_not_visible' });
+  }
+
+
   const [{ data: preferences, error: preferencesError }, { data: subscriptions, error: subscriptionsError }] = await Promise.all([
     supabase
       .from('notification_preferences')
-      .select('push_enabled, likes_enabled, comments_enabled, follows_enabled, group_invites_enabled')
+      .select('push_enabled, likes_enabled, comments_enabled, mentions_enabled, follows_enabled, group_invites_enabled')
       .eq('user_id', notification.user_id)
       .maybeSingle(),
     supabase
@@ -238,7 +254,7 @@ Deno.serve(async (request) => {
     badge: '/logo.png',
     tag: `burger-wrapped-${notification.id}`,
     data: {
-      url: getNotificationUrl(notification),
+      url: notificationTarget(notification),
       notificationId: notification.id,
     },
   });
@@ -260,7 +276,7 @@ Deno.serve(async (request) => {
         };
         await sendFirebasePush(subscription.endpoint, {
           title: 'Burger Wrapped', body: generic[language] ?? generic.en,
-          targetUrl: getNotificationUrl(notification), tag: 'burger-wrapped-' + notification.id,
+          targetUrl: notificationTarget(notification), tag: 'burger-wrapped-' + notification.id,
           recipientId: notification.user_id,
         });
         sent += 1;

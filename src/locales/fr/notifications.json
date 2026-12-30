@@ -49,7 +49,15 @@
       "comments": "Commentaires sur mes publications",
       "follows": "Nouveaux abonnés",
       "groupInvites": "Invitations à des groupes",
-      "adminAnnouncements": "Annonces et nouveautés de l’application"
+      "adminAnnouncements": "Annonces et nouveautés de l’application",
+      "mentions": "Mentions et réponses"
     }
-  }
+  },
+  "mentioned": "{{name}} vous a mentionné dans un commentaire.",
+  "replied": "{{name}} a répondu à votre commentaire.",
+  "someone": "Quelqu’un",
+  "cachedError": "Notifications enregistrées affichées. Actualisation impossible.",
+  "loadError": "Impossible de charger les notifications.",
+  "retry": "Réessayer",
+  "unread": "Non lue"
 }

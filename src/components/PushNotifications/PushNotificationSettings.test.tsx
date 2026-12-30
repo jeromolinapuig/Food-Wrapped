@@ -82,8 +82,8 @@ describe('PushNotificationSettings', () => {
     render(<PushNotificationSettings userId="user-1" />);
 
     const toggles = await screen.findAllByRole('checkbox');
-    expect(toggles).toHaveLength(5);
-    await user.click(toggles[4]);
+    expect(toggles).toHaveLength(6);
+    await user.click(toggles[5]);
 
     await waitFor(() => {
       expect(supabaseMock.upsert).toHaveBeenCalledWith(
@@ -91,6 +91,16 @@ describe('PushNotificationSettings', () => {
         { onConflict: 'user_id' }
       );
     });
+  });
+  it('persists mentions separately from ordinary comments', async () => {
+    const user = userEvent.setup();
+    render(<PushNotificationSettings userId="user-1" />);
+    const toggles = await screen.findAllByRole('checkbox');
+    await waitFor(() => expect(toggles[2]).toBeEnabled());
+    await user.click(toggles[2]);
+    await waitFor(() => expect(supabaseMock.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({mentions_enabled:false,comments_enabled:true}),{onConflict:'user_id'}
+    ));
   });
   it('does not show inactive while the first device lookup is pending', async () => {
     let finish!: (value: { endpoint: string }) => void;

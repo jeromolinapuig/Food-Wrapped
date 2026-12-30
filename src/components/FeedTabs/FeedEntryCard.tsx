@@ -61,6 +61,7 @@ type FeedEntryCardProps = {
   onReportEntry?: (entry: FeedEntry, reason: ReportReason) => Promise<ReportOutcome>;
   onPreviewPhoto: (url: string) => void;
   commentMode: CommentMode;
+  focusCommentId?: string | null;
   comments: EntryComment[];
   commentCount: number;
   commentLoading: boolean;
@@ -69,7 +70,7 @@ type FeedEntryCardProps = {
   commentSubmitting: boolean;
   maxCommentLength: number;
   onCommentDraftChange: (value: string) => void;
-  onSubmitComment: () => void;
+  onSubmitComment: (replyToCommentId?: string) => void;
   onRequestDeleteComment: (comment: EntryComment) => void;
 };
 
@@ -102,6 +103,7 @@ export function FeedEntryCard({
   onReportEntry,
   onPreviewPhoto,
   commentMode,
+  focusCommentId,
   comments,
   commentCount,
   commentLoading,
@@ -573,6 +575,8 @@ export function FeedEntryCard({
           canComment={canComment}
           canModerateComments={canModerateComments}
           commentMode={commentMode}
+          onOpenProfile={onOpenProfile}
+          focusCommentId={focusCommentId}
           comments={comments}
           commentCount={commentCount}
           isLoading={commentLoading}
@@ -599,6 +603,8 @@ export function FeedEntryCard({
         canComment={canComment}
         canModerateComments={canModerateComments}
         commentMode={commentMode}
+          onOpenProfile={onOpenProfile}
+          focusCommentId={focusCommentId}
         comments={comments}
         commentCount={commentCount}
         isLoading={commentLoading}

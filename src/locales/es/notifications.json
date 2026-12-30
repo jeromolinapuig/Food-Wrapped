@@ -50,7 +50,15 @@
       "comments": "Comentarios en mis posts",
       "follows": "Nuevos seguidores",
       "groupInvites": "Invitaciones a grupos",
-      "adminAnnouncements": "Avisos y novedades de la aplicación"
+      "adminAnnouncements": "Avisos y novedades de la aplicación",
+      "mentions": "Menciones y respuestas"
     }
-  }
+  },
+  "mentioned": "{{name}} te ha mencionado en un comentario.",
+  "replied": "{{name}} ha respondido a tu comentario.",
+  "someone": "Alguien",
+  "cachedError": "Mostrando notificaciones guardadas. No se pudieron actualizar.",
+  "loadError": "No se pudieron cargar las notificaciones.",
+  "retry": "Reintentar",
+  "unread": "Sin leer"
 }

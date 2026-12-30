@@ -11,13 +11,17 @@ import { useTranslation } from 'react-i18next';
 type PostPageProps = {
   session: Session | null;
   entryId: string;
+  focusCommentId?: string | null;
   onBack: () => void;
+  onOpenProfile?: (userId: string) => void;
 };
 
-export function PostPage({ session, entryId, onBack }: Readonly<PostPageProps>) {
+export function PostPage({ session, entryId, focusCommentId, onBack, onOpenProfile }: Readonly<PostPageProps>) {
   const { t } = useTranslation();
+  const targetComment = focusCommentId && /^[a-zA-Z0-9-]{1,100}$/.test(focusCommentId) ? focusCommentId : null;
   const currentUserId = session?.user.id ?? null;
   useEffect(() => {
+    if (targetComment) return;
     const main = document.querySelector('.bw-main');
     if (main) {
       main.scrollTo({ top: 0, left: 0, behavior: 'auto' });
@@ -25,7 +29,7 @@ export function PostPage({ session, entryId, onBack }: Readonly<PostPageProps>) 
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     }
-  }, [entryId]);
+  }, [entryId, targetComment]);
   return (
     <AppShell>
         <PageHeader
@@ -42,6 +46,8 @@ export function PostPage({ session, entryId, onBack }: Readonly<PostPageProps>) 
             hideHeader
             monthFilter="all"
             commentMode="full"
+            focusCommentId={targetComment}
+            onOpenProfile={onOpenProfile}
           />
         </main>
     </AppShell>

@@ -96,15 +96,18 @@ describe('native media and data cache', () => {
     const previous = getActiveNativeCache('one')!;
     previous.writeProfile({ username: 'Jero' });
     previous.writeStats(2026, [{ rating: 5 }]);
+    previous.writeNotifications({ rows: ['old'], pendingReadIds: ['old'] });
     const pending = previous.rememberImage(avatar, 'avatar');
     activateNativeCache('two');
     await pending;
     previous.writeProfile({ username: 'stale' });
     expect(previous.getImage(avatar, 'avatar')).toBeNull();
     expect(getActiveNativeCache('two')!.readProfile()).toBeNull();
+    expect(getActiveNativeCache('two')!.readNotifications()).toBeNull();
     activateNativeCache('one');
     expect(getActiveNativeCache('one')!.readProfile()).toBeNull();
     expect(getActiveNativeCache('one')!.readStats(2026)).toBeNull();
+    expect(getActiveNativeCache('one')!.readNotifications()).toBeNull();
     expect(mocks.writeFile).not.toHaveBeenCalled();
   });
 

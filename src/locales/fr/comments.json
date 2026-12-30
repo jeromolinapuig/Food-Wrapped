@@ -10,5 +10,10 @@
   "loginToComment": "Connectez-vous pour commenter.",
   "placeholder": "Écrivez un commentaire...",
   "commenting": "Publication...",
-  "comment": "Commenter"
+  "comment": "Commenter",
+  "reply": "Répondre",
+  "replyingTo": "Réponse à {{name}}",
+  "cancelReply": "Annuler la réponse",
+  "mentionSuggestions": "Suggestions de mentions",
+  "commentUnavailable": "Ce commentaire n’est plus disponible."
 }

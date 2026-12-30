@@ -512,6 +512,8 @@ function App() {
       <PostPage
         session={session}
         entryId={entryId}
+        focusCommentId={new URLSearchParams(routeLocation.search).get('comment')}
+        onOpenProfile={(userId) => routeNavigate(`/users/${userId}`)}
         onBack={() => routeNavigate(returnTo)}
       />
     );

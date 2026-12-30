@@ -175,6 +175,21 @@ export class NativeCache {
 
   clearProfile() { if (this.enabled) remove(this.key + ':profile'); }
 
+  readNotifications<T>(): T | null {
+    const saved = this.enabled ? read<{ at: number; value: T }>(this.key + ':notifications') : null;
+    return saved?.value && Date.now() - saved.at <= MAX_SNAPSHOT_AGE ? saved.value : null;
+  }
+
+  writeNotifications<T>(value: T) {
+    if (!this.enabled) return;
+    const serialized = JSON.stringify({ at: Date.now(), value });
+    if (serialized.length > 500_000) { remove(this.key + ':notifications'); return; }
+    try { window.localStorage.setItem(this.key + ':notifications', serialized); } catch { /* optional cache */ }
+  }
+
+  clearNotifications() { if (this.enabled) remove(this.key + ':notifications'); }
+
+
   readStats<T>(year: number): T[] | null {
     const saved = this.enabled ? read<{ at: number; value: T[] }>(this.key + ':stats:' + year) : null;
     return Array.isArray(saved?.value) && Date.now() - saved!.at <= MAX_SNAPSHOT_AGE ? saved!.value : null;
@@ -203,6 +218,7 @@ function removeAccountData(id: string) {
   const key = PREFIX + id;
   remove(key + ':images');
   remove(key + ':profile');
+  remove(key + ':notifications');
   const years = read<number[]>(key + ':years');
   for (const year of Array.isArray(years) ? years.filter(Number.isInteger) : []) remove(key + ':stats:' + year);
   remove(key + ':years');

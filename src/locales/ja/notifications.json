@@ -49,7 +49,15 @@
       "comments": "自分の投稿へのコメント",
       "follows": "新しいフォロワー",
       "groupInvites": "グループ招待",
-      "adminAnnouncements": "アプリからのお知らせと最新情報"
+      "adminAnnouncements": "アプリからのお知らせと最新情報",
+      "mentions": "メンションと返信"
     }
-  }
+  },
+  "mentioned": "{{name}} さんがコメントであなたをメンションしました。",
+  "replied": "{{name}} さんがあなたのコメントに返信しました。",
+  "someone": "ユーザー",
+  "cachedError": "保存済みの通知を表示しています。更新できませんでした。",
+  "loadError": "通知を読み込めませんでした。",
+  "retry": "再試行",
+  "unread": "未読"
 }

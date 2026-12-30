@@ -18,6 +18,7 @@ type UseEntryCommentsOptions = {
   canComment?: boolean;
   canModerateComments?: boolean;
   maxCommentLength?: number;
+  focusCommentId?: string | null;
 };
 
 type UseEntryCommentsResult = {
@@ -31,7 +32,7 @@ type UseEntryCommentsResult = {
   maxCommentLength: number;
   setCommentConfirm: (value: CommentConfirm | null) => void;
   setCommentDraft: (entryId: string, value: string) => void;
-  submitComment: (entryId: string) => Promise<void>;
+  submitComment: (entryId: string, replyToCommentId?: string) => Promise<void>;
   deleteComment: () => Promise<void>;
 };
 
@@ -44,6 +45,7 @@ export function useEntryComments({
   canComment = true,
   canModerateComments = false,
   maxCommentLength: maxCommentLengthProp,
+  focusCommentId,
 }: UseEntryCommentsOptions): UseEntryCommentsResult {
   const [entryComments, setEntryComments] = useState<Record<string, EntryComment[]>>({});
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
@@ -60,7 +62,7 @@ export function useEntryComments({
     const limit = 200;
     const query = supabase
       .from('entry_comments')
-      .select('id, entry_id, user_id, body, created_at')
+      .select('id, entry_id, user_id, body, created_at, mentions, reply_to_comment_id')
       .eq('entry_id', entryId)
       .order('created_at', { ascending: false })
       .limit(limit);
@@ -74,6 +76,12 @@ export function useEntryComments({
     }
 
     const rows = (data ?? []) as SupabaseCommentRow[];
+    if (focusCommentId && !rows.some(row => row.id === focusCommentId)) {
+      const { data: target } = await supabase.from('entry_comments')
+        .select('id, entry_id, user_id, body, created_at, mentions, reply_to_comment_id')
+        .eq('entry_id', entryId).eq('id', focusCommentId).maybeSingle();
+      if (target) rows.push(target as SupabaseCommentRow);
+    }
     const userIds = Array.from(new Set(rows.map((row) => row.user_id).filter(Boolean)));
     let profileMap: Record<string, {
       username: string | null;
@@ -106,6 +114,8 @@ export function useEntryComments({
         entryId: row.entry_id,
         userId: row.user_id,
         body: row.body ?? '',
+        mentions: Array.isArray(row.mentions) ? row.mentions : [],
+        replyToCommentId: row.reply_to_comment_id ?? null,
         createdAt: row.created_at,
         username: profile?.username ?? 'usuario',
         displayName: profile?.display_name ?? null,
@@ -117,7 +127,7 @@ export function useEntryComments({
     setEntryComments((prev) => ({ ...prev, [entryId]: mapped }));
     setCommentCounts((prev) => ({ ...prev, [entryId]: mapped.length }));
     setCommentLoading((prev) => ({ ...prev, [entryId]: false }));
-  }, []);
+  }, [focusCommentId]);
 
   const loadPreviewComments = useCallback(async (entryIds: string[]) => {
     if (!entryIds.length) return;
@@ -139,7 +149,7 @@ export function useEntryComments({
     const limit = Math.min(entryIds.length * 3, 60);
     const { data, error } = await supabase
       .from('entry_comments')
-      .select('id, entry_id, user_id, body, created_at')
+      .select('id, entry_id, user_id, body, created_at, mentions, reply_to_comment_id')
       .in('entry_id', entryIds)
       .order('created_at', { ascending: false })
       .limit(limit);
@@ -199,6 +209,8 @@ export function useEntryComments({
         entryId,
         userId: row.user_id,
         body: row.body ?? '',
+        mentions: Array.isArray(row.mentions) ? row.mentions : [],
+        replyToCommentId: row.reply_to_comment_id ?? null,
         createdAt: row.created_at,
         username: profile?.username ?? 'usuario',
         displayName: profile?.display_name ?? null,
@@ -270,7 +282,7 @@ export function useEntryComments({
   }, [commentMode, headerOnly]);
 
   const submitComment = useCallback(
-    async (entryId: string) => {
+    async (entryId: string, replyToCommentId?: string) => {
       if (!viewerId || !canComment) return;
       const raw = commentDrafts[entryId] ?? '';
       const body = raw.trim();
@@ -283,7 +295,7 @@ export function useEntryComments({
       setCommentErrors((prev) => ({ ...prev, [entryId]: null }));
       const { error } = await supabase
         .from('entry_comments')
-        .insert({ entry_id: entryId, user_id: viewerId, body });
+        .insert({ entry_id: entryId, user_id: viewerId, body, ...(replyToCommentId ? { reply_to_comment_id: replyToCommentId } : {}) });
       if (error) {
         setCommentErrors((prev) => ({ ...prev, [entryId]: 'No se pudo guardar el comentario.' }));
         setCommentActioning((prev) => ({ ...prev, [entryId]: false }));

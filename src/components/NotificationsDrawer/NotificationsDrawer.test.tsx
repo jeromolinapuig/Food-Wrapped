@@ -1,19 +1,26 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NativeCacheContext } from '../../context/NativeCacheContext';
+import type { NativeCache } from '../../lib/nativeCache';
 import { NotificationsDrawer } from './NotificationsDrawer';
 
 type MockSupabase = {
   from: ReturnType<typeof vi.fn>;
+  channel: ReturnType<typeof vi.fn>;
+  removeChannel: ReturnType<typeof vi.fn>;
 };
 
 const { supabaseMock } = vi.hoisted(() => ({
   supabaseMock: {
     from: vi.fn(),
+    channel: vi.fn(() => ({ on: () => ({ subscribe: () => ({}) }) })),
+    removeChannel: vi.fn(),
   } satisfies MockSupabase,
 }));
 
 vi.mock('@mui/icons-material', () => ({
+  AlternateEmail: () => null,
   ChatBubbleOutline: () => null,
   Favorite: () => null,
   GroupAdd: () => null,
@@ -50,7 +57,7 @@ const setupSupabase = () => {
         }),
         update: () => ({
           eq: () => ({
-            is: async () => ({ data: null, error: null }),
+            in: () => ({ is: async () => ({ data: null, error: null }) }),
           }),
         }),
       };
@@ -117,7 +124,7 @@ describe('NotificationsDrawer functional flows', () => {
       />
     );
 
-    const likeItem = await screen.findByRole('button', { name: 'notifications.likedSingle' });
+    const likeItem = await screen.findByRole('button', { name: /notifications.likedSingle/ });
     await user.click(likeItem);
 
     expect(onOpenEntry).toHaveBeenCalledWith('entry-1');
@@ -127,4 +134,28 @@ describe('NotificationsDrawer functional flows', () => {
       expect(onLatestChange).toHaveBeenCalledWith('2026-02-03T09:00:00.000Z');
     });
   });
+});
+
+it('shows cached content immediately, queues reads offline and syncs exact IDs', async () => {
+  const snapshot = { rows: [{ id:'m1',type:'mention',actor_id:'a',entry_id:'p',comment_id:'c1',created_at:'2026-12-30T09:00:00Z',read_at:null }], profiles:{a:{id:'a',username:'actor'}},groups:{},pendingReadIds:[] };
+  const save = vi.fn();
+  const cache = {accountId:'user-1',readNotifications:()=>snapshot,writeNotifications:save,clearNotifications:vi.fn()} as unknown as NativeCache;
+  const readIds = vi.fn();
+  let connected = false;
+  supabaseMock.from.mockImplementation(table => table === 'notifications' ? {
+    update: () => ({eq:()=>({in:(_key:string,ids:string[])=>{readIds(ids);return {is:async()=>({error:connected?null:new Error('offline')})};}})}),
+    select:()=>({eq:()=>({order:()=>({limit:async()=>connected?{data:[{...snapshot.rows[0],read_at:'2026-12-30T12:00:00Z'}],error:null}:{data:null,error:new Error('offline')}})})})
+  } : {select:()=>({in:async()=>({data:[snapshot.profiles.a],error:null})})});
+  const navigate = vi.fn();
+  const user = userEvent.setup();
+  render(<NativeCacheContext.Provider value={cache}><NotificationsDrawer open currentUserId="user-1" onClose={()=>{}} onOpenEntry={navigate} onOpenProfile={()=>{}} onOpenInvites={()=>{}}/></NativeCacheContext.Provider>);
+  expect(screen.getByText('notifications.mentioned')).toBeInTheDocument();
+  await screen.findByText('notifications.cachedError');
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({pendingReadIds:['m1']}));
+  connected = true;
+  await act(async()=>{window.dispatchEvent(new Event('online'));});
+  await waitFor(()=>expect(save).toHaveBeenCalledWith(expect.objectContaining({pendingReadIds:[]})));
+  expect(readIds).toHaveBeenCalledWith(['m1']);
+  await user.click(screen.getByRole('button',{name:/notifications.mentioned/}));
+  expect(navigate).toHaveBeenCalledWith('p','c1');
 });

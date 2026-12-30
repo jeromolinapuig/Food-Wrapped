@@ -49,7 +49,15 @@
       "comments": "Kommentare zu meinen Beiträgen",
       "follows": "Neue Follower",
       "groupInvites": "Gruppeneinladungen",
-      "adminAnnouncements": "App-Mitteilungen und Neuigkeiten"
+      "adminAnnouncements": "App-Mitteilungen und Neuigkeiten",
+      "mentions": "Erwähnungen und Antworten"
     }
-  }
+  },
+  "mentioned": "{{name}} hat dich in einem Kommentar erwähnt.",
+  "replied": "{{name}} hat auf deinen Kommentar geantwortet.",
+  "someone": "Jemand",
+  "cachedError": "Gespeicherte Benachrichtigungen werden angezeigt. Aktualisierung fehlgeschlagen.",
+  "loadError": "Benachrichtigungen konnten nicht geladen werden.",
+  "retry": "Erneut versuchen",
+  "unread": "Ungelesen"
 }
