@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.18.0
 
+- Prepared native Google sign-in using the system browser and PKCE callback handling, and an opt-in signed Android preview build for device testing before enabling regular releases.
 - Prepared opt-in Android push notifications using Firebase Cloud Messaging, shared notification preferences and per-device campaign delivery. Native delivery remains disabled until provider configuration and device testing; existing Web Push remains available.
 - Prepared iOS notification registration hooks for future APNs configuration.
 
