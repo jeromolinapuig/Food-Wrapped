@@ -59,7 +59,7 @@ import { compressImage } from '../../utils/image';
 import { MAX_EXTRA_PHOTOS, type ExtraPhoto, removeExtraPhotos, uploadExtraPhotos } from '../../utils/entryExtraPhotos';
 import { preparePhotoForCrop } from '../../utils/photoFile';
 import { getPhotoLocation, getPhotoTakenDateTime } from '../../utils/photoMetadata';
-import { EMPTY_VISIT, canonicalCatalogRestaurantName, findCatalogPlaces, loadEntryVisit, visitPayload, visitFromPlace, type CatalogPlace, type PhotoLocation, type RestaurantVisit } from '../../utils/restaurantVisit';
+import { EMPTY_VISIT, canonicalCatalogRestaurantName, findCatalogPlaces, findNearbyPhotoPlaces, inferPhotoLocality, nearbyPhotoSuggestions, loadEntryVisit, visitPayload, visitFromPlace, type CatalogPlace, type PhotoLocation, type RestaurantVisit } from '../../utils/restaurantVisit';
 import { DeliveryCheckbox, RestaurantLocationFields } from './RestaurantLocationFields';
 import { lockBodyScroll } from '../../utils/scrollLock';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -293,6 +293,11 @@ export function AddEntryModal({
   const [catalogPlaces, setCatalogPlaces] = useState<CatalogPlace[]>([]);
   const [photoLocation, setPhotoLocation] = useState<PhotoLocation | null>(null);
   const pendingPhotoLocation = useRef<PhotoLocation | null>(null);
+  const [photoLookup, setPhotoLookup] = useState<{ status: 'loading' | 'done' | 'error'; places: CatalogPlace[] } | null>(null);
+  const [photoLocationDismissed, setPhotoLocationDismissed] = useState(false);
+  const photoLocationTouched = useRef(false);
+  const autoPhotoVisit = useRef<ReturnType<typeof inferPhotoLocality>>(null);
+  const [hasReadPhotoGps, setHasReadPhotoGps] = useState(false);
   const [pendingBurgerSource, setPendingBurgerSource] =
     useState<BurgerSource | null>(null);
   const [burgerInput, setBurgerInput] = useState('');
@@ -617,6 +622,11 @@ export function AddEntryModal({
     catalogSelectionId.current += 1;
     setCatalogPlaces([]);
     setPhotoLocation(null);
+    setPhotoLookup(null);
+    setPhotoLocationDismissed(false);
+    setHasReadPhotoGps(false);
+    photoLocationTouched.current = false;
+    autoPhotoVisit.current = null;
     pendingPhotoLocation.current = null;
     const startingVisit = { ...EMPTY_VISIT, is_delivery: mode === 'create' && (initialRestaurant || initialBurger) ? false : null };
     setVisit(startingVisit);
@@ -633,14 +643,39 @@ export function AddEntryModal({
   }, [open, mode, entry?.id, initialRestaurant, initialBurger]);
 
   useEffect(() => {
+    if (!open || !visitReady || burgerSource !== 'restaurant' || visit.is_delivery !== false || !photoLocation || photoLocationDismissed) {
+      setPhotoLookup(null);
+      return;
+    }
+    let active = true;
+    setPhotoLookup({ status: 'loading', places: [] });
+    void findNearbyPhotoPlaces(photoLocation).then(places => {
+      if (!active) return;
+      setPhotoLookup({ status: 'done', places });
+      const locality = inferPhotoLocality(places, photoLocation);
+      if (!locality || photoLocationTouched.current) return;
+      setVisit(current => {
+        if (current.is_delivery !== false || current.restaurant_place_id || current.restaurant_city || current.restaurant_country_code || photoLocationTouched.current) return current;
+        autoPhotoVisit.current = locality;
+        return { ...current, ...locality };
+      });
+    }).catch(() => { if (active) setPhotoLookup({ status: 'error', places: [] }); });
+    return () => { active = false; };
+  }, [open, visitReady, burgerSource, visit.is_delivery, photoLocation, photoLocationDismissed]);
+
+  useEffect(() => {
     if (!open || !visitReady || burgerSource !== 'restaurant' || restaurantInput.trim().length < 2) {
       setCatalogPlaces([]);
       return;
     }
     let active = true;
     const timer = setTimeout(() => {
-      void findCatalogPlaces(restaurantInput, visit.restaurant_city, visit.restaurant_country_code)
-        .then(places => { if (active) setCatalogPlaces(places); })
+      // Prefer matching city branches without hiding nationwide results.
+      const local = visit.restaurant_city || visit.restaurant_country_code
+        ? findCatalogPlaces(restaurantInput, visit.restaurant_city, visit.restaurant_country_code)
+        : Promise.resolve([]);
+      void Promise.all([local, findCatalogPlaces(restaurantInput)])
+        .then(([near, all]) => { if (active) setCatalogPlaces([...new Map([...near, ...all].map(place => [place.id, place])).values()]); })
         .catch(() => { if (active) setCatalogPlaces([]); });
     }, 300);
     return () => { active = false; clearTimeout(timer); };
@@ -1175,7 +1210,9 @@ export function AddEntryModal({
     catalogSelectionId.current += 1;
     setRestaurantInput(value);
     setCatalogPlaces([]);
-    setVisit(current => ({ ...current, restaurant_place_id: null, restaurant_city: null, restaurant_country_code: null }));
+    setVisit(current => current.restaurant_place_id
+      ? { ...current, restaurant_place_id: null, restaurant_city: null, restaurant_country_code: null }
+      : current);
     setSelectedRestaurant(null);
     setRestaurantReview(null);
     setRestaurantApprovedName(null);
@@ -1194,7 +1231,9 @@ export function AddEntryModal({
     preserveBurger = false,
   ) => {
     if (normalizeName(option.name) !== normalizeName(restaurantInput)) {
-      setVisit(current => ({ ...current, restaurant_place_id: null, restaurant_city: null, restaurant_country_code: null }));
+      setVisit(current => current.restaurant_place_id
+      ? { ...current, restaurant_place_id: null, restaurant_city: null, restaurant_country_code: null }
+      : current);
     }
     setSelectedRestaurant(option);
     setRestaurantInput(option.name);
@@ -1286,8 +1325,22 @@ export function AddEntryModal({
     }
   };
 
+  const clearPhotoDerivedVisit = () => {
+    const inferred = autoPhotoVisit.current;
+    autoPhotoVisit.current = null;
+    if (inferred) setVisit(current => !current.restaurant_place_id &&
+      current.restaurant_city === inferred.restaurant_city &&
+      current.restaurant_country_code === inferred.restaurant_country_code
+      ? { ...current, restaurant_city: null, restaurant_country_code: null } : current);
+    setPhotoLookup(null);
+  };
+
   const handlePhotoChange = async (file?: File | null) => {
     if (!file) {
+      clearPhotoDerivedVisit();
+      setHasReadPhotoGps(false);
+      setPhotoLocationDismissed(false);
+      photoLocationTouched.current = false;
       setPhotoLocation(null);
       pendingPhotoLocation.current = null;
       if (isObjectUrl(photoPreview)) URL.revokeObjectURL(photoPreview!);
@@ -1309,7 +1362,7 @@ export function AddEntryModal({
       const [photoDateTime, preparedFile, location] = await Promise.all([
         getPhotoTakenDateTime(file),
         preparePhotoForCrop(file),
-        visitReady && burgerSource === 'restaurant' && visit.is_delivery === false ? getPhotoLocation(file) : Promise.resolve(null),
+        burgerSource === 'restaurant' && visit.is_delivery === false ? getPhotoLocation(file) : Promise.resolve(null),
       ]);
       pendingPhotoLocation.current = location;
       const src = URL.createObjectURL(preparedFile);
@@ -1400,6 +1453,10 @@ export function AddEntryModal({
         return;
       }
       if (isObjectUrl(photoPreview)) URL.revokeObjectURL(photoPreview!);
+      clearPhotoDerivedVisit();
+      photoLocationTouched.current = false;
+      setPhotoLocationDismissed(false);
+      setHasReadPhotoGps(burgerSource === 'restaurant' && visit.is_delivery === false);
       setPhotoLocation(pendingPhotoLocation.current);
       pendingPhotoLocation.current = null;
       setPhotoFile(compressed);
@@ -1456,6 +1513,11 @@ export function AddEntryModal({
     if (nextSource !== burgerSource) {
       catalogSelectionId.current += 1;
       setVisit({ ...EMPTY_VISIT, is_delivery: nextSource === 'restaurant' ? false : null });
+      autoPhotoVisit.current = null;
+      photoLocationTouched.current = false;
+      setPhotoLookup(null);
+      setPhotoLocationDismissed(false);
+      setHasReadPhotoGps(false);
       setPhotoLocation(null);
       pendingPhotoLocation.current = null;
     }
@@ -2101,6 +2163,8 @@ export function AddEntryModal({
   const selectCatalogRestaurant = async (place: CatalogPlace) => {
     const selectionId = ++catalogSelectionId.current;
     const canonicalName = canonicalCatalogRestaurantName(place.name);
+    photoLocationTouched.current = true;
+    autoPhotoVisit.current = null;
     const matches = await fetchRestaurantOptions(canonicalName);
     if (selectionId !== catalogSelectionId.current) return;
     const exact = matches.find(option => normalizeName(option.name) === normalizeName(canonicalName));
@@ -2128,14 +2192,62 @@ export function AddEntryModal({
     </ul>
   ) : null;
   const updateVisit = (value: RestaurantVisit) => {
+    const changedLocation = value.restaurant_place_id !== visit.restaurant_place_id ||
+      value.restaurant_city !== visit.restaurant_city || value.restaurant_country_code !== visit.restaurant_country_code;
+    if (changedLocation) {
+      photoLocationTouched.current = true;
+      autoPhotoVisit.current = null;
+    }
     if (value.is_delivery === true) {
+      catalogSelectionId.current += 1;
+      const inferred = autoPhotoVisit.current;
+      if (inferred && !value.restaurant_place_id && value.restaurant_city === inferred.restaurant_city &&
+        value.restaurant_country_code === inferred.restaurant_country_code) {
+        value = { ...value, restaurant_city: null, restaurant_country_code: null };
+      }
+      autoPhotoVisit.current = null;
       setPhotoLocation(null);
+      setPhotoLookup(null);
+      setHasReadPhotoGps(false);
       pendingPhotoLocation.current = null;
     }
     setVisit(value);
   };
-  const renderLocation = () => visitReady && burgerSource === 'restaurant' && restaurantInput.trim() && (
-    <RestaurantLocationFields key={entry?.id ?? 'new'} visit={visit} onChange={updateVisit} places={catalogPlaces.filter(place => normalizeName(canonicalCatalogRestaurantName(place.name)) === normalizeName(restaurantInput))} photoLocation={photoLocation} restaurantName={restaurantInput} />
+  const dismissPhotoLocation = () => {
+    photoLocationTouched.current = true;
+    setPhotoLocationDismissed(true);
+    clearPhotoDerivedVisit();
+  };
+  const renderNearby = () => {
+    if (!visitReady || burgerSource !== 'restaurant' || visit.is_delivery !== false || photoLocationDismissed || visit.restaurant_place_id) return null;
+    const suggestions = nearbyPhotoSuggestions(photoLookup?.places ?? [], photoLocation, visit.is_delivery);
+    const hasPhoto = hasReadPhotoGps || Boolean(photoLocation);
+    if (!hasPhoto) return null;
+    return <div className="bw-field bw-restaurant-location">
+      {photoLookup?.status === 'loading' ? <span className="bw-helper" role="status">{t('addEntry.photoLocationSearching')}</span>
+        : !photoLocation ? <span className="bw-helper">{t('addEntry.photoNoGps')}</span>
+        : photoLookup?.status === 'error' ? <span className="bw-helper">{t('addEntry.photoLocationUnavailable')}</span>
+        : <>
+          {suggestions.length > 0 ? <>
+            <span className="bw-label">{t('addEntry.nearbyRestaurants')}</span>
+            <ul className="bw-suggestions bw-location-results" aria-label={t('addEntry.nearbyRestaurants')}>
+              {suggestions.map(place => <li key={place.id}><button type="button" onClick={() => void selectCatalogRestaurant(place)}>
+                {place.name}{place.address ? ` · ${place.address}` : ''}{place.city ? ` · ${place.city}` : ''}
+              </button></li>)}
+            </ul>
+            <a className="bw-helper" href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer">© Overture Maps Foundation · © 2024 Foursquare Labs, Inc.</a>
+          </> : <span className="bw-helper">{t('addEntry.photoNoNearby')}</span>}
+        </>}
+      {photoLocation && <Button size="small" onClick={dismissPhotoLocation}>{t('addEntry.dismissPhotoLocation')}</Button>}
+    </div>;
+  };
+  const renderLocation = () => visitReady && burgerSource === 'restaurant' && (
+    <RestaurantLocationFields key={entry?.id ?? 'new'} visit={visit} onChange={updateVisit}
+      places={catalogPlaces.filter(place =>
+        normalizeName(canonicalCatalogRestaurantName(place.name)) === normalizeName(restaurantInput) &&
+        (!visit.restaurant_country_code || place.country_code === visit.restaurant_country_code) &&
+        (!visit.restaurant_city || normalizeName(place.city ?? '').includes(normalizeName(visit.restaurant_city))))}
+      photoInferred={Boolean(autoPhotoVisit.current)} restaurantName={restaurantInput} />
   );
 
   const renderEditFields = () => (
@@ -2261,6 +2373,7 @@ export function AddEntryModal({
 
       {burgerSource === 'restaurant' ? (
         <>
+          {renderNearby()}
           <div className="bw-field">
             <TextField
               id="bw-restaurant"
@@ -2543,6 +2656,7 @@ export function AddEntryModal({
               </Button>
             </div>
           ) : null}
+          {visitReady && burgerSource === 'restaurant' && visit.is_delivery === false && <span className="bw-helper">{t('addEntry.photoGpsNotice')}</span>}
           {renderExtraPhotos()}
           <div className="bw-field">
             <TextField
@@ -2609,6 +2723,7 @@ export function AddEntryModal({
     if (currentStep === 3) {
       return (
         <>
+          {renderNearby()}
           <div className="bw-field">
             <TextField
               id="bw-restaurant"
@@ -2830,6 +2945,10 @@ export function AddEntryModal({
               <dt>{t('addEntry.dateSummary')}</dt>
               <dd>{formattedDate}</dd>
             </div>
+            {burgerSource === 'restaurant' && Boolean(visit.restaurant_city || visit.restaurant_country_code) && <div>
+              <dt>{t('addEntry.locationOptional')}</dt>
+              <dd>{[visit.restaurant_city, visit.restaurant_country_code && new Intl.DisplayNames([i18n.resolvedLanguage ?? 'en'], { type: 'region' }).of(visit.restaurant_country_code)].filter(Boolean).join(' · ')}</dd>
+            </div>}
           </dl>
         </section>
       </>

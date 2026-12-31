@@ -1,9 +1,9 @@
 {
-  "en-US": "Mark delivery orders and optionally add a restaurant location, city or country. Choose a venue from the restaurant catalog or confirm a suggestion from your photo, when available. Edit these details later or leave the location blank.",
-  "es-ES": "Marca los pedidos a domicilio y añade, si quieres, el local, la ciudad o el país del restaurante. Elige un local del catálogo o confirma una sugerencia de tu foto, cuando esté disponible. Puedes editar estos datos más tarde o dejar la ubicación vacía.",
-  "de-DE": "Markiere Lieferbestellungen und füge optional Standort, Stadt oder Land eines Restaurants hinzu. Wähle einen Standort aus dem Katalog oder bestätige einen Vorschlag anhand deines Fotos, falls verfügbar. Du kannst diese Angaben später bearbeiten oder weglassen.",
-  "fr-FR": "Indiquez les commandes en livraison et ajoutez éventuellement le lieu, la ville ou le pays du restaurant. Choisissez un établissement du catalogue ou confirmez une suggestion issue de votre photo, si disponible. Modifiez ces détails plus tard ou laissez le lieu vide.",
-  "it-IT": "Contrassegna gli ordini a domicilio e aggiungi facoltativamente sede, città o Paese del ristorante. Scegli una sede dal catalogo o conferma un suggerimento dalla foto, se disponibile. Puoi modificare questi dati in seguito o lasciare la posizione vuota.",
-  "ja-JP": "デリバリー注文を記録し、店舗・都市・国を任意で追加できるようになりました。カタログから店舗を選んだり、写真からの候補がある場合は確認して選択できます。後から編集することも、場所を空欄にすることもできます。",
-  "th": "ระบุออเดอร์เดลิเวอรี และเพิ่มสาขา เมือง หรือประเทศของร้านอาหารได้ตามต้องการ เลือกสาขาจากแค็ตตาล็อกหรือยืนยันร้านที่แนะนำจากรูปถ่ายเมื่อมีข้อมูล สามารถแก้ไขภายหลังหรือไม่ระบุตำแหน่งก็ได้"
+  "en-US": "Mark delivery orders and optionally add the restaurant location. Search the expanded catalog across Spain. Photos with GPS can suggest nearby restaurants and estimate city and country before you type. Check, edit or remove the suggested location, or leave it blank.",
+  "es-ES": "Marca los pedidos a domicilio y añade, si quieres, la ubicación. Busca restaurantes en el catálogo ampliado de toda España. Las fotos con GPS pueden sugerir locales cercanos y estimar ciudad y país antes de escribir. Puedes revisar, modificar o quitar la ubicación.",
+  "de-DE": "Markiere Lieferbestellungen und füge optional einen Standort hinzu. Suche im erweiterten Restaurantkatalog für ganz Spanien. Fotos mit GPS können Restaurants in der Nähe sowie Stadt und Land vorschlagen. Prüfe, ändere oder entferne den Standort.",
+  "fr-FR": "Indiquez les commandes en livraison et ajoutez éventuellement le lieu. Recherchez des restaurants dans le catalogue étendu à toute l’Espagne. Les photos avec GPS peuvent suggérer des restaurants proches et estimer la ville et le pays. Vous pouvez modifier ou retirer le lieu.",
+  "it-IT": "Contrassegna gli ordini a domicilio e aggiungi facoltativamente la posizione. Cerca ristoranti nel catalogo esteso a tutta la Spagna. Le foto con GPS possono suggerire locali vicini e stimare città e Paese. Verifica, modifica o rimuovi la posizione.",
+  "ja-JP": "デリバリー注文を記録し、店舗の場所を任意で追加できます。スペイン全土に拡大したカタログから検索できます。GPS情報付き写真から周辺店舗や都市・国を提案します。場所は確認、変更、削除できます。",
+  "th": "ระบุออเดอร์เดลิเวอรีและตำแหน่งร้านได้ตามต้องการ ค้นหาร้านจากแค็ตตาล็อกที่ขยายครอบคลุมทั่วสเปน รูปที่มี GPS สามารถแนะนำร้านใกล้เคียงและประมาณเมืองและประเทศได้ ตรวจสอบ แก้ไข หรือลบตำแหน่งได้"
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Autocomplete, Button, Checkbox, FormControlLabel, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { COUNTRY_CODES, type RestaurantVisit, type CatalogPlace, type PhotoLocation, closestPhotoPlace } from '../../utils/restaurantVisit';
+import { COUNTRY_CODES, type RestaurantVisit, type CatalogPlace } from '../../utils/restaurantVisit';
 
 export function DeliveryCheckbox({ visit, onChange }: { visit: RestaurantVisit; onChange: (value: RestaurantVisit) => void }) {
   const { t } = useTranslation();
@@ -12,11 +12,11 @@ export function DeliveryCheckbox({ visit, onChange }: { visit: RestaurantVisit; 
   />{visit.is_delivery === null && <div className="bw-helper">{t('addEntry.deliveryUnknown')}</div>}</div>;
 }
 
-export function RestaurantLocationFields({ visit, onChange, places, photoLocation, restaurantName }: {
+export function RestaurantLocationFields({ visit, onChange, places, photoInferred, restaurantName }: {
   visit: RestaurantVisit;
   onChange: (value: RestaurantVisit) => void;
   places: CatalogPlace[];
-  photoLocation: PhotoLocation | null;
+  photoInferred: boolean;
   restaurantName: string;
 }) {
   const { t, i18n } = useTranslation();
@@ -25,7 +25,6 @@ export function RestaurantLocationFields({ visit, onChange, places, photoLocatio
     const formatter = new Intl.DisplayNames([i18n.resolvedLanguage ?? 'en'], { type: 'region' });
     return COUNTRY_CODES.map(code => ({ code, label: formatter.of(code) ?? code })).sort((a, b) => a.label.localeCompare(b.label, i18n.resolvedLanguage));
   }, [i18n.resolvedLanguage]);
-  const suggestion = closestPhotoPlace(places, photoLocation, visit.is_delivery);
   const selected = places.find(place => place.id === visit.restaurant_place_id);
   const show = expanded ?? Boolean(visit.restaurant_city || visit.restaurant_country_code || visit.restaurant_place_id);
   const update = (patch: Partial<RestaurantVisit>) => onChange({ ...visit, restaurant_place_id: null, ...patch });
@@ -35,17 +34,12 @@ export function RestaurantLocationFields({ visit, onChange, places, photoLocatio
     <Button size="small" variant="text" onClick={() => setExpanded(!show)} aria-expanded={show}>
       {t('addEntry.locationOptional')}
     </Button>
-    {suggestion && !visit.restaurant_place_id && <div className="bw-location-suggestion">
-      <span>{t('addEntry.photoLocationSuggestion')}</span>
-      <Button size="small" variant="outlined" onClick={() => { choose(suggestion); setExpanded(true); }}>
-        {[suggestion.name, suggestion.address || suggestion.city, countryName(suggestion.country_code)].filter(Boolean).join(' · ')}
-      </Button>
-    </div>}
+    {photoInferred && !visit.restaurant_place_id && <span className="bw-helper">{t('addEntry.photoLocalityEstimated')}</span>}
     {show && <>
       {visit.restaurant_place_id && <div className="bw-location-suggestion">
         <span>{t('addEntry.selectedLocation')}: {[selected?.name ?? restaurantName, selected?.address || visit.restaurant_city, countryName(visit.restaurant_country_code)].filter(Boolean).join(' · ')}</span>
-        <Button size="small" onClick={() => update({ restaurant_city: null, restaurant_country_code: null })}>{t('addEntry.clearLocation')}</Button>
       </div>}
+      {(visit.restaurant_place_id || visit.restaurant_city || visit.restaurant_country_code) && <Button size="small" onClick={() => update({ restaurant_city: null, restaurant_country_code: null })}>{t('addEntry.clearLocation')}</Button>}
       <TextField fullWidth size="small" label={t('addEntry.locationCity')} value={visit.restaurant_city ?? ''} inputProps={{ maxLength: 120 }}
         onChange={event => update({ restaurant_city: event.target.value })} />
       <Autocomplete

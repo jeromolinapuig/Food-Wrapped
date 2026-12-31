@@ -98,6 +98,63 @@ export async function findCatalogPlaces(name: string, city?: string | null, coun
   return [...new Map(results.flat().map(place => [place.id, place])).values()];
 }
 
+// Only a fixed, padded geographic cell is transmitted, not original EXIF GPS.
+// In our Spanish/Japanese coverage cells are several square kilometers.
+export function photoSearchBounds(location: PhotoLocation) {
+  const size = 0.025;
+  const padding = 0.0125;
+  const south = Math.floor(location.latitude / size) * size;
+  const west = Math.floor(location.longitude / size) * size;
+  const round = (n: number) => Number(n.toFixed(5));
+  return { south: round(south - padding), north: round(south + size + padding),
+    west: round(west - padding), east: round(west + size + padding) };
+}
+
+export async function findNearbyPhotoPlaces(location: PhotoLocation): Promise<CatalogPlace[]> {
+  const bounds = photoSearchBounds(location);
+  const pageSize = 1000;
+  const places: CatalogPlace[] = [];
+  // Page explicitly: PostgREST commonly caps responses at 1,000 rows.
+  for (let page = 0; page < 10; page++) {
+    const { data, error } = await supabase.from('restaurant_catalog_places')
+      .select('id,name,city,country_code,address,latitude,longitude,category')
+      .gte('latitude', bounds.south).lt('latitude', bounds.north)
+      .gte('longitude', bounds.west).lt('longitude', bounds.east)
+      .order('id').range(page * pageSize, (page + 1) * pageSize - 1);
+    if (error) throw error;
+    const batch = (data ?? []) as CatalogPlace[];
+    places.push(...batch);
+    if (batch.length < pageSize) return places;
+  }
+  // An incomplete search cannot safely infer which locality is nearest.
+  throw new Error('Nearby catalog area exceeds the result limit');
+}
+
+export function nearbyPhotoSuggestions(places: CatalogPlace[], location: PhotoLocation | null, delivery: boolean | null): CatalogPlace[] {
+  if (!location || delivery !== false) return [];
+  return places.map(place => ({ place, distance: distanceMetres(location, place) }))
+    .filter(x => x.distance <= 350)
+    .sort((a, b) => a.distance - b.distance || a.place.id.localeCompare(b.place.id))
+    .slice(0, 6).map(x => x.place);
+}
+
+/** Infer locality from nearby public catalog records, not from an arbitrary distant venue. */
+const normalizeLocality = (city: string | null) => city?.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase();
+export function inferPhotoLocality(places: CatalogPlace[], location: PhotoLocation): Pick<RestaurantVisit, 'restaurant_city' | 'restaurant_country_code'> | null {
+  const ranked = places.map(place => ({ place, distance: distanceMetres(location, place) }))
+    .filter(x => x.distance <= 850 && x.place.country_code)
+    .sort((a, b) => a.distance - b.distance);
+  const first = ranked[0];
+  if (!first) return null;
+  const country = first.place.country_code;
+  if (ranked.some(x => x.distance <= first.distance + 150 && x.place.country_code !== country)) return null;
+  const withCity = ranked.filter(x => x.place.country_code === country && x.place.city);
+  const nearest = withCity[0];
+  const ambiguous = nearest && withCity.some(x => x.distance <= nearest.distance + 150 &&
+    normalizeLocality(x.place.city) !== normalizeLocality(nearest.place.city));
+  return { restaurant_city: nearest && !ambiguous ? nearest.place.city : null, restaurant_country_code: country };
+}
+
 export function distanceMetres(a: PhotoLocation, b: PhotoLocation): number {
   const rad = Math.PI / 180;
   const dLat = (b.latitude - a.latitude) * rad;
