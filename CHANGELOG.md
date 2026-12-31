@@ -4,6 +4,8 @@
 
 ## 1.18.9
 
+- Restored ordinary vertical touch scrolling on internal mobile pages while retaining viewport-level overscroll and pull-to-refresh suppression, sticky headers, and floating navigation.
+
 - Google Play updates include version-specific, localized release notes in all seven supported languages. CI validates completeness and length before uploading the AAB and release notes together.
 
 ## 1.18.8

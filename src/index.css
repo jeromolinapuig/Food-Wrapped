@@ -69,9 +69,10 @@ body.bw-modal-open {
   overflow: hidden;
 }
 
-/* Disable vertical boundary effects without disabling ordinary scrolling. */
+/* Suppress pull-to-refresh and bounce at the viewport only.
+   Nested content must be able to pass scroll gestures to the document. */
 @media (max-width: 899px) {
-  html, body, #root {
+  html {
     overscroll-behavior-y: none;
   }
 }

@@ -92,14 +92,10 @@
 
 .bw-main {
   flex: 1;
-  overflow-y: auto;
+  /* Pages grow with their content; the document owns vertical scrolling.
+     An unbounded overflow:auto container can swallow touch scroll chaining. */
+  overflow-y: visible;
   padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
-}
-
-@media (max-width: 899px) {
-  .bw-main {
-    overscroll-behavior-y: none;
-  }
 }
 
 @media (min-width: 900px) {
@@ -132,7 +128,6 @@
   }
 
   .bw-main {
-    overflow-y: visible;
     padding-bottom: 40px;
   }
 }
