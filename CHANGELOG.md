@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.18.9
+
+- Google Play updates include version-specific, localized release notes in all seven supported languages. CI validates completeness and length before uploading the AAB and release notes together.
+
 ## 1.18.8
 
 - The floating mobile navigation now slides a shared active-tab capsule smoothly between sections with a subtle elastic effect, including route changes outside the navigation bar. Reduced-motion preferences and the desktop sidebar are respected.

@@ -7,6 +7,7 @@ import re
 import sys
 from pathlib import Path
 from urllib.parse import quote
+from release_notes import ReleaseNotesError, load_release_notes
 
 PACKAGE = "es.burgerwrapped.app"
 SCOPE = "https://www.googleapis.com/auth/androidpublisher"
@@ -48,6 +49,12 @@ def publish(api, bundle, version, version_code, track):
     if not bundle.is_file() or bundle.suffix != ".aab":
         raise ReleaseError("Signed AAB file not found.")
 
+    # Fail before touching Google Play if any localized note is missing or invalid.
+    try:
+        release_notes = load_release_notes(version)
+    except ReleaseNotesError as error:
+        raise ReleaseError(str(error)) from error
+
     # Use one edit transaction, and do not replace active draft/staged releases.
     edit = api.request("POST", BASE, json={})
     edit_id = edit.get("id")
@@ -88,6 +95,7 @@ def publish(api, bundle, version, version_code, track):
                         "name": version,
                         "versionCodes": [str(version_code)],
                         "status": "completed",
+                        "releaseNotes": release_notes,
                     }]})
         api.request("POST", edit_url + ":validate")
         # Do not cancel an ongoing review just to start a new one.

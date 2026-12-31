@@ -24,6 +24,12 @@ Por tanto, varias funcionalidades o correcciones incluidas en el mismo commit co
 
 La elección entre una versión mayor, menor o de parche debe seguir el alcance real del conjunto de cambios y las convenciones de versionado que ya utiliza el proyecto. No se deben crear versiones intermedias únicamente porque durante el desarrollo se hayan completado varias tareas por separado.
 
+### Notas de actualización de Google Play (obligatorias por versión)
+
+Al preparar cada versión publicable, crear `release-notes/X.Y.Z.json` a partir de los cambios reales de esa versión en `CHANGELOG.md`. Redactar y traducir en el mismo commit un resumen breve para usuarios (no un listado de commits, detalles internos o mensajes promocionales) en los siete idiomas: `en-US`, `es-ES`, `de-DE`, `fr-FR`, `it-IT`, `ja-JP` y `th`. Cada valor debe ser texto no vacío de hasta 500 caracteres. Revisar la fidelidad de las traducciones y no reutilizar notas genéricas ni de versiones anteriores.
+
+Ejecutar `python3 scripts/release_notes.py`. CI comprueba la correspondencia con el changelog y la presencia de los siete idiomas; la publicación lee el archivo versionado y envía los textos junto con el AAB. Los textos se redactan como parte de la preparación de la versión; no se necesita ningún servicio de traducción ni clave de IA en GitHub Actions.
+
 ## 4. Respetar la estructura existente y las buenas prácticas
 
 Toda funcionalidad nueva o modificación debe integrarse siguiendo la estructura actual del repositorio. Antes de crear componentes, estilos, utilidades, rutas, traducciones o accesos a datos nuevos, se deben revisar implementaciones equivalentes y reutilizar los patrones existentes cuando sean adecuados.
