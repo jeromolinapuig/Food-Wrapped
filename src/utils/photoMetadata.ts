@@ -180,3 +180,74 @@ function readAscii(view: DataView, offset: number, length: number) {
   }
   return value;
 }
+
+/** Reads GPS locally from the original photo. The UI never serializes these coordinates. */
+export async function getPhotoLocation(file: File): Promise<{ latitude: number; longitude: number } | null> {
+  try {
+    const view = new DataView(await file.arrayBuffer());
+    if (view.byteLength >= 4 && view.getUint16(0) === JPEG_SOI) {
+      let offset = 2;
+      while (offset + 4 <= view.byteLength && view.getUint8(offset) === 0xff) {
+        const marker = view.getUint16(offset);
+        if (marker === 0xffda || marker === 0xffd9) break;
+        const length = view.getUint16(offset + 2);
+        const end = offset + 2 + length;
+        if (length < 2 || end > view.byteLength) break;
+        if (marker === APP1_MARKER && length >= 16 && readAscii(view, offset + 4, EXIF_HEADER.length) === EXIF_HEADER) {
+          const start = offset + 4 + EXIF_HEADER.length;
+          const little = view.getUint16(start) === 0x4949;
+          if ((little || view.getUint16(start) === 0x4d4d) && view.getUint16(start + 2, little) === TIFF_MAGIC) {
+            const location = readTiffGps(view, start, little, end);
+            if (location) return location;
+          }
+        }
+        offset = end;
+      }
+      return null;
+    }
+    // Some HEIC files embed a TIFF block. Bound the fallback scan to 16 MiB.
+    for (let start = 0; start + 8 <= Math.min(view.byteLength, 16 * 1024 * 1024); start++) {
+      const little = view.getUint16(start) === 0x4949;
+      if (!little && view.getUint16(start) !== 0x4d4d) continue;
+      if (view.getUint16(start + 2, little) !== TIFF_MAGIC) continue;
+      const location = readTiffGps(view, start, little);
+      if (location) return location;
+    }
+  } catch {
+    // Missing, stripped, or malformed metadata is not an error for the post.
+  }
+  return null;
+}
+
+function readTiffGps(view: DataView, start: number, little: boolean, end = view.byteLength) {
+  const u16 = (offset: number) => view.getUint16(offset, little);
+  const u32 = (offset: number) => view.getUint32(offset, little);
+  const entries = (offset: number) => {
+    if (offset < start + 8 || offset + 2 > end) return [];
+    const count = u16(offset);
+    if (offset + 2 + count * 12 > end) return [];
+    return Array.from({ length: count }, (_, i) => offset + 2 + i * 12);
+  };
+  const root = entries(start + u32(start + 4));
+  const gps = root.find(p => u16(p) === 0x8825 && u16(p + 2) === 4 && u32(p + 4) === 1);
+  if (gps === undefined) return null;
+  const tags = entries(start + u32(gps + 8));
+  const ref = (tag: number) => {
+    const p = tags.find(p => u16(p) === tag && u16(p + 2) === TYPE_ASCII && u32(p + 4) === 2);
+    return p === undefined ? '' : String.fromCharCode(view.getUint8(p + 8));
+  };
+  const coordinate = (tag: number, direction: string, positive: string, negative: string, max: number) => {
+    if (direction !== positive && direction !== negative) return NaN;
+    const p = tags.find(p => u16(p) === tag && u16(p + 2) === 5 && u32(p + 4) === 3);
+    if (p === undefined) return NaN;
+    const offset = start + u32(p + 8);
+    if (offset < start || offset + 24 > end) return NaN;
+    const parts = [0, 8, 16].map(i => u32(offset + i) / u32(offset + i + 4));
+    if (parts.some(n => !Number.isFinite(n)) || parts[0] > max || parts[1] >= 60 || parts[2] >= 60) return NaN;
+    const value = parts[0] + parts[1] / 60 + parts[2] / 3600;
+    return value <= max ? value * (direction === negative ? -1 : 1) : NaN;
+  };
+  const latitude = coordinate(2, ref(1), 'N', 'S', 90);
+  const longitude = coordinate(4, ref(3), 'E', 'W', 180);
+  return Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
+}

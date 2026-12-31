@@ -1,9 +1,10 @@
+import type { RestaurantVisit } from './restaurantVisit';
 import { supabase } from '../lib/supabaseClient';
 
 export type DraftBurgerSource = 'restaurant' | 'homemade';
 export type DraftMeatType = 'beef' | 'chicken' | 'vegan' | 'other';
 
-export type EntryDraft = {
+export type EntryDraft = Partial<RestaurantVisit> & {
   id: string;
   user_id: string;
   current_step: number;
@@ -33,35 +34,10 @@ export type EntryDraftInput = Omit<
   'id' | 'created_at' | 'updated_at'
 >;
 
-const DRAFT_SELECT = `
-  id,
-  user_id,
-  current_step,
-  datetime_input,
-  datetime_manually_edited,
-  burger_origin,
-  restaurant_id,
-  restaurant_name,
-  restaurant_approved_name,
-  burger_id,
-  burger_name,
-  meat_type,
-  homemade_ingredients,
-  rating_input,
-  price_input,
-  currency,
-  additional_notes,
-  photo_url,
-  photo_path,
-  extra_photo_paths,
-  created_at,
-  updated_at
-`;
-
 export async function loadEntryDraft(userId: string) {
   const { data, error } = await supabase
     .from('entry_drafts')
-    .select(DRAFT_SELECT)
+    .select('*')
     .eq('user_id', userId)
     .maybeSingle();
 
@@ -79,7 +55,7 @@ export async function upsertEntryDraft(input: EntryDraftInput) {
       },
       { onConflict: 'user_id' },
     )
-    .select(DRAFT_SELECT)
+    .select('*')
     .single();
 
   if (error || !data) {

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.19.0
+
+- Mark restaurant burgers as delivery orders in the first step, retaining the existing large restaurant/homemade choices. Older entries retain unknown delivery status until edited.
+- Optional restaurant city, country and specific venue; find real places from an independently imported Overture Maps catalog alongside existing restaurants without changing burger rankings.
+- Suggest a nearby matching venue from the original photo's GPS metadata locally, only for non-delivery restaurant entries and with user confirmation. Location fields persist in drafts and can be edited; raw photo GPS is never stored in entry data. New photo uploads continue to be re-encoded.
+- Prepared visit data for a future Burger Passport without adding a map, passport screen or required location step.
+
 ## 1.18.9
 
 - Restored ordinary vertical touch scrolling on internal mobile pages while retaining viewport-level overscroll and pull-to-refresh suppression, sticky headers, and floating navigation.

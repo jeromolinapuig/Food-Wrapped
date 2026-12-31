@@ -1,0 +1,40 @@
+name: Restaurant catalog preview
+on:
+  pull_request:
+    paths:
+      - 'scripts/import_restaurant_catalog.py'
+      - 'scripts/requirements-restaurant-catalog.txt'
+      - '.github/workflows/restaurant-catalog.yml'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Overture release (YYYY-MM-DD.N)
+        default: '2026-12-16.0'
+        required: true
+      limit:
+        description: Maximum records per region (1–20000)
+        default: '10000'
+        required: true
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r scripts/requirements-restaurant-catalog.txt
+      - name: Fetch and validate actual open restaurant data
+        env:
+          CATALOG_RELEASE: ${{ inputs.release || '2026-12-16.0' }}
+          CATALOG_LIMIT: ${{ inputs.limit || '10000' }}
+        run: |
+          python scripts/import_restaurant_catalog.py --release "$CATALOG_RELEASE" --limit "$CATALOG_LIMIT" --output restaurant-catalog.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overture-restaurant-catalog
+          path: restaurant-catalog.jsonl
+          retention-days: 7

@@ -28,6 +28,8 @@ const entryDraftMock = vi.hoisted(() => ({
 
 const supabaseMock = vi.hoisted(() => {
   const state = {
+    visitEnabled: false,
+    catalogRows: [] as Array<Record<string, unknown>>,
     restaurantRows: [] as Array<{ id: string; name: string }>,
     restaurantOrQuery: '',
     entriesInsert: vi.fn().mockResolvedValue({ error: null }),
@@ -55,7 +57,7 @@ const supabaseMock = vi.hoisted(() => {
       upsert: state.restaurantsUpsert.mockImplementation(
         (payload: { name: string }) => ({
           select: () => ({
-            single: async () => ({
+            maybeSingle: async () => ({
               data: { id: 'new-restaurant', name: payload.name },
               error: null,
             }),
@@ -72,11 +74,19 @@ const supabaseMock = vi.hoisted(() => {
       if (table === 'restaurants') return createRestaurantQuery();
       if (table === 'entries') {
         return {
+          select: () => ({
+            limit: async () => ({ data: [], error: state.visitEnabled ? null : new Error('schema unavailable') }),
+            eq: () => ({ maybeSingle: async () => ({ data: null, error: state.visitEnabled ? null : new Error('schema unavailable') }) }),
+          }),
           insert: state.entriesInsert,
           update: state.entriesUpdate.mockImplementation(() => ({
             eq: vi.fn().mockResolvedValue({ error: null }),
           })),
         };
+      }
+      if (table === 'restaurant_catalog_places') {
+        const query = { select: () => query, ilike: () => query, eq: () => query, order: () => query, limit: async () => ({ data: state.catalogRows, error: null }) };
+        return query;
       }
       if (table === 'burgers') {
         return {
@@ -133,6 +143,7 @@ vi.mock('../../lib/supabaseClient', () => ({
 
 vi.mock('../../utils/photoMetadata', () => ({
   getPhotoTakenDateTime: photoMetadataMock,
+  getPhotoLocation: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock('../../utils/cropImage', () => ({
@@ -196,6 +207,13 @@ vi.mock('@mui/material', () => ({
     );
   },
   CssBaseline: () => null,
+  Checkbox: ({ checked, onChange }: { checked: boolean; onChange: (event: unknown, checked: boolean) => void }) =>
+    <input type="checkbox" checked={checked} onChange={event => onChange(event, event.target.checked)} />,
+  FormControlLabel: ({ control, label }: { control: ReactNode; label: string }) => <label>{control}{label}</label>,
+  Autocomplete: ({ options, value, onChange }: { options: Array<{ code: string; label: string }>; value: { code: string } | null; onChange: (event: unknown, option: unknown) => void }) =>
+    <select aria-label="addEntry.locationCountry" value={value?.code ?? ''} onChange={event => onChange(event, options.find(x => x.code === event.target.value) ?? null)}>
+      <option value="">-</option>{options.map(x => <option key={x.code} value={x.code}>{x.label}</option>)}
+    </select>,
   TextField: ({
     id,
     label,
@@ -399,6 +417,8 @@ function fillRatingAndPrice() {
 
 beforeEach(() => {
   supabaseMock.state.restaurantRows = [];
+  supabaseMock.state.visitEnabled = false;
+  supabaseMock.state.catalogRows = [];
   entryDraftMock.load.mockReset().mockResolvedValue(null);
   entryDraftMock.upsert.mockReset().mockImplementation(async (input) => ({
     id: 'draft-1',
@@ -431,6 +451,52 @@ beforeEach(() => {
 });
 
 describe('AddEntryModal wizard', () => {
+  it('saves delivery and optional country/city through the existing wizard', async () => {
+    supabaseMock.state.visitEnabled = true;
+    renderModal();
+    selectOrigin('restaurant');
+    const delivery = await screen.findByRole('checkbox', { name: 'addEntry.delivery' });
+    expect(delivery).not.toBeChecked();
+    fireEvent.click(delivery);
+    clickContinue();
+    await screen.findByText('addEntry.steps.2.title');
+    clickContinue();
+    await screen.findByText('addEntry.restaurantIdentityTitle');
+    await selectRestaurantAndFillBurger();
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
+    fireEvent.change(screen.getByLabelText('addEntry.locationCity'), { target: { value: 'Tokyo' } });
+    fireEvent.change(screen.getByLabelText('addEntry.locationCountry'), { target: { value: 'JP' } });
+    clickContinue();
+    await screen.findByText('addEntry.steps.4.title');
+    fillRatingAndPrice();
+    clickContinue();
+    await screen.findByText('addEntry.steps.5.title');
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.publish' }));
+    await waitFor(() => expect(supabaseMock.state.entriesInsert).toHaveBeenCalledWith(expect.objectContaining({
+      is_delivery: true, restaurant_city: 'Tokyo', restaurant_country_code: 'JP', restaurant_place_id: null,
+    })));
+  });
+
+  it('selects a real catalog venue without requiring manual restaurant creation', async () => {
+    supabaseMock.state.visitEnabled = true;
+    supabaseMock.state.catalogRows = [{ id: 'venue-123', name: 'Example Burger', city: 'Madrid', country_code: 'ES', address: 'Example street', latitude: 40.4, longitude: -3.7, category: 'restaurant' }];
+    renderModal();
+    await goToRestaurantIdentity();
+    fireEvent.change(screen.getByLabelText('addEntry.restaurantLabel'), { target: { value: 'Example' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Example Burger · Madrid (ES)' }));
+    await waitFor(() => expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('Example Burger'));
+    fireEvent.change(document.getElementById('bw-burger-name')!, { target: { value: 'Classic' } });
+    clickContinue();
+    await screen.findByText('addEntry.steps.4.title');
+    fillRatingAndPrice();
+    clickContinue();
+    await screen.findByText('addEntry.steps.5.title');
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.publish' }));
+    await waitFor(() => expect(supabaseMock.state.entriesInsert).toHaveBeenCalledWith(expect.objectContaining({
+      is_delivery: false, restaurant_city: 'Madrid', restaurant_country_code: 'ES', restaurant_place_id: 'venue-123',
+    })));
+  });
+
   it('no renderiza cuando está cerrado', () => {
     renderModal({ open: false });
     expect(
@@ -845,7 +911,7 @@ describe('AddEntryModal wizard', () => {
     await waitFor(() =>
       expect(supabaseMock.state.restaurantsUpsert).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'Nuevo Local' }),
-        { onConflict: 'name_normalized' },
+        { onConflict: 'name_normalized', ignoreDuplicates: true },
       ),
     );
   });
