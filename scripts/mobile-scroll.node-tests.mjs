@@ -97,10 +97,22 @@ test('normal mobile pages scroll with touch, while viewport overscroll remains d
       assert.equal(await evaluate('getComputedStyle(document.querySelector(".bw-main")).overflowY'), 'visible', pageClass || 'generic page');
       assert.equal(await evaluate('getComputedStyle(document.querySelector(".bw-main")).overscrollBehaviorY'), 'auto');
       assert.ok(await evaluate('document.documentElement.scrollHeight > innerHeight'), 'fixture is taller than viewport');
-      await send('Input.synthesizeScrollGesture', {
-        x: 195, y: 680, yDistance: -450, speed: 750, gestureSourceType: 'touch', preventFling: true,
+      await sleep(200);
+      // Touch events (not a programmatic scrollTo) exercise the actual scroll chain.
+      const touch = (type, x, y) => send('Input.dispatchTouchEvent', {
+        type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
       });
-      const y = await until(() => evaluate('scrollY > 50 && scrollY'), 'touch scroll: ' + (pageClass || 'generic page'), 3000);
+      await touch('touchStart', 195, 680);
+      for (let step = 1; step <= 15; step++) {
+        await sleep(20);
+        await touch('touchMove', 195, 680 - step * 30);
+      }
+      await touch('touchEnd', 195, 230);
+      const y = await until(() => evaluate('scrollY > 50 && scrollY'), 'touch scroll: ' + (pageClass || 'generic page'), 3000)
+        .catch(async (error) => {
+          const state = await evaluate('({scrollY, innerHeight, scrollHeight: document.documentElement.scrollHeight, main: document.querySelector(".bw-main").getBoundingClientRect().toJSON(), hit: document.elementFromPoint(195,680)?.tagName, overscroll: getComputedStyle(document.documentElement).overscrollBehaviorY})');
+          throw new Error(error.message + '; ' + JSON.stringify(state));
+        });
       assert.ok(y > 50, pageClass || 'generic page');
       assert.ok(await evaluate('Math.abs(document.querySelector(".bw-header").getBoundingClientRect().top) < 2'), 'header remains sticky');
     }
