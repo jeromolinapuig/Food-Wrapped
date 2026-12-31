@@ -80,22 +80,55 @@ function matchingChain(name: string) {
 export function canonicalCatalogRestaurantName(name: string): string {
   return matchingChain(name)?.canonical ?? name;
 }
+const BURGER_CATEGORY = 'burger_restaurant';
+const FAST_FOOD_CATEGORY = 'fast_food_restaurant';
+const PREFERRED_CATEGORIES = [BURGER_CATEGORY, FAST_FOOD_CATEGORY];
+
+// These are the actual Overture primary categories stored in the catalogue.
+// A generic/"unknown" restaurant is still a valid result, just lower priority.
+export function restaurantSuggestionPriority(place: CatalogPlace): number {
+  if (place.category === BURGER_CATEGORY) return 0;
+  if (place.category === FAST_FOOD_CATEGORY) return 1;
+  return 2;
+}
+
+export function rankCatalogSuggestions(places: CatalogPlace[], name: string): CatalogPlace[] {
+  const term = normalizeCatalogName(name).trim();
+  const exact = (place: CatalogPlace) => Number(normalizeCatalogName(place.name).trim() !== term);
+  return [...places].sort((a, b) => exact(a) - exact(b) ||
+    restaurantSuggestionPriority(a) - restaurantSuggestionPriority(b) ||
+    a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
+
 export async function findCatalogPlaces(name: string, city?: string | null, country?: string | null): Promise<CatalogPlace[]> {
   const term = name.trim().replace(/[%_\\]/g, ' ');
   if (term.length < 2) return [];
   const terms = [...new Set([term, ...(matchingChain(name)?.names ?? [])])];
   // Use typed filter methods instead of building PostgREST OR expressions from input.
   const results = await Promise.all(terms.map(async searchTerm => {
-    let query = supabase.from('restaurant_catalog_places')
-      .select('id,name,city,country_code,address,latitude,longitude,category')
-      .ilike('name', `%${searchTerm}%`);
-    if (city?.trim()) query = query.ilike('city', `%${city.trim().replace(/[%_\\]/g, ' ')}%`);
-    if (country) query = query.eq('country_code', country);
-    const { data, error } = await query.order('name').limit(80);
+    const buildQuery = () => {
+      let query = supabase.from('restaurant_catalog_places')
+        .select('id,name,city,country_code,address,latitude,longitude,category')
+        .ilike('name', `%${searchTerm}%`);
+      if (city?.trim()) query = query.ilike('city', `%${city.trim().replace(/[%_\\]/g, ' ')}%`);
+      if (country) query = query.eq('country_code', country);
+      return query;
+    };
+    const limit = 80;
+    const { data, error } = await buildQuery().order('name').limit(limit);
     if (error) throw error;
-    return (data ?? []) as CatalogPlace[];
+    const general = (data ?? []) as CatalogPlace[];
+    // Only broaden a capped search when the alphabetical page might have hidden
+    // preferred venues. Keep the general page (including exact non-burger matches).
+    if (general.length < limit || general.filter(p => p.category === BURGER_CATEGORY).length >= 8) return general;
+    try {
+      const preferred = await buildQuery().in('category', PREFERRED_CATEGORIES)
+        .order('category').order('name').limit(limit);
+      if (!preferred.error) return [...general, ...((preferred.data ?? []) as CatalogPlace[])];
+    } catch { /* General name matches remain available if the additional lookup fails. */ }
+    return general;
   }));
-  return [...new Map(results.flat().map(place => [place.id, place])).values()];
+  return rankCatalogSuggestions([...new Map(results.flat().map(place => [place.id, place])).values()], name);
 }
 
 // Only a fixed, padded geographic cell is transmitted, not original EXIF GPS.
@@ -134,7 +167,8 @@ export function nearbyPhotoSuggestions(places: CatalogPlace[], location: PhotoLo
   if (!location || delivery !== false) return [];
   return places.map(place => ({ place, distance: distanceMetres(location, place) }))
     .filter(x => x.distance <= 350)
-    .sort((a, b) => a.distance - b.distance || a.place.id.localeCompare(b.place.id))
+    .sort((a, b) => restaurantSuggestionPriority(a.place) - restaurantSuggestionPriority(b.place) ||
+      a.distance - b.distance || a.place.id.localeCompare(b.place.id))
     .slice(0, 6).map(x => x.place);
 }
 

@@ -7,6 +7,7 @@
 - Mark restaurant burgers as delivery orders in the first step, retaining the existing large restaurant/homemade choices. Older entries retain unknown delivery status until edited.
 - Optional restaurant city, country and specific venue; find real places from an independently imported Overture Maps catalog alongside existing restaurants without changing burger rankings.
 - Search imported restaurant venues across Spain (plus the existing Tokyo catalog). For non-delivery restaurant entries, read GPS from the original photo and look up a rounded geographic area before a restaurant name is entered; rank nearby venues on the device and prefill an editable estimated city/country when nearby catalog records agree. Require confirmation for a specific venue, explain missing GPS and allow dismissing the suggestions. Location fields persist in drafts and can be edited; raw photo GPS is never stored in entry data. New photo uploads continue to be re-encoded.
+- Prioritize Overture burger and fast-food venues in GPS and catalog suggestions, keeping the existing radius, exact name matches, city preferences and all other restaurant categories searchable.
 - Prepared visit data for a future Burger Passport without adding a map, passport screen or required location step. Privacy information now describes optional venue data and on-device GPS processing in all seven languages.
 
 ## 1.18.9

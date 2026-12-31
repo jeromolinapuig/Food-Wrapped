@@ -531,6 +531,26 @@ describe('AddEntryModal wizard', () => {
     await waitFor(() => expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('Murcia Test Burger'));
   });
 
+  it('shows burger and fast-food places first in photo suggestions, with other restaurants still selectable', async () => {
+    supabaseMock.state.visitEnabled = true;
+    photoGpsMock.mockResolvedValue({ latitude: 37.99, longitude: -1.13 });
+    const venue = { city: 'Murcia', country_code: 'ES', address: 'Example street', longitude: -1.13 };
+    supabaseMock.state.catalogRows = [
+      { ...venue, id: 'general', name: 'General Restaurant', latitude: 37.99, category: 'restaurant' },
+      { ...venue, id: 'fast', name: 'Fast Food', latitude: 37.991, category: 'fast_food_restaurant' },
+      { ...venue, id: 'burger', name: 'Burger Restaurant', latitude: 37.992, category: 'burger_restaurant' },
+    ];
+    await addRestaurantPhoto();
+    const list = await screen.findByRole('list', { name: 'addEntry.nearbyRestaurants' });
+    expect(Array.from(list.querySelectorAll('button')).map(button => button.textContent)).toEqual([
+      'Burger Restaurant · Example street · Murcia',
+      'Fast Food · Example street · Murcia',
+      'General Restaurant · Example street · Murcia',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'General Restaurant · Example street · Murcia' }));
+    await waitFor(() => expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('General Restaurant'));
+  });
+
   it('can dismiss the photo estimate and keep the location empty', async () => {
     supabaseMock.state.visitEnabled = true;
     photoGpsMock.mockResolvedValue({ latitude: 37.99, longitude: -1.13 });
