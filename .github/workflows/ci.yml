@@ -31,6 +31,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check real mobile page scrolling in Chrome
+        run: node --test scripts/mobile-scroll.node-tests.mjs
+
       - name: Run tests
         env:
           VITE_SUPABASE_URL: https://example.invalid
@@ -40,6 +43,7 @@ jobs:
       - name: Test native release tooling
         run: |
           npm run test:release
+          python3 scripts/release_notes.py
           python3 -m unittest discover -s scripts -p 'test_google_play_release.py'
           bash scripts/test-android-sdk.sh
 

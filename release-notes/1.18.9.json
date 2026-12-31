@@ -1,0 +1,9 @@
+{
+  "en-US": "Fixed scrolling on mobile pages outside Home while keeping pull-to-refresh and edge bounce disabled. Release notes are now available in seven languages.",
+  "es-ES": "Corregido el desplazamiento en las pantallas móviles fuera de Inicio, manteniendo desactivados el rebote y la recarga al deslizar. Las notas de actualización ya están disponibles en siete idiomas.",
+  "de-DE": "Das Scrollen auf anderen mobilen Seiten als der Startseite funktioniert wieder; Wisch-Aktualisierung und Randfederung bleiben deaktiviert. Updates werden jetzt in sieben Sprachen beschrieben.",
+  "fr-FR": "Le défilement des écrans mobiles hors Accueil est rétabli, sans réactiver le rebond ni l’actualisation par glissement. Les notes de mise à jour sont disponibles en sept langues.",
+  "it-IT": "Ripristinato lo scorrimento delle schermate mobili al di fuori della Home, mantenendo disattivati il rimbalzo e l’aggiornamento tramite trascinamento. Note di aggiornamento in sette lingue.",
+  "ja-JP": "ホーム以外のモバイル画面でスクロールできない問題を修正しました。端での跳ね返りと引っ張って更新する機能は引き続き無効です。更新内容を7言語で確認できます。",
+  "th": "แก้ไขการเลื่อนหน้าจอบนมือถือในหน้าอื่นนอกเหนือจากหน้าหลัก โดยยังคงปิดเอฟเฟกต์เด้งที่ขอบและการดึงเพื่อรีเฟรช พร้อมแสดงบันทึกการอัปเดตใน 7 ภาษา"
+}

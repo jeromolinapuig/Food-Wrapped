@@ -108,6 +108,7 @@ jobs:
       - name: Test release scripts
         run: |
           npm run test:release
+          python3 scripts/release_notes.py
           python3 -m unittest discover -s scripts -p 'test_google_play_release.py'
           bash scripts/test-android-sdk.sh
 
@@ -203,7 +204,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/play-venv"
           "$RUNNER_TEMP/play-venv/bin/python" -m pip install -r scripts/requirements-google-play.txt
 
-      - name: Submit AAB to Google Play
+      - name: Submit AAB and localized release notes to Google Play
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           PLAY_TRACK: ${{ vars.GOOGLE_PLAY_TRACK || 'internal' }}
