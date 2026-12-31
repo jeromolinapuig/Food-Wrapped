@@ -157,6 +157,94 @@ describe('BottomNav functional flows', () => {
     expect(screen.getAllByRole('button', { current: true })).toEqual([currentSection]);
   });
 
+  it('keeps one indicator mounted as the router changes the active tab', () => {
+    const { container, rerender } = render(<BottomNav session={null} />);
+    const indicator = container.querySelector('.bw-bottom-nav-indicator');
+    expect(indicator).toHaveStyle({ transform: 'translateX(0%)' });
+    expect(indicator?.parentElement).toHaveAttribute('aria-hidden', 'true');
+
+    // Navigate outside the navbar (or with browser history), not just by tapping it.
+    routerState.pathname = '/search';
+    rerender(<BottomNav session={null} />);
+    expect(container.querySelector('.bw-bottom-nav-indicator')).toBe(indicator);
+    expect(indicator).toHaveStyle({ transform: 'translateX(200%)' });
+    expect(screen.getByRole('button', { name: 'Search', current: true })).toBeInTheDocument();
+
+    routerState.pathname = '/users/friend';
+    routerState.state = { returnTo: '/profile' };
+    rerender(<BottomNav session={null} />);
+    expect(indicator).toHaveStyle({ transform: 'translateX(400%)' });
+
+    routerState.pathname = '/';
+    routerState.state = null;
+    rerender(<BottomNav session={null} />);
+    expect(indicator).toHaveStyle({ transform: 'translateX(0%)' });
+  });
+
+  it('does not move the indicator until the requested route actually changes', async () => {
+    const user = userEvent.setup();
+    const { container, rerender } = render(<BottomNav session={null} />);
+    const indicator = container.querySelector('.bw-bottom-nav-indicator');
+    const cancelNavigation = (event: Event) => event.preventDefault();
+    window.addEventListener('bw-bottom-nav-before-navigate', cancelNavigation);
+    try {
+      await user.click(screen.getByRole('button', { name: 'Feed' }));
+      expect(navigateMock).not.toHaveBeenCalled();
+      expect(indicator).toHaveStyle({ transform: 'translateX(0%)' });
+    } finally {
+      window.removeEventListener('bw-bottom-nav-before-navigate', cancelNavigation);
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Feed' }));
+    expect(navigateMock).toHaveBeenCalledWith('/feed');
+    routerState.pathname = '/feed';
+    rerender(<BottomNav session={null} />);
+    expect(indicator).toHaveStyle({ transform: 'translateX(100%)' });
+  });
+
+  it('stretches only for motion-enabled mobile route changes and cancels interrupted animation', () => {
+    const matchMedia = vi.fn().mockReturnValue({ matches: true });
+    vi.stubGlobal('matchMedia', matchMedia);
+    try {
+      const { container, rerender } = render(<BottomNav session={null} />);
+      const surface = container.querySelector<HTMLDivElement>('.bw-bottom-nav-indicator-surface')!;
+      const cancel = vi.fn();
+      const animate = vi.fn().mockReturnValue({ cancel });
+      Object.defineProperty(surface, 'animate', { value: animate });
+
+      routerState.pathname = '/more';
+      rerender(<BottomNav session={null} />);
+      expect(animate).toHaveBeenCalledWith(expect.arrayContaining([
+        expect.objectContaining({ transform: 'scale(1.225, 0.94)' }),
+      ]), { duration: 440, easing: 'ease-out' });
+
+      routerState.pathname = '/profile';
+      rerender(<BottomNav session={null} />);
+      expect(cancel).toHaveBeenCalled();
+      expect(animate).toHaveBeenCalledTimes(2);
+
+      matchMedia.mockReturnValue({ matches: false });
+      routerState.pathname = '/feed';
+      rerender(<BottomNav session={null} />);
+      expect(animate).toHaveBeenCalledTimes(2);
+      expect(container.querySelector('.bw-bottom-nav-indicator')).toHaveStyle({ transform: 'translateX(100%)' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('uses the existing admin destination order for the mobile indicator', () => {
+    routerState.pathname = '/admin/reports';
+    const { container, rerender } = render(<BottomNav session={null} adminModeEnabled isAdmin />);
+    const indicator = container.querySelector('.bw-bottom-nav-indicator');
+    expect(indicator).toHaveStyle({ transform: 'translateX(200%)' });
+    routerState.pathname = '/admin/notifications';
+    rerender(<BottomNav session={null} adminModeEnabled isAdmin />);
+    expect(container.querySelector('.bw-bottom-nav-indicator')).toBe(indicator);
+    expect(indicator).toHaveStyle({ transform: 'translateX(300%)' });
+    expect(screen.getByRole('button', { name: 'Admin Notificaciones', current: true })).toBeInTheDocument();
+  });
+
   it('dismisses the incomplete profile suggestion', async () => {
     const user = userEvent.setup();
     const session: MockSession = { user: { id: 'user-1', email: 'user@example.com' } };

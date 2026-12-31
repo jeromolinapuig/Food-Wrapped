@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.18.8
+
+- The floating mobile navigation now slides a shared active-tab capsule smoothly between sections with a subtle elastic effect, including route changes outside the navigation bar. Reduced-motion preferences and the desktop sidebar are respected.
+
 ## 1.18.7
 
 - Restore own-profile follower and following counts from account-scoped cache immediately, then refresh in the background without replacing known counts with zero on errors. Native snapshots survive app restarts.

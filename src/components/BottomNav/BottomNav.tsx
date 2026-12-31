@@ -1,6 +1,6 @@
 import { Close, DynamicFeed, EmojiEvents, Groups, Home, MoreHoriz, NotificationsActive, PersonOutline, Search } from '@mui/icons-material';
 import type { Session } from '@supabase/supabase-js';
-import { useCallback, useEffect, useMemo, useState, startTransition } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   isBurgerBreadPreference,
@@ -21,6 +21,44 @@ type BottomNavProps = {
   adminModeEnabled?: boolean;
   isAdmin?: boolean;
 };
+
+const MAIN_NAV_ORDER = ['home', 'feed', 'search', 'more', 'profile'];
+const ADMIN_NAV_ORDER = ['admin-feed', 'admin-users', 'admin-reports', 'admin-notifications', 'profile'];
+const INDICATOR_DURATION_MS = 440;
+
+function MobileNavIndicator({ index }: Readonly<{ index: number }>) {
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const previousIndex = useRef(index);
+
+  useEffect(() => {
+    const distance = Math.abs(index - previousIndex.current);
+    previousIndex.current = index;
+    const surface = surfaceRef.current;
+    if (!distance || !surface || typeof surface.animate !== 'function' ||
+        !window.matchMedia?.('(max-width: 899px) and (prefers-reduced-motion: no-preference)').matches) {
+      return;
+    }
+
+    // Only the inner surface deforms. The outer track keeps moving continuously
+    // even when a new route interrupts an in-flight transition.
+    const animation = surface.animate([
+      { transform: 'scale(1, 1)' },
+      { transform: `scale(${1 + Math.min(distance, 3) * 0.075}, 0.94)`, offset: 0.36 },
+      { transform: 'scale(0.98, 1.02)', offset: 0.82 },
+      { transform: 'scale(1, 1)' },
+    ], { duration: INDICATOR_DURATION_MS, easing: 'ease-out' });
+
+    return () => animation.cancel();
+  }, [index]);
+
+  return (
+    <div className="bw-bottom-nav-indicator-track" aria-hidden="true">
+      <div className="bw-bottom-nav-indicator" style={{ transform: `translateX(${index * 100}%)` }}>
+        <div className="bw-bottom-nav-indicator-surface" ref={surfaceRef} />
+      </div>
+    </div>
+  );
+}
 
 export function BottomNav({
   session,
@@ -188,6 +226,7 @@ export function BottomNav({
   if (adminModeEnabled && isAdmin) {
     return (
       <nav className="bw-bottom-nav is-admin" aria-label={t('common.navigation', { defaultValue: 'Navigation' })}>
+        <MobileNavIndicator key="admin-indicator" index={ADMIN_NAV_ORDER.indexOf(activeKey)} />
         <button
           type="button"
           className={`bw-bottom-nav-item ${activeKey === 'admin-feed' ? 'is-active' : ''}`}
@@ -257,6 +296,7 @@ export function BottomNav({
       className={`bw-bottom-nav is-main ${showProfileSuggestion ? 'is-profile-suggestion-open' : ''}`}
       aria-label={t('common.navigation', { defaultValue: 'Navigation' })}
     >
+      <MobileNavIndicator key="main-indicator" index={MAIN_NAV_ORDER.indexOf(activeKey)} />
       <button
         type="button"
         className={`bw-bottom-nav-item ${activeKey === 'home' ? 'is-active' : ''}`}
