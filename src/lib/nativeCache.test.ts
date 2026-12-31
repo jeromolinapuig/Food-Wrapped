@@ -50,11 +50,13 @@ describe('native media and data cache', () => {
     const profile = { username: 'Jero', avatar_url: avatar, is_admin: true, email: 'secret' };
     cache.writeProfile(profile);
     cache.writeStats(2026, [{ rating: 10 }]);
+    cache.writeFollowCounts({ followers: 5, following: 0 });
     const restored = new NativeCache('one');
     expect(restored.readProfile()).toMatchObject({ username: 'Jero', avatar_url: avatar });
     expect(restored.readProfile()).not.toHaveProperty('is_admin');
     expect(restored.readProfile()).not.toHaveProperty('email');
     expect(restored.readStats(2026)).toEqual([{ rating: 10 }]);
+    expect(restored.readFollowCounts()).toEqual({ followers: 5, following: 0 });
     expect(restored.getImage(avatar, 'avatar')).toMatch(/^local:file:/);
     await restored.rememberImage(avatar, 'avatar');
     expect(fetcher).toHaveBeenCalledTimes(1);
@@ -96,6 +98,7 @@ describe('native media and data cache', () => {
     const previous = getActiveNativeCache('one')!;
     previous.writeProfile({ username: 'Jero' });
     previous.writeStats(2026, [{ rating: 5 }]);
+    previous.writeFollowCounts({ followers: 8, following: 4 });
     previous.writeNotifications({ rows: ['old'], pendingReadIds: ['old'] });
     const pending = previous.rememberImage(avatar, 'avatar');
     activateNativeCache('two');
@@ -103,12 +106,24 @@ describe('native media and data cache', () => {
     previous.writeProfile({ username: 'stale' });
     expect(previous.getImage(avatar, 'avatar')).toBeNull();
     expect(getActiveNativeCache('two')!.readProfile()).toBeNull();
+    expect(getActiveNativeCache('two')!.readFollowCounts()).toBeNull();
     expect(getActiveNativeCache('two')!.readNotifications()).toBeNull();
     activateNativeCache('one');
     expect(getActiveNativeCache('one')!.readProfile()).toBeNull();
     expect(getActiveNativeCache('one')!.readStats(2026)).toBeNull();
+    expect(getActiveNativeCache('one')!.readFollowCounts()).toBeNull();
     expect(getActiveNativeCache('one')!.readNotifications()).toBeNull();
     expect(mocks.writeFile).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid counts and expires old native snapshots', () => {
+    const cache = new NativeCache('one');
+    cache.writeFollowCounts({ followers: -1, following: 2 });
+    expect(cache.readFollowCounts()).toBeNull();
+    cache.writeFollowCounts({ followers: 1, following: 2 });
+    const future = Date.now() + 8 * 24 * 60 * 60 * 1000;
+    vi.spyOn(Date, 'now').mockReturnValueOnce(future);
+    expect(cache.readFollowCounts()).toBeNull();
   });
 
   it('does not open a native cache on the website', () => {

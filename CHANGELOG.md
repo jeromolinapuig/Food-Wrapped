@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.18.7
+
+- Restore own-profile follower and following counts from account-scoped cache immediately, then refresh in the background without replacing known counts with zero on errors. Native snapshots survive app restarts.
+- Redesigned mobile bottom navigation as a floating rounded capsule with themed surfaces, a distinct active item and safe-area spacing; desktop navigation and existing destinations are unchanged.
+- Suppress mobile scroll-boundary bounce and pull-to-refresh effects, including native WebView overscroll, while retaining ordinary scrolling.
+
 ## 1.18.6
 
 - Enabled seasonal Annual Wrapped on Android through the release environment configuration, matching the web experience.

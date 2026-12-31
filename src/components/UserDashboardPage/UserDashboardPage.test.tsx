@@ -140,6 +140,7 @@ describe('UserDashboardPage', () => {
       return createQuery(next ?? { data: [], error: null });
     });
     tableQueues.clear();
+    sessionStorage.clear();
   });
 
   it('bloquea contenido cuando el perfil es privado y no hay viewer', async () => {
@@ -264,6 +265,8 @@ describe('UserDashboardPage', () => {
       accountId: 'user-1',
       readProfile: vi.fn(() => ({ username: 'burger-fan', display_name: 'Burger Fan', avatar_url: savedAvatar })),
       writeProfile: vi.fn(),
+      readFollowCounts: vi.fn(() => ({ followers: 9, following: 12 })),
+      writeFollowCounts: vi.fn(),
       getImage: vi.fn((url: string) => url === savedAvatar ? 'https://localhost/_capacitor_file_/cached.jpg' : null),
       rememberImage: vi.fn(),
     };
@@ -276,8 +279,33 @@ describe('UserDashboardPage', () => {
     </NativeCacheContext.Provider>);
 
     expect(screen.getByAltText('Burger Fan')).toHaveAttribute('src', 'https://localhost/_capacitor_file_/cached.jpg');
+    expect(screen.getByRole('button', { name: '9 common.followers' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '12 common.following' })).toBeInTheDocument();
+    await waitFor(() => expect(cache.writeFollowCounts).toHaveBeenCalledWith({ followers: 0, following: 0 }));
     await waitFor(() => expect(screen.getByAltText('Burger Fan')).toHaveAttribute('src', newAvatar));
     expect(cache.writeProfile).toHaveBeenCalledWith(expect.objectContaining({ avatar_url: newAvatar }));
+  });
+
+
+  it('hydrates web follow counts before refresh and preserves them on a failed request', async () => {
+    sessionStorage.setItem('bw-profile-follow-counts-user-1', JSON.stringify({ followers: 7, following: 3 }));
+    setTableResponses('follows', [
+      { error: { message: 'offline' } },
+      { error: { message: 'offline' } },
+    ]);
+    render(<UserDashboardPage session={{ user: { id: 'user-1' } } as never}
+      theme="light" onToggleTheme={() => {}} onNavigate={() => {}} userId="user-1" isOwnProfile />);
+    expect(screen.getByRole('button', { name: '7 common.followers' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '3 common.following' })).toBeInTheDocument();
+    await waitFor(() => expect(supabase.from).toHaveBeenCalledWith('follows'));
+    expect(screen.queryByRole('button', { name: '0 common.followers' })).not.toBeInTheDocument();
+  });
+
+  it('shows an unknown count rather than a false zero until the first response', async () => {
+    render(<UserDashboardPage session={{ user: { id: 'user-1' } } as never}
+      theme="light" onToggleTheme={() => {}} onNavigate={() => {}} userId="user-1" isOwnProfile />);
+    expect(screen.getByRole('button', { name: /common.followers/ })).not.toHaveTextContent('0');
+    await waitFor(() => expect(screen.getByRole('button', { name: '0 common.followers' })).toBeInTheDocument());
   });
 
   it('muestra Mis Top Burgers en el perfil propio y navega al acceso', async () => {

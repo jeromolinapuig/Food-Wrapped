@@ -2,7 +2,7 @@ import { UserBlockPanel } from '../UserBlockPanel/UserBlockPanel';
 import { UserReportPanel } from '../UserReportPanel/UserReportPanel';
 import { useNativeCache } from '../../context/NativeCacheContext';
 import type { NativeProfile } from '../../lib/nativeCache';
-import { useCallback, useEffect, useMemo, useState, startTransition } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { EmojiEvents, Euro, House, LunchDining, Star } from '@mui/icons-material';
@@ -22,6 +22,7 @@ import {
   type FollowListMode,
 } from '../FollowListModal/followListData';
 import { StatCard } from '../StatCard/StatCard';
+import { useOwnFollowCounts } from '../../utils/useOwnFollowCounts';
 import { useRevalidateOnFocus } from '../../utils/useRevalidateOnFocus';
 import { getCurrentMonthValue } from '../../utils/datetime';
 import { whereNotDeleted } from '../../lib/whereNotDeleted';
@@ -118,22 +119,28 @@ export function UserDashboardPage({
     return saved ? toProfile(saved) : null;
   });
   const [privacyBlocked, setPrivacyBlocked] = useState(false);
-  const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
+  const [followCounts, updateFollowCounts] = useOwnFollowCounts(
+    isOwnProfile && session?.user.id === userId && !isAdminView ? userId : null, nativeCache
+  );
+  const followRequestId = useRef(0);
   const [followLists, setFollowLists] = useState<Record<FollowListMode, FollowListItem[]>>({
     followers: [],
     following: [],
   });
-  const [followListsLoading, setFollowListsLoading] = useState(false);
+  const [followListsLoading, setFollowListsLoading] = useState(isOwnProfile);
   const [followListMode, setFollowListMode] = useState<FollowListMode | null>(null);
   const viewerId = session?.user.id ?? null;
 
   const loadProfileFollowLists = useCallback(async () => {
     if (!isOwnProfile) return;
+    const requestId = ++followRequestId.current;
     setFollowListsLoading(true);
     const [followersResult, followingResult] = await Promise.all([
       loadFollowListItems(userId, 'followers'),
       loadFollowListItems(userId, 'following'),
     ]);
+
+    if (requestId !== followRequestId.current) return;
 
     if (followersResult.error) {
       console.error('Error loading profile followers list', followersResult.error);
@@ -142,21 +149,24 @@ export function UserDashboardPage({
       console.error('Error loading profile following list', followingResult.error);
     }
 
-    setFollowLists({
-      followers: followersResult.items,
-      following: followingResult.items,
-    });
-    setFollowCounts({
-      followers: followersResult.count,
-      following: followingResult.count,
-    });
+    setFollowLists(previous => ({
+      followers: followersResult.error ? previous.followers : followersResult.items,
+      following: followingResult.error ? previous.following : followingResult.items,
+    }));
+    if (!followersResult.error || !followingResult.error) {
+      updateFollowCounts(previous => ({
+        followers: followersResult.error ? previous.followers : followersResult.count,
+        following: followingResult.error ? previous.following : followingResult.count,
+      }));
+    }
     setFollowListsLoading(false);
-  }, [isOwnProfile, userId]);
+  }, [isOwnProfile, updateFollowCounts, userId]);
 
   useEffect(() => {
     startTransition(() => {
       void loadProfileFollowLists();
     });
+    return () => { followRequestId.current += 1; };
   }, [loadProfileFollowLists]);
 
   useEffect(() => {
@@ -331,11 +341,12 @@ export function UserDashboardPage({
   useRevalidateOnFocus(
     () => {
       loadProfile();
+      void loadProfileFollowLists();
       if (!privacyBlocked) {
         loadEntries();
       }
     },
-    [loadEntries, loadProfile, privacyBlocked],
+    [loadEntries, loadProfile, loadProfileFollowLists, privacyBlocked],
     { minIntervalMs: 180000, maxStaleMs: 900000, debounceMs: 500 }
   );
 
@@ -506,20 +517,14 @@ export function UserDashboardPage({
     setFollowListMode(null);
   }, []);
   const handleFollowingDelta = useCallback((delta: number) => {
-    setFollowCounts((current) => ({
+    updateFollowCounts(current => ({
       ...current,
-      following: Math.max(0, current.following + delta),
+      following: current.following === null ? null : Math.max(0, current.following + delta),
     }));
-  }, []);
+  }, [updateFollowCounts]);
   const handleFollowListCount = useCallback((mode: FollowListMode, count: number) => {
-    setFollowCounts((current) => {
-      if (current[mode] === count) return current;
-      return {
-        ...current,
-        [mode]: count,
-      };
-    });
-  }, []);
+    updateFollowCounts(current => ({ ...current, [mode]: count }));
+  }, [updateFollowCounts]);
   const handleViewFollowPosts = useCallback((user: { id: string; username: string | null; displayName: string | null }) => {
     setFollowListMode(null);
     navigate(`/users/${user.id}`, { state: { returnTo: '/profile' } });
@@ -584,13 +589,27 @@ export function UserDashboardPage({
                   </div>
 
                   <div className="bw-own-profile-follows" aria-label={t('profile.socialStats')}>
-                    <button type="button" onClick={() => setFollowListMode('followers')}>
-                      <strong>{followCounts.followers}</strong>
+                    <button type="button" onClick={() => setFollowListMode('followers')}
+                      aria-label={followCounts.followers === null
+                        ? t('common.followers')
+                        : `${followCounts.followers} ${t('common.followers')}`}>
+                      <strong>{followCounts.followers ?? (
+                        followListsLoading
+                          ? <span className="bw-follow-count-skeleton" role="status" aria-label={t('common.loading')} />
+                          : '—'
+                      )}</strong>
                       <span>{t('common.followers')}</span>
                     </button>
                     <span className="bw-own-profile-follow-divider" aria-hidden="true" />
-                    <button type="button" onClick={() => setFollowListMode('following')}>
-                      <strong>{followCounts.following}</strong>
+                    <button type="button" onClick={() => setFollowListMode('following')}
+                      aria-label={followCounts.following === null
+                        ? t('common.following')
+                        : `${followCounts.following} ${t('common.following')}`}>
+                      <strong>{followCounts.following ?? (
+                        followListsLoading
+                          ? <span className="bw-follow-count-skeleton" role="status" aria-label={t('common.loading')} />
+                          : '—'
+                      )}</strong>
                       <span>{t('common.following')}</span>
                     </button>
                   </div>
