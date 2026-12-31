@@ -5,7 +5,7 @@ create role service_role;
 create table public.entries (id int primary key, burger_origin text, restaurant_id uuid, user_id uuid);
 create table public.entry_drafts (id int primary key, burger_origin text, restaurant_id text, user_id uuid);
 insert into public.entries (id, burger_origin) values (1,'restaurant'),(2,'homemade');
-\ir ../supabase/migrations/20261231200000_restaurant_catalog_and_visits.sql
+\ir ../supabase/migrations/20261231200121_restaurant_catalog_and_visits.sql
 insert into public.restaurant_catalog_places (id,name,city,country_code,address,latitude,longitude,source_release)
 values ('venue1','Fixture Burger','Madrid','ES','Fixture address',40.4,-3.7,'fixture');
 do $$

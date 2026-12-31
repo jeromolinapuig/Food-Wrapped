@@ -2121,7 +2121,7 @@ export function AddEntryModal({
     <ul className="bw-suggestions bw-location-results" aria-label={t('addEntry.catalogResults')}>
       {catalogPlaces.slice(0, 8).map(place => <li key={place.id}>
         <button type="button" onClick={() => void selectCatalogRestaurant(place)}>
-          {place.name}{place.city ? ` · ${place.city}` : ''}{place.country_code ? ` (${place.country_code})` : ''}
+          {place.name}{place.address ? ` · ${place.address}` : ''}{place.city ? ` · ${place.city}` : ''}{place.country_code ? ` (${place.country_code})` : ''}
         </button>
       </li>)}
       <li><a className="bw-helper" href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer">© Overture Maps Foundation · © 2024 Foursquare Labs, Inc.</a></li>
@@ -2135,7 +2135,7 @@ export function AddEntryModal({
     setVisit(value);
   };
   const renderLocation = () => visitReady && burgerSource === 'restaurant' && restaurantInput.trim() && (
-    <RestaurantLocationFields key={entry?.id ?? 'new'} visit={visit} onChange={updateVisit} places={catalogPlaces} photoLocation={photoLocation} restaurantName={restaurantInput} />
+    <RestaurantLocationFields key={entry?.id ?? 'new'} visit={visit} onChange={updateVisit} places={catalogPlaces.filter(place => normalizeName(canonicalCatalogRestaurantName(place.name)) === normalizeName(restaurantInput))} photoLocation={photoLocation} restaurantName={restaurantInput} />
   );
 
   const renderEditFields = () => (

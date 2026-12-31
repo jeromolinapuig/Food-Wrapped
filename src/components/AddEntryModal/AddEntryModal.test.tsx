@@ -483,7 +483,7 @@ describe('AddEntryModal wizard', () => {
     renderModal();
     await goToRestaurantIdentity();
     fireEvent.change(screen.getByLabelText('addEntry.restaurantLabel'), { target: { value: 'Example' } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Example Burger · Madrid (ES)' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Example Burger · Example street · Madrid (ES)' }));
     await waitFor(() => expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('Example Burger'));
     fireEvent.change(document.getElementById('bw-burger-name')!, { target: { value: 'Classic' } });
     clickContinue();
