@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('../lib/supabaseClient', () => ({ supabase: {} }));
-import { EMPTY_VISIT, closestPhotoPlace, visitFromPlace, visitPayload, type CatalogPlace } from './restaurantVisit';
+import { EMPTY_VISIT, canonicalCatalogRestaurantName, closestPhotoPlace, visitFromPlace, visitPayload, type CatalogPlace } from './restaurantVisit';
 const place: CatalogPlace = { id: 'example', name: 'Test Venue', city: 'Madrid', country_code: 'ES', address: 'Test address', latitude: 40.4, longitude: -3.7, category: 'restaurant' };
 describe('restaurant visits', () => {
+  it('uses the existing chain identity across different venue languages and branch names', () => {
+    expect(canonicalCatalogRestaurantName('バーガーキング 秋葉原昭和通り店')).toBe('Burger king');
+    expect(canonicalCatalogRestaurantName('マクドナルド渋谷店')).toBe("McDonald's");
+    expect(canonicalCatalogRestaurantName('Goiko Grill Madrid')).toBe('Goiko');
+    expect(canonicalCatalogRestaurantName('Burger Kingdom')).toBe('Burger Kingdom');
+    expect(canonicalCatalogRestaurantName('Hundred Burgers')).toBe('Hundred');
+    expect(canonicalCatalogRestaurantName('Hundred Years Cafe')).toBe('Hundred Years Cafe');
+  });
   it('preserves unknown legacy delivery and saves no location by default', () => {
     expect(visitPayload('restaurant', EMPTY_VISIT)).toEqual(EMPTY_VISIT);
   });

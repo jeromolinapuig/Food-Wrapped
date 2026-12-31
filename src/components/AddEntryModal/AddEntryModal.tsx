@@ -59,7 +59,7 @@ import { compressImage } from '../../utils/image';
 import { MAX_EXTRA_PHOTOS, type ExtraPhoto, removeExtraPhotos, uploadExtraPhotos } from '../../utils/entryExtraPhotos';
 import { preparePhotoForCrop } from '../../utils/photoFile';
 import { getPhotoLocation, getPhotoTakenDateTime } from '../../utils/photoMetadata';
-import { EMPTY_VISIT, findCatalogPlaces, loadEntryVisit, visitPayload, visitFromPlace, type CatalogPlace, type PhotoLocation, type RestaurantVisit } from '../../utils/restaurantVisit';
+import { EMPTY_VISIT, canonicalCatalogRestaurantName, findCatalogPlaces, loadEntryVisit, visitPayload, visitFromPlace, type CatalogPlace, type PhotoLocation, type RestaurantVisit } from '../../utils/restaurantVisit';
 import { DeliveryCheckbox, RestaurantLocationFields } from './RestaurantLocationFields';
 import { lockBodyScroll } from '../../utils/scrollLock';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -2100,15 +2100,16 @@ export function AddEntryModal({
 
   const selectCatalogRestaurant = async (place: CatalogPlace) => {
     const selectionId = ++catalogSelectionId.current;
-    const matches = await fetchRestaurantOptions(place.name);
+    const canonicalName = canonicalCatalogRestaurantName(place.name);
+    const matches = await fetchRestaurantOptions(canonicalName);
     if (selectionId !== catalogSelectionId.current) return;
-    const exact = matches.find(option => normalizeName(option.name) === normalizeName(place.name));
+    const exact = matches.find(option => normalizeName(option.name) === normalizeName(canonicalName));
     if (exact) {
       selectRestaurant(exact);
     } else {
-      setRestaurantInput(place.name);
+      setRestaurantInput(canonicalName);
       setSelectedRestaurant(null);
-      setRestaurantApprovedName(place.name);
+      setRestaurantApprovedName(canonicalName);
       setSelectedBurger(null);
       setBurgerInput('');
       setBurgerSuggestions([]);
@@ -2123,7 +2124,7 @@ export function AddEntryModal({
           {place.name}{place.city ? ` · ${place.city}` : ''}{place.country_code ? ` (${place.country_code})` : ''}
         </button>
       </li>)}
-      <li><a className="bw-helper" href="https://overturemaps.org/attribution/" target="_blank" rel="noreferrer">© Overture Maps Foundation</a></li>
+      <li><a className="bw-helper" href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer">© Overture Maps Foundation · © 2024 Foursquare Labs, Inc.</a></li>
     </ul>
   ) : null;
   const updateVisit = (value: RestaurantVisit) => {

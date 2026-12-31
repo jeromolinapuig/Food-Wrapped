@@ -60,7 +60,7 @@ export function RestaurantLocationFields({ visit, onChange, places, photoLocatio
             {[place.name, place.address || place.city, countryName(place.country_code)].filter(Boolean).join(' · ')}
           </button></li>)}
         </ul>
-        <a className="bw-helper" href="https://overturemaps.org/attribution/" target="_blank" rel="noreferrer">© Overture Maps Foundation</a>
+        <a className="bw-helper" href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer">© Overture Maps Foundation · © 2024 Foursquare Labs, Inc.</a>
       </>}
       <span className="bw-helper">{t('addEntry.locationHelp')}</span>
     </>}

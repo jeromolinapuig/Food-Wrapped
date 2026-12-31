@@ -54,17 +54,48 @@ export async function loadEntryVisit(entryId?: string) {
   return { ...EMPTY_VISIT, ...(Array.isArray(data) ? null : data) } as RestaurantVisit;
 }
 
+// These aliases correspond to existing canonical restaurant identities. A physical outlet's
+// local name (for example バーガーキング 秋葉原昭和通り店) does not create a new chain.
+const CHAIN_ALIASES = [
+  { canonical: 'Burger king', names: ['Burger King', 'バーガーキング'] },
+  { canonical: "McDonald's", names: ["McDonald's", "McDonald’s", 'McDonalds', 'マクドナルド'] },
+  { canonical: 'Goiko', names: ['Goiko', 'Goiko Grill'] },
+  { canonical: 'Popeyes', names: ['Popeyes', 'ポパイズ'] },
+  { canonical: 'Hundred', names: ['Hundred Burgers', 'Hundred Burger'] },
+  { canonical: 'Five Guys', names: ['Five Guys', 'ファイブガイズ'] },
+  { canonical: 'KFC', names: ['KFC', 'Kentucky Fried Chicken', 'ケンタッキーフライドチキン'] },
+  { canonical: 'Shake Shack', names: ['Shake Shack', 'シェイクシャック'] },
+  { canonical: "Wendy's First Kitchen", names: ["Wendy's First Kitchen", 'ウェンディーズ・ファーストキッチン', 'ウェンディーズファーストキッチン'] },
+];
+const normalizeCatalogName = (name: string) => name.normalize('NFKC').toLocaleLowerCase().replace(/[’‘]/g, "'");
+function matchingChain(name: string) {
+  const normalized = normalizeCatalogName(name).trim();
+  return CHAIN_ALIASES.find(chain => normalized === normalizeCatalogName(chain.canonical) || chain.names.some(alias => {
+    const prefix = normalizeCatalogName(alias);
+    if (normalized === prefix) return true;
+    if (/[^\x00-\x7F]/.test(prefix.replace(/[’‘]/g, "'"))) return normalized.startsWith(prefix);
+    return normalized.startsWith(prefix) && /^[\s\-–—(（・]/.test(normalized.slice(prefix.length));
+  }));
+}
+export function canonicalCatalogRestaurantName(name: string): string {
+  return matchingChain(name)?.canonical ?? name;
+}
 export async function findCatalogPlaces(name: string, city?: string | null, country?: string | null): Promise<CatalogPlace[]> {
   const term = name.trim().replace(/[%_\\]/g, ' ');
   if (term.length < 2) return [];
-  let query = supabase.from('restaurant_catalog_places')
-    .select('id,name,city,country_code,address,latitude,longitude,category')
-    .ilike('name', `%${term}%`);
-  if (city?.trim()) query = query.ilike('city', `%${city.trim().replace(/[%_\\]/g, ' ')}%`);
-  if (country) query = query.eq('country_code', country);
-  const { data, error } = await query.order('name').limit(80);
-  if (error) throw error;
-  return (data ?? []) as CatalogPlace[];
+  const terms = [...new Set([term, ...(matchingChain(name)?.names ?? [])])];
+  // Use typed filter methods instead of building PostgREST OR expressions from input.
+  const results = await Promise.all(terms.map(async searchTerm => {
+    let query = supabase.from('restaurant_catalog_places')
+      .select('id,name,city,country_code,address,latitude,longitude,category')
+      .ilike('name', `%${searchTerm}%`);
+    if (city?.trim()) query = query.ilike('city', `%${city.trim().replace(/[%_\\]/g, ' ')}%`);
+    if (country) query = query.eq('country_code', country);
+    const { data, error } = await query.order('name').limit(80);
+    if (error) throw error;
+    return (data ?? []) as CatalogPlace[];
+  }));
+  return [...new Map(results.flat().map(place => [place.id, place])).values()];
 }
 
 export function distanceMetres(a: PhotoLocation, b: PhotoLocation): number {

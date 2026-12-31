@@ -6,7 +6,7 @@ The app can search canonical names and imported venue names, set country and cit
 
 ## Catalog rollout (server-side, no paid mapping API)
 
-Data source: [Overture Maps Foundation](https://overturemaps.org/attribution/), [Places schema and guide](https://docs.overturemaps.org/guides/places/), [cloud distribution / release paths](https://docs.overturemaps.org/getting-data/cloud-sources/). The importer records the source release and individual contributing sources and retains source attribution. Review applicable licenses for each release before redistribution.
+Data source: [Overture Maps Foundation](https://docs.overturemaps.org/attribution/), [Places schema and guide](https://docs.overturemaps.org/guides/places/), [cloud distribution / release paths](https://docs.overturemaps.org/getting-data/cloud-sources/). The importer records the source release and individual contributing sources and retains source attribution. Places data uses CDLA Permissive 2.0, Apache 2.0, and CC0 for AllThePlaces. Foursquare data is copyright 2024 Foursquare Labs, Inc.; Overture transformed it into its schema (2026-03-18). See the official attribution and license notices and review any license changes for future releases.
 
 The initial bounded regions are Madrid, Valencia and Tokyo. They are **not a comprehensive worldwide catalog**. Region limits, confidence filtering and actual Overture coverage may omit some restaurants. Expand region bounding boxes only after measuring storage and query costs. No paid API key, map geocoding endpoint or Overture request per user interaction is needed.
 
