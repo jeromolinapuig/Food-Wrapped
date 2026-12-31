@@ -12,7 +12,7 @@ on:
         default: '2026-12-16.0'
         required: true
       limit:
-        description: Maximum records per region (1–20000)
+        description: Maximum records for bounded city regions only (1–20000); Spain is uncapped
         default: '10000'
         required: true
 permissions:
@@ -32,9 +32,9 @@ jobs:
           CATALOG_RELEASE: ${{ inputs.release || '2026-12-16.0' }}
           CATALOG_LIMIT: ${{ inputs.limit || '10000' }}
         run: |
-          python scripts/import_restaurant_catalog.py --release "$CATALOG_RELEASE" --limit "$CATALOG_LIMIT" --output restaurant-catalog.jsonl
+          python scripts/import_restaurant_catalog.py --release "$CATALOG_RELEASE" --regions spain --limit "$CATALOG_LIMIT" --output restaurant-catalog.jsonl
       - uses: actions/upload-artifact@v4
         with:
-          name: overture-restaurant-catalog
+          name: overture-restaurant-catalog-spain
           path: restaurant-catalog.jsonl
           retention-days: 7

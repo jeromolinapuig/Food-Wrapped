@@ -15,6 +15,10 @@ REGIONS = {
     'valencia': ('ES', (-0.48, 39.38, -0.29, 39.55)),
     'tokyo': ('JP', (139.57, 35.55, 139.92, 35.82)),
 }
+# Include mainland, Balearics, Ceuta, Melilla and Canary Islands. Explicit
+# Overture country codes avoid importing neighboring countries from the bbox.
+SPAIN_BOUNDS = (-18.2, 27.5, 4.5, 44.0)
+MAX_SPAIN_ROWS = 400000  # fail rather than silently truncate a national export
 DEFAULT_RELEASE = '2026-12-16.0'
 FIELDS = ('id', 'name', 'city', 'country_code', 'address', 'latitude', 'longitude', 'category', 'source_release', 'sources', 'confidence')
 
@@ -55,7 +59,7 @@ def extract(regions, release, limit, output):
            OR taxonomy.primary ILIKE '%fast_food%' OR list_contains(taxonomy.hierarchy, 'restaurant'))
       AND (operating_status IS NULL OR operating_status NOT IN ('permanently_closed'))
       AND (confidence IS NULL OR confidence >= 0.6)
-      AND (addresses[1].country IS NULL OR addresses[1].country = ?)
+      AND (addresses[1].country = ? OR (NOT ? AND addresses[1].country IS NULL))
     ORDER BY confidence DESC NULLS LAST, id
     LIMIT ?
     """
@@ -64,8 +68,11 @@ def extract(regions, release, limit, output):
     stats = {}
     with output.open('w', encoding='utf-8') as file:
         for region in regions:
-            country, (west, south, east, north) = REGIONS[region]
-            results = con.execute(query, [release, path, west, east, south, north, country, limit]).fetchall()
+            national = region == 'spain'
+            country, (west, south, east, north) = ('ES', SPAIN_BOUNDS) if national else REGIONS[region]
+            results = con.execute(query, [release, path, west, east, south, north, country, national, MAX_SPAIN_ROWS + 1 if national else limit]).fetchall()
+            if national and len(results) > MAX_SPAIN_ROWS:
+                raise RuntimeError('National export exceeds safety limit; measure storage before expanding.')
             count = 0
             for row in results:
                 place = normalize(row, country)
@@ -115,7 +122,7 @@ def apply(file):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--release', default=DEFAULT_RELEASE)
-    parser.add_argument('--regions', nargs='+', choices=REGIONS, default=list(REGIONS))
+    parser.add_argument('--regions', nargs='+', choices=[*REGIONS, 'spain'], default=['spain', 'tokyo'])
     parser.add_argument('--limit', type=int, default=10000)
     parser.add_argument('--output', type=Path, default=Path('restaurant-catalog.jsonl'))
     parser.add_argument('--apply-file', type=Path, help='Explicitly apply a reviewed artifact using server credentials')
