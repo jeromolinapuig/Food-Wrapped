@@ -594,6 +594,7 @@ function App() {
           element={
             session ? (
               <UserDashboardPage
+                key={session.user.id}
                 session={session}
                 theme={theme}
                 onToggleTheme={toggleTheme}
@@ -632,6 +633,7 @@ function App() {
           element={
             session ? (
               <ProfilePage
+                key={session.user.id}
                 session={session}
                 theme={theme}
                 onToggleTheme={toggleTheme}
@@ -819,7 +821,7 @@ function App() {
         autoHideDuration={5000}
         onClose={(_event, reason) => { if (reason !== 'clickaway') setBlockNotice(null); }}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        sx={{ '&.MuiSnackbar-root': { bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))', '@media (min-width: 900px)': { bottom: 24 } } }}
+        sx={{ '&.MuiSnackbar-root': { bottom: 'var(--bw-mobile-nav-clearance)', '@media (min-width: 900px)': { bottom: 24 } } }}
       >
         <div className="bw-report-snackbar" role="status" aria-live="polite">
           <div>{t(blockNotice === 'unblocked' ? 'legal.unblockSuccess' : 'legal.blockSuccess')}</div>

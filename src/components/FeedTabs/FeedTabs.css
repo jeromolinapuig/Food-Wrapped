@@ -729,7 +729,7 @@
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 72px;
+  bottom: var(--bw-mobile-nav-clearance);
   width: min(var(--bw-mobile-shell-max), calc(100% - 32px));
   box-sizing: border-box;
   background: var(--bw-card-bg);

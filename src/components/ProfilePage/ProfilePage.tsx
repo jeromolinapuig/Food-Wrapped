@@ -21,6 +21,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { PushNotificationSettings } from '../PushNotifications/PushNotificationSettings';
 import { cropImageFile } from '../../utils/cropImage';
 import { compressImage } from '../../utils/image';
+import { useOwnFollowCounts } from '../../utils/useOwnFollowCounts';
 import { useRevalidateOnFocus } from '../../utils/useRevalidateOnFocus';
 import { lockBodyScroll } from '../../utils/scrollLock';
 import { unregisterCurrentPushSubscription } from '../../lib/pushNotifications';
@@ -117,7 +118,9 @@ export function ProfilePage({
   const [avatarCrop, setAvatarCrop] = useState({ x: 0, y: 0 });
   const [avatarZoom, setAvatarZoom] = useState(1);
   const [avatarCropArea, setAvatarCropArea] = useState<Area | null>(null);
-  const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
+  const [followCounts, updateFollowCounts] = useOwnFollowCounts(session.user.id, nativeCache);
+  const [followCountsLoading, setFollowCountsLoading] = useState(true);
+  const followRequestId = useRef(0);
   const [followListMode, setFollowListMode] = useState<FollowListMode | null>(null);
   const [avatarOptionsOpen, setAvatarOptionsOpen] = useState(false);
   const [framePickerOpen, setFramePickerOpen] = useState(false);
@@ -154,7 +157,6 @@ export function ProfilePage({
     []
   );
   const profileCacheKey = `bw-profile-${session.user.id}`;
-  const followCountsCacheKey = `bw-profile-follow-counts-${session.user.id}`;
   const parseFrameKey = useCallback((value: string | null | undefined): FrameOption['key'] | null => {
     if (value === 'gold' || value === 'silver' || value === 'bronze') return value;
     return null;
@@ -245,11 +247,15 @@ export function ProfilePage({
   }, [currency, language, loadProfile, nativeCache, profileCacheKey, syncBurgerPreferenceInputs, username]);
 
   const loadFollowCounts = useCallback(async () => {
+    const requestId = ++followRequestId.current;
+    setFollowCountsLoading(true);
     const { data: followRows, error } = await supabase
       .from('follows')
       .select('follower_id, following_id')
       .or(`following_id.eq.${session.user.id},follower_id.eq.${session.user.id}`);
 
+    if (requestId !== followRequestId.current) return;
+    setFollowCountsLoading(false);
     if (error) {
       console.error('Error cargando follows', error);
       return;
@@ -266,20 +272,8 @@ export function ProfilePage({
     const nextFollowers = followerIds.size;
     const nextFollowing = followingIds.size;
 
-    setFollowCounts({ followers: nextFollowers, following: nextFollowing });
-
-    try {
-      sessionStorage.setItem(
-        followCountsCacheKey,
-        JSON.stringify({
-          followers: nextFollowers,
-          following: nextFollowing,
-        })
-      );
-    } catch {
-      // Ignore cache write errors (private mode, quota, etc.).
-    }
-  }, [followCountsCacheKey, session.user.id]);
+    updateFollowCounts(() => ({ followers: nextFollowers, following: nextFollowing }));
+  }, [updateFollowCounts, session.user.id]);
 
   const loadCurrentMonthRank = useCallback(async () => {
     setFramesLoading(true);
@@ -441,19 +435,9 @@ export function ProfilePage({
   }, [loadCurrentMonthRank]);
 
   useEffect(() => {
-    const cachedCounts = sessionStorage.getItem(followCountsCacheKey);
-    if (cachedCounts) {
-      try {
-        const parsed = JSON.parse(cachedCounts) as { followers: number; following: number };
-        setFollowCounts(parsed);
-        return;
-      } catch {
-        // Fall through to fetch.
-      }
-    }
-
-    loadFollowCounts();
-  }, [followCountsCacheKey, loadFollowCounts]);
+    void loadFollowCounts();
+    return () => { followRequestId.current += 1; };
+  }, [loadFollowCounts]);
 
   useEffect(() => {
     const channel = supabase
@@ -836,18 +820,15 @@ export function ProfilePage({
   };
 
   const handleFollowingDelta = useCallback((delta: number) => {
-    setFollowCounts((prev) => ({
+    updateFollowCounts(prev => ({
       ...prev,
-      following: Math.max(0, prev.following + delta),
+      following: prev.following === null ? null : Math.max(0, prev.following + delta),
     }));
-  }, []);
+  }, [updateFollowCounts]);
 
   const handleFollowListCount = useCallback((mode: FollowListMode, count: number) => {
-    setFollowCounts((prev) => ({
-      ...prev,
-      [mode === 'following' ? 'following' : 'followers']: count,
-    }));
-  }, []);
+    updateFollowCounts(prev => ({ ...prev, [mode]: count }));
+  }, [updateFollowCounts]);
 
   const handleOpenUserFeed = (user: { id: string; username: string | null; displayName: string | null }) => {
     setFollowListMode(null);
@@ -922,11 +903,15 @@ export function ProfilePage({
                 <p className="bw-profile-email">{session.user.email}</p>
                 <div className="bw-follow-inline">
                   <button type="button" className="bw-follow-link" onClick={() => setFollowListMode('following')}>
-                    {followCounts.following} {t('common.following')}
+                    {followCounts.following ?? (followCountsLoading
+                      ? <span className="bw-follow-count-skeleton" role="status" aria-label={t('common.loading')} />
+                      : '—')} {t('common.following')}
                   </button>
                   <span className="bw-follow-separator">·</span>
                   <button type="button" className="bw-follow-link" onClick={() => setFollowListMode('followers')}>
-                    {followCounts.followers} {t('common.followers')}
+                    {followCounts.followers ?? (followCountsLoading
+                      ? <span className="bw-follow-count-skeleton" role="status" aria-label={t('common.loading')} />
+                      : '—')} {t('common.followers')}
                   </button>
                 </div>
               </div>

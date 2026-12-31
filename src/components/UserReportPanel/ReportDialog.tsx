@@ -91,7 +91,7 @@ export function ReportDialog({ open, onClose, titleKey, includeDetails = false, 
         autoHideDuration={notice.showSafetyContact ? null : 5000}
         onClose={(_event, closeReason) => { if (closeReason !== 'clickaway') setNotice(null); }}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        sx={{ '&.MuiSnackbar-root': { bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))', '@media (min-width: 900px)': { bottom: 24 } } }}
+        sx={{ '&.MuiSnackbar-root': { bottom: 'var(--bw-mobile-nav-clearance)', '@media (min-width: 900px)': { bottom: 24 } } }}
       >
         <div className="bw-report-snackbar" role="status" aria-live="polite">
           <div>

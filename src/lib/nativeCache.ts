@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
+import { parseFollowCounts, type FollowCounts } from './followCounts';
 
 export type ImageKind = 'avatar' | 'photo';
 export type NativeProfile = {
@@ -175,6 +176,17 @@ export class NativeCache {
 
   clearProfile() { if (this.enabled) remove(this.key + ':profile'); }
 
+  readFollowCounts(): FollowCounts | null {
+    const saved = this.enabled ? read<{ at: number; value: unknown }>(this.key + ':follow-counts') : null;
+    return saved && Number.isFinite(saved.at) && Date.now() - saved.at <= MAX_SNAPSHOT_AGE
+      ? parseFollowCounts(saved.value) : null;
+  }
+
+  writeFollowCounts(value: FollowCounts) {
+    const counts = parseFollowCounts(value);
+    if (this.enabled && counts) write(this.key + ':follow-counts', { at: Date.now(), value: counts });
+  }
+
   readNotifications<T>(): T | null {
     const saved = this.enabled ? read<{ at: number; value: T }>(this.key + ':notifications') : null;
     return saved?.value && Date.now() - saved.at <= MAX_SNAPSHOT_AGE ? saved.value : null;
@@ -219,6 +231,7 @@ function removeAccountData(id: string) {
   remove(key + ':images');
   remove(key + ':profile');
   remove(key + ':notifications');
+  remove(key + ':follow-counts');
   const years = read<number[]>(key + ':years');
   for (const year of Array.isArray(years) ? years.filter(Number.isInteger) : []) remove(key + ':stats:' + year);
   remove(key + ':years');

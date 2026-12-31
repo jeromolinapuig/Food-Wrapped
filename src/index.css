@@ -3,6 +3,7 @@
 /* Tema claro por defecto */
 :root {
   --bw-mobile-shell-max: 430px;
+  --bw-mobile-nav-clearance: calc(88px + env(safe-area-inset-bottom, 0px));
   --bw-desktop-shell-max: 1120px;
   --bw-desktop-nav-width: 220px;
   --bw-bg: #f3f3f7;
@@ -66,6 +67,13 @@ body {
 
 body.bw-modal-open {
   overflow: hidden;
+}
+
+/* Disable vertical boundary effects without disabling ordinary scrolling. */
+@media (max-width: 899px) {
+  html, body, #root {
+    overscroll-behavior-y: none;
+  }
 }
 
 /* Scrollbar global integrado con los temas de la app */

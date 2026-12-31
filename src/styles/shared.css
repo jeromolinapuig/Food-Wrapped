@@ -699,6 +699,15 @@ button:not(:disabled):is(:active, [data-bw-pressed]) > :is(.bw-avatar-wrap, .bw-
   }
 }
 
+.bw-follow-count-skeleton {
+  display: inline-block;
+  vertical-align: middle;
+  width: 1.7em;
+  height: 0.8em;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bw-text) 12%, transparent);
+}
+
 .bw-skeleton {
   position: relative;
   overflow: hidden;

@@ -784,7 +784,7 @@
 .bw-fab-wrapper {
   position: fixed;
   left: 50%;
-  bottom: 90px;
+  bottom: var(--bw-mobile-nav-clearance);
   z-index: 62;
   display: flex;
   justify-content: flex-end;

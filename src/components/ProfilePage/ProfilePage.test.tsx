@@ -332,6 +332,15 @@ describe('ProfilePage functional flows', () => {
     expect(supabaseMock.auth.signOut).toHaveBeenCalledTimes(1);
   });
 
+  it('reads stored counts on the initial render and always refreshes from Supabase', async () => {
+    sessionStorage.setItem('bw-profile-follow-counts-user-1', JSON.stringify({ followers: 10, following: 4 }));
+    renderProfilePage();
+    expect(screen.getByRole('button', { name: '10 common.followers' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '4 common.following' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '1 common.followers' })).toBeInTheDocument());
+    expect(JSON.parse(sessionStorage.getItem('bw-profile-follow-counts-user-1')!)).toEqual({ followers: 1, following: 0 });
+  });
+
   it('opens following list modal from profile counts', async () => {
     const user = userEvent.setup();
     renderProfilePage();
