@@ -18,6 +18,7 @@ import { FollowListModal } from '../FollowListModal/FollowListModal';
 import type { FollowListMode } from '../FollowListModal/followListData';
 import { ModalBase } from '../common/ModalBase';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { PhotoLocationSettings } from './PhotoLocationSettings';
 import { PushNotificationSettings } from '../PushNotifications/PushNotificationSettings';
 import { cropImageFile } from '../../utils/cropImage';
 import { compressImage } from '../../utils/image';
@@ -1148,6 +1149,7 @@ export function ProfilePage({
                 <p className="bw-helper" style={{ marginTop: 6 }}>{t('profile.preferencesNote')}</p>
               </div>
 
+              <PhotoLocationSettings userId={session.user.id} />
               <PushNotificationSettings userId={session.user.id} />
 
               {profile?.is_admin ? (

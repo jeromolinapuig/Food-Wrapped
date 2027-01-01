@@ -1,7 +1,9 @@
 {
+  "chooseOriginalPhoto": "Select original file",
+  "photoGpsDisabled": "Photo location suggestions are off. Choose a venue manually or enable them in Settings.",
   "photoGpsNotice": "If your photo contains GPS, we use an approximate area to suggest the location and nearby restaurants. You can remove the suggestions.",
   "photoLocationSearching": "Looking for places near your photo…",
-  "photoNoGps": "This photo has no GPS location. Enter it manually if you want.",
+  "photoNoGps": "We couldn’t read a valid GPS location from this photo. Try the original file or enter the location manually.",
   "photoLocationUnavailable": "The nearby catalog could not be loaded. You can enter the location manually.",
   "photoNoNearby": "No nearby restaurant was found in the catalog.",
   "nearbyRestaurants": "Nearby restaurants from your photo",

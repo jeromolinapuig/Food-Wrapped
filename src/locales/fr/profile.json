@@ -1,4 +1,6 @@
 {
+  "photoLocationTitle": "Suggestions de localisation des photos",
+  "photoLocationDescription": "Utilise le GPS des photos sélectionnées pour suggérer des restaurants proches. Ton choix est mémorisé pour ce compte sur cet appareil. Si Android a bloqué l’accès, tu peux l’autoriser dans les paramètres de l’appareil.",
   "title": "Mon profil",
   "settingsTitle": "Paramètres du profil",
   "openSettings": "Ouvrir les paramètres",

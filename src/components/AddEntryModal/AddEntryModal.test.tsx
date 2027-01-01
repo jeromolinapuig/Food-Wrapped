@@ -11,8 +11,18 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AddEntryModal } from './AddEntryModal';
+import { setPhotoLocationPreference } from '../../lib/photoLocationPreference';
+import { formatLocalDateTime } from '../../utils/datetime';
+
+const nativePhotoMock = vi.hoisted(() => ({
+  isAndroidPhotoDevice: vi.fn(() => false),
+  isNativeAndroidPhotoPicker: vi.fn(() => false),
+  pickNativeRestaurantPhoto: vi.fn(),
+}));
+vi.mock('../../lib/nativePhotoLocation', () => nativePhotoMock);
 
 const photoMetadataMock = vi.hoisted(() => vi.fn());
 const photoGpsMock = vi.hoisted(() => vi.fn());
@@ -221,8 +231,8 @@ vi.mock('@mui/material', () => ({
     );
   },
   CssBaseline: () => null,
-  Checkbox: ({ checked, onChange }: { checked: boolean; onChange: (event: unknown, checked: boolean) => void }) =>
-    <input type="checkbox" checked={checked} onChange={event => onChange(event, event.target.checked)} />,
+  Checkbox: ({ checked, disabled, onChange }: { checked: boolean; disabled?: boolean; onChange: (event: unknown, checked: boolean) => void }) =>
+    <input type="checkbox" checked={checked} disabled={disabled} onChange={event => onChange(event, event.target.checked)} />,
   FormControlLabel: ({ control, label }: { control: ReactNode; label: string }) => <label>{control}{label}</label>,
   Autocomplete: ({ options, value, onChange }: { options: Array<{ code: string; label: string }>; value: { code: string } | null; onChange: (event: unknown, option: unknown) => void }) =>
     <select aria-label="addEntry.locationCountry" value={value?.code ?? ''} onChange={event => onChange(event, options.find(x => x.code === event.target.value) ?? null)}>
@@ -474,11 +484,50 @@ beforeEach(() => {
 });
 
 describe('AddEntryModal wizard', () => {
+  it('keeps delivery visible but only enables it for restaurant burgers', async () => {
+    supabaseMock.state.visitEnabled = true;
+    renderModal();
+    const delivery = screen.getByRole('checkbox', { name: 'addEntry.delivery' });
+    expect(delivery).toBeDisabled();
+    selectOrigin('homemade');
+    expect(delivery).toBeDisabled();
+    await userEvent.click(delivery);
+    expect(delivery).not.toBeChecked();
+    expect(screen.queryByText('addEntry.deliveryUnknown')).not.toBeInTheDocument();
+
+    selectOrigin('restaurant');
+    await waitFor(() => expect(delivery).toBeEnabled());
+    await userEvent.click(delivery);
+    expect(delivery).toBeChecked();
+    selectOrigin('homemade');
+    expect(delivery).toBeDisabled();
+    expect(delivery).not.toBeChecked();
+    selectOrigin('restaurant');
+    expect(delivery).toBeEnabled();
+    expect(delivery).not.toBeChecked();
+  });
+
+  it('keeps delivery visible and disabled while editing a homemade burger', async () => {
+    supabaseMock.state.visitEnabled = true;
+    renderModal({ mode: 'edit', entry: restaurantEntry });
+    const delivery = screen.getByRole('checkbox', { name: 'addEntry.delivery' });
+    await waitFor(() => expect(delivery).toBeEnabled());
+    selectOrigin('homemade');
+    expect(delivery).toBeDisabled();
+    expect(delivery).not.toBeChecked();
+    await userEvent.click(delivery);
+    expect(delivery).not.toBeChecked();
+    selectOrigin('restaurant');
+    expect(delivery).toBeEnabled();
+    expect(delivery).not.toBeChecked();
+  });
+
   it('saves delivery and optional country/city through the existing wizard', async () => {
     supabaseMock.state.visitEnabled = true;
     renderModal();
     selectOrigin('restaurant');
     const delivery = await screen.findByRole('checkbox', { name: 'addEntry.delivery' });
+    await waitFor(() => expect(delivery).toBeEnabled());
     expect(delivery).not.toBeChecked();
     fireEvent.click(delivery);
     clickContinue();
@@ -599,6 +648,7 @@ describe('AddEntryModal wizard', () => {
     renderModal();
     selectOrigin('restaurant');
     const toggle = await screen.findByRole('checkbox', { name: 'addEntry.delivery' });
+    await waitFor(() => expect(toggle).toBeEnabled());
     if (delivery) fireEvent.click(toggle);
     clickContinue();
     await screen.findByText('addEntry.steps.2.title');
@@ -669,6 +719,47 @@ describe('AddEntryModal wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
     expect(screen.getByText('addEntry.photoNoGps')).toBeInTheDocument();
     expect(screen.queryByText('addEntry.nearbyRestaurants')).not.toBeInTheDocument();
+  });
+
+  it('offers the unfiltered original-file picker for Android browser restaurant photos', async () => {
+    supabaseMock.state.visitEnabled = true;
+    nativePhotoMock.isAndroidPhotoDevice.mockReturnValue(true);
+    try {
+      renderModal();
+      selectOrigin('restaurant');
+      await waitFor(() => expect(screen.getByRole('checkbox', { name: 'addEntry.delivery' })).toBeEnabled());
+      clickContinue();
+      const originalLabel = (await screen.findByText('addEntry.chooseOriginalPhoto')).closest('label');
+      expect(originalLabel?.querySelector('input')).not.toHaveAttribute('accept');
+      expect(nativePhotoMock.pickNativeRestaurantPhoto).not.toHaveBeenCalled();
+    } finally { nativePhotoMock.isAndroidPhotoDevice.mockReturnValue(false); }
+  });
+
+  it('opens the native picker only for the eligible restaurant gallery action', async () => {
+    supabaseMock.state.visitEnabled = true;
+    nativePhotoMock.isNativeAndroidPhotoPicker.mockReturnValue(true);
+    nativePhotoMock.pickNativeRestaurantPhoto.mockResolvedValue(null);
+    try {
+      renderModal();
+      expect(nativePhotoMock.pickNativeRestaurantPhoto).not.toHaveBeenCalled();
+      selectOrigin('restaurant');
+      await waitFor(() => expect(screen.getByRole('checkbox', { name: 'addEntry.delivery' })).toBeEnabled());
+      clickContinue();
+      fireEvent.click(await screen.findByRole('button', { name: 'addEntry.choosePhoto' }));
+      await waitFor(() => expect(nativePhotoMock.pickNativeRestaurantPhoto).toHaveBeenCalledWith('u1', false));
+    } finally { nativePhotoMock.isNativeAndroidPhotoPicker.mockReturnValue(false); }
+  });
+
+  it('does not read GPS or claim it is missing when the account opted out', async () => {
+    supabaseMock.state.visitEnabled = true;
+    setPhotoLocationPreference('u1', 'disabled');
+    try {
+      await addRestaurantPhoto();
+      expect(photoGpsMock).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
+      expect(screen.queryByText('addEntry.photoNoGps')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('addEntry.locationCity')).toBeInTheDocument();
+    } finally { act(() => setPhotoLocationPreference('u1', 'ask')); }
   });
 
   it('does not read the delivery photo GPS', async () => {
@@ -1020,7 +1111,7 @@ describe('AddEntryModal wizard', () => {
     renderModal({ mode: 'edit', entry: restaurantEntry });
 
     fireEvent.change(document.getElementById('bw-datetime')!, {
-      target: { value: '2027-01-01T12:00' },
+      target: { value: formatLocalDateTime(new Date(Date.now() + 24 * 60 * 60 * 1000)) },
     });
     fireEvent.click(screen.getByRole('button', { name: 'addEntry.save' }));
     expect(

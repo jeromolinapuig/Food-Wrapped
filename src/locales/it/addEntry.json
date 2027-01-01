@@ -1,7 +1,9 @@
 ﻿{
+  "chooseOriginalPhoto": "Seleziona il file originale",
+  "photoGpsDisabled": "I suggerimenti basati sulla posizione delle foto sono disattivati. Scegli un locale manualmente o attivali nelle impostazioni.",
   "photoGpsNotice": "Se la foto contiene dati GPS, utilizziamo un’area approssimativa per suggerire la posizione e ristoranti vicini. Puoi ignorare i suggerimenti.",
   "photoLocationSearching": "Ricerca dei locali vicini al luogo della foto…",
-  "photoNoGps": "Questa foto non contiene una posizione GPS valida. Puoi inserirla manualmente.",
+  "photoNoGps": "Non è stato possibile leggere una posizione GPS valida da questa foto. Prova con il file originale o inserisci la posizione manualmente.",
   "photoLocationUnavailable": "Impossibile caricare il catalogo nelle vicinanze. Puoi inserire la posizione manualmente.",
   "photoNoNearby": "Nessun ristorante vicino trovato nel catalogo.",
   "nearbyRestaurants": "Ristoranti vicini in base alla foto",
