@@ -1,5 +1,5 @@
 import { LoadingSpinner } from '../common/LoadingSpinner';
-import { startTransition, useEffect, useRef, useState, type ReactNode } from 'react';
+import { startTransition, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Close } from '@mui/icons-material';
 import { submitEntryReport } from '../../lib/entryReports';
 import type { ReportReason } from '../../lib/reportReasons';
@@ -9,6 +9,9 @@ import { CommentConfirmDialog } from '../Comments/CommentConfirmDialog';
 import { useEntryComments } from '../Comments/useEntryComments';
 import type { CommentMode } from '../Comments/types';
 import { FeedEntryCard } from './FeedEntryCard';
+import { RegisterAlsoContext } from '../../context/RegisterAlsoContext';
+import { RegisterAlsoFlow } from './RegisterAlsoFlow';
+import Snackbar from '@mui/material/Snackbar';
 import { FeedHeader } from './FeedHeader';
 import { TriedBurgerModal } from './TriedBurgerModal';
 import { useBurgerWishlist } from './useBurgerWishlist';
@@ -98,6 +101,19 @@ export function FeedTabs({
 }: Readonly<FeedTabsProps>) {
   const PHOTO_PREVIEW_HISTORY_KEY = 'bwPhotoPreviewOpen';
   const { t } = useTranslation();
+  const registration = useContext(RegisterAlsoContext);
+  const canRegister = Boolean(registration && currentUserId === registration.session.user.id && !isReadOnly && !adminMode);
+  const [registerSource, setRegisterSource] = useState<{ entryId: string; viewerId: string } | null>(null);
+  const [registered, setRegistered] = useState(false);
+  const [registrationRevision, setRegistrationRevision] = useState(0);
+  const registrationScope = canRegister ? currentUserId : null;
+  const [previousRegistrationScope, setPreviousRegistrationScope] = useState(registrationScope);
+  if (previousRegistrationScope !== registrationScope) {
+    setPreviousRegistrationScope(registrationScope);
+    setRegisterSource(null);
+    setRegistered(false);
+    setRegistrationRevision(0);
+  }
   const {
     activeTab,
     setActiveTab,
@@ -130,7 +146,7 @@ export function FeedTabs({
     onCountChange,
     headerOnly,
     hideHeader,
-    refreshKey,
+    refreshKey: refreshKey + registrationRevision,
     monthFilter,
     onMonthFilterChange,
     priceFilter,
@@ -397,6 +413,7 @@ export function FeedTabs({
                 }}
                 onOpenProfile={onOpenProfile}
                 onOpenEntry={onOpenEntry}
+                onRegisterAlso={canRegister && currentUserId ? (entryId) => setRegisterSource({ entryId, viewerId: currentUserId }) : undefined}
                 onEditEntry={onEditEntry}
                 onDeleteEntry={onDeleteEntry}
                 onReportEntry={handleReportEntry}
@@ -421,6 +438,22 @@ export function FeedTabs({
       </div>
         );
       })()}
+
+      {canRegister && registration && registerSource?.viewerId === registration.session.user.id && (
+        <RegisterAlsoFlow
+          key={`${registerSource.viewerId}:${registerSource.entryId}`}
+          entryId={registerSource.entryId}
+          session={registration.session}
+          theme={registration.theme}
+          onClose={() => setRegisterSource(null)}
+          onSaved={() => {
+            setRegistrationRevision(value => value + 1);
+            setRegistered(true);
+          }}
+        />
+      )}
+      {registered && canRegister && <Snackbar open autoHideDuration={3500}
+        message={t('feed.registerAlsoSuccess')} onClose={() => setRegistered(false)} />}
 
       {photoPreviewUrl && (
         <div className="bw-photo-viewer-backdrop" onClick={handleClosePhotoPreview}>

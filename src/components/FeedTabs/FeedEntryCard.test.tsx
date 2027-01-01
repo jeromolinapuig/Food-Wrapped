@@ -17,6 +17,7 @@ vi.mock('@mui/icons-material', () => ({
   Bookmark: () => null,
   ChatBubbleOutline: () => null,
   CheckCircleOutline: () => null,
+  ContentCopy: () => null,
   ChevronRight: () => null,
   Delete: () => null,
   DeleteOutline: () => null,
@@ -108,6 +109,39 @@ describe('FeedEntryCard', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    { viewerId: 'u2', allowed: true },
+    { viewerId: 'u1', allowed: false },
+    { viewerId: null, allowed: false },
+    { viewerId: 'u2', isReadOnly: true, allowed: false },
+    { viewerId: 'u2', adminMode: true, allowed: false },
+    { viewerId: 'u2', homemade: true, allowed: false },
+    { viewerId: 'u2', nonBurger: true, allowed: false },
+  ])('registers another accessible restaurant post only: %j', ({ viewerId, allowed, isReadOnly, adminMode, homemade, nonBurger }) => {
+    const onRegisterAlso = vi.fn();
+    render(<FeedEntryCard
+      entry={{ ...baseEntry, ...(homemade && { burgerOrigin: 'homemade' as const }), ...(nonBurger && { isBurger: false }) }}
+      viewerId={viewerId} isUserFeed={false} isReadOnly={Boolean(isReadOnly)} adminMode={adminMode}
+      showOwnerActions={false} reactions={{ likeCount: 0, liked: false, saved: false }}
+      isLikePending={false} isSavePending={false} onToggleLike={() => {}} onToggleSave={() => {}}
+      onRegisterAlso={onRegisterAlso} onPreviewPhoto={() => {}} commentMode="preview" comments={[]}
+      commentCount={0} commentLoading={false} commentError={null} commentDraft=""
+      commentSubmitting={false} maxCommentLength={250} onCommentDraftChange={() => {}}
+      onSubmitComment={() => {}} onRequestDeleteComment={() => {}}
+    />);
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    const item = screen.queryByRole('button', { name: 'feed.registerAlso' });
+    if (allowed) {
+      expect(item).toBeVisible();
+      fireEvent.click(item!);
+      expect(onRegisterAlso).toHaveBeenCalledExactlyOnceWith('e1');
+      expect(screen.queryByRole('button', { name: 'feed.registerAlso' })).not.toBeInTheDocument();
+    } else {
+      expect(item).not.toBeInTheDocument();
+      expect(onRegisterAlso).not.toHaveBeenCalled();
+    }
+  });
 
   it('shows report errors and allows retry until submitted', async () => {
     const report = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('success');

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.19.3
+
+- Added “Log it too” to other users’ restaurant burger posts. Open the creation wizard with the original restaurant, burger, price and currency, date and time, and available visit details prefilled and editable. Add your own photo, rating and notes; review and publish a separate entry under your account. Existing drafts and post-access checks are respected.
+
 ## 1.19.2
 
 - Replace the restaurant search field with an animated photo-based selector whenever nearby venues are available. Show three results initially, expand the remaining venues without nested scrolling, transform a confirmed venue into a compact summary, and restore or change the selection with smooth transitions. Keep manual search, optional location, validation and the map accessible in create and edit flows; respect reduced motion.

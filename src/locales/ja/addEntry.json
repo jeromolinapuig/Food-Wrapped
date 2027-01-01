@@ -1,4 +1,5 @@
 {
+  "registerAlsoPhotoHint": "必要に応じて自分の写真を追加し、コピーされた日時を確認してください。",
   "photoNearbyTitle": "近くのレストラン",
   "photoNearbySource": "写真の位置情報から",
   "photoNearbyMore": "あと{{count}}件表示",

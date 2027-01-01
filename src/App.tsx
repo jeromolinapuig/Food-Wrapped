@@ -7,6 +7,8 @@ import './components/UserReportPanel/UserReportPanel.css';
 import { Capacitor } from '@capacitor/core';
 import { activateNativeCache, getActiveNativeCache } from './lib/nativeCache';
 import { NativeCacheContext } from './context/NativeCacheContext';
+import { RegisterAlsoContext } from './context/RegisterAlsoContext';
+import { isModerationRoute } from './lib/socialView';
 import { supabase } from './lib/supabaseClient';
 import { AuthScreen } from './components/AuthScreen/AuthScreen';
 import { BottomNav } from './components/BottomNav/BottomNav';
@@ -534,6 +536,7 @@ function App() {
       key={Capacitor.isNativePlatform() ? session?.user.id ?? "guest" : "web"}
       value={adminModeEnabled || location.pathname.startsWith("/admin") ? null : getActiveNativeCache(session?.user.id)}
     >
+      <RegisterAlsoContext.Provider value={session && !isModerationRoute(location.pathname, location.state) ? { session, theme } : null}>
       <Suspense fallback={<StartupLogo />}>
       <Routes key={socialRevision}>
         <Route
@@ -851,6 +854,7 @@ function App() {
           !location.pathname.startsWith('/admin')
         )}
       />
+      </RegisterAlsoContext.Provider>
     </NativeCacheContext.Provider>
   );
 }

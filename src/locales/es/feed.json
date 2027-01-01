@@ -1,4 +1,9 @@
 {
+  "registerAlso": "Registrar también",
+  "registerAlsoError": "No se han podido cargar los datos del post. Inténtalo de nuevo.",
+  "registerAlsoUnavailable": "Esta publicación ya no está disponible para registrarla.",
+  "registerAlsoRetry": "Reintentar",
+  "registerAlsoSuccess": "Hamburguesa registrada. Ya está en tu historial.",
   "homemade": "Casera",
   "restaurant": "Restaurante",
   "viewProfile": "Ver el perfil de {{name}}",

@@ -72,6 +72,7 @@ import { getPhotoLocation, getPhotoTakenDateTime } from '../../utils/photoMetada
 import { EMPTY_VISIT, canonicalCatalogRestaurantName, findCatalogPlaces, findNearbyPhotoPlaces, inferPhotoLocality, nearbyPhotoSuggestions, loadEntryVisit, visitPayload, visitFromPlace, type CatalogPlace, type PhotoLocation, type RestaurantVisit } from '../../utils/restaurantVisit';
 import { DeliveryCheckbox, RestaurantLocationFields } from './RestaurantLocationFields';
 import { PhotoRestaurantSelector } from './PhotoRestaurantSelector';
+import type { RegistrationSeed } from './registrationSeed';
 import { lockBodyScroll } from '../../utils/scrollLock';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { ExtraPhotoImage, LocalExtraPhotoImage } from '../common/ExtraPhotoImage';
@@ -134,6 +135,7 @@ type AddEntryModalProps = {
   session: Session;
   theme: 'light' | 'dark';
   mode: 'create' | 'edit';
+  initialRegistration?: RegistrationSeed;
   initialRestaurant?: RestaurantOption | null;
   initialBurger?: BurgerOption | null;
   entry?: {
@@ -265,6 +267,7 @@ export function AddEntryModal({
   mode,
   initialRestaurant,
   initialBurger,
+  initialRegistration,
   entry,
 }: Readonly<AddEntryModalProps>) {
   const { t, i18n } = useTranslation();
@@ -292,6 +295,9 @@ export function AddEntryModal({
   );
   const [datetimeInput, setDatetimeInput] = useState('');
   const [datetimeManuallyEdited, setDatetimeManuallyEdited] = useState(false);
+  const [registeringAlso, setRegisteringAlso] = useState(Boolean(initialRegistration));
+  const [draftCheck, setDraftCheck] = useState<'loading' | 'error' | 'ready'>(initialRegistration ? 'loading' : 'ready');
+  const [draftCheckAttempt, setDraftCheckAttempt] = useState(0);
   const [restaurantInput, setRestaurantInput] = useState('');
   const [restaurantSuggestions, setRestaurantSuggestions] = useState<
     RestaurantOption[]
@@ -458,7 +464,7 @@ export function AddEntryModal({
     JSON.stringify(visit) !== initialVisit.current ||
     makeSnapshot() !== initialSnapshotRef.current ||
     (mode === 'create' && hasAdvanced);
-  const isBusy = formLoading || Boolean(photoSelectingPlaceId) || nativePhotoPicking || photoCompressing || draftSaving || Boolean(photoCropSrc || extraCropBatch);
+  const isBusy = draftCheck !== 'ready' || (registeringAlso && Boolean(draftToResume)) || formLoading || Boolean(photoSelectingPlaceId) || nativePhotoPicking || photoCompressing || draftSaving || Boolean(photoCropSrc || extraCropBatch);
   const showCropDialog = photoCompressing || Boolean(photoCropSrc);
   const isCropImageLoading = showCropDialog && (!photoCropSrc || !photoNaturalSize);
   const photoCropArea = photoCrop && photoNaturalSize
@@ -506,7 +512,8 @@ export function AddEntryModal({
 
     const nowString = formatLocalDateTime(new Date());
     setMaxDateTime(nowString);
-    setCurrentStep(1);
+    setCurrentStep(mode === 'create' && initialRegistration ? 2 : 1);
+    setRegisteringAlso(mode === 'create' && Boolean(initialRegistration));
     setHasAdvanced(false);
     setIsClosing(false);
     setExitConfirmOpen(false);
@@ -602,34 +609,39 @@ export function AddEntryModal({
       return;
     }
 
-    const source: BurgerSource | null =
-      initialRestaurant || initialBurger ? 'restaurant' : null;
-    const restaurant = initialRestaurant?.name ?? '';
-    const burger = initialBurger?.name ?? '';
-    setDatetimeInput(nowString);
+    const restaurantOption = initialRegistration?.restaurant ?? initialRestaurant ?? null;
+    const burgerOption = initialRegistration?.burger ?? initialBurger ?? null;
+    const source: BurgerSource | null = restaurantOption || burgerOption ? 'restaurant' : null;
+    const restaurant = restaurantOption?.name ?? '';
+    const burger = burgerOption?.name ?? '';
+    const datetime = initialRegistration ? formatLocalDateTime(new Date(initialRegistration.datetime)) : nowString;
+    const price = initialRegistration?.price != null ? String(initialRegistration.price) : '';
+    const currency = initialRegistration?.currency ?? defaultCurrency;
+    setDatetimeInput(datetime);
+    setDatetimeManuallyEdited(Boolean(initialRegistration));
     setRestaurantInput(restaurant);
-    setSelectedRestaurant(initialRestaurant ?? null);
-    setBurgerType(initialBurger?.meat_type ?? 'beef');
+    setSelectedRestaurant(restaurantOption);
+    setBurgerType(burgerOption?.meat_type ?? 'beef');
     setBurgerSource(source);
     setBurgerInput(burger);
-    setSelectedBurger(initialBurger ?? null);
+    setSelectedBurger(burgerOption);
     setIngredientsInput('');
-    setPriceInput('');
+    setPriceInput(price);
     setRatingInput('');
-    setPriceCurrency(defaultCurrency);
+    setPriceCurrency(currency);
     setAdditionalNotes('');
     setPhotoFile(null);
     setPhotoPreview(null);
     initialSnapshotRef.current = JSON.stringify({
-      datetime: nowString,
+      datetime,
       restaurant,
-      restaurantId: initialRestaurant?.id ?? null,
+      restaurantId: restaurantOption?.id ?? null,
       source,
       burger,
-      burgerId: initialBurger?.id ?? null,
+      burgerId: burgerOption?.id ?? null,
       ingredients: '',
-      price: '',
-      currency: defaultCurrency,
+      price,
+      currency,
       rating: '',
       notes: '',
       extraPhotoPaths: [],
@@ -641,6 +653,7 @@ export function AddEntryModal({
     entry,
     initialBurger,
     initialRestaurant,
+    initialRegistration,
     mode,
     open,
   ]);
@@ -664,9 +677,15 @@ export function AddEntryModal({
     autoPhotoVisit.current = null;
     pendingPhotoLocation.current = null;
     pendingPhotoGpsRead.current = false;
-    const startingVisit = { ...EMPTY_VISIT, is_delivery: mode === 'create' && (initialRestaurant || initialBurger) ? false : null };
+    const startingVisit = mode === 'create' && initialRegistration
+      ? { ...initialRegistration.visit }
+      : { ...EMPTY_VISIT, is_delivery: mode === 'create' && (initialRestaurant || initialBurger) ? false : null };
     setVisit(startingVisit);
     initialVisit.current = JSON.stringify(startingVisit);
+    if (mode === 'create' && initialRegistration) {
+      setVisitReady(true);
+      return;
+    }
     void loadEntryVisit(mode === 'edit' ? entry?.id : undefined).then(value => {
       if (!active) return;
       if (mode === 'edit') {
@@ -676,7 +695,7 @@ export function AddEntryModal({
       setVisitReady(true);
     }).catch(() => { /* Preserve existing form until the migration is deployed. */ });
     return () => { active = false; };
-  }, [open, mode, entry?.id, initialRestaurant, initialBurger]);
+  }, [open, mode, entry?.id, initialRestaurant, initialBurger, initialRegistration]);
 
   useEffect(() => {
     if (!open || !visitReady || burgerSource !== 'restaurant' || visit.is_delivery !== false || !photoLocation || photoLocationDismissed || photoLocationPreference === 'disabled') {
@@ -720,23 +739,28 @@ export function AddEntryModal({
   useEffect(() => {
     if (!open || mode !== 'create') return;
     let active = true;
-
+    if (initialRegistration) setDraftCheck('loading');
     void loadEntryDraft(session.user.id)
       .then((draft) => {
-        if (!active || !draft) return;
+        if (!active) return;
+        if (initialRegistration) setDraftCheck('ready');
+        if (!draft) return;
         draftPhotoUrlRef.current = draft.photo_url;
         draftPhotoPathRef.current = draft.photo_path;
         setDraftToResume(draft);
       })
       .catch((error) => {
         console.error('Error loading entry draft', error);
-        if (active) setFormError(t('addEntry.draft.errors.load'));
+        if (active) {
+          if (initialRegistration) setDraftCheck('error');
+          else setFormError(t('addEntry.draft.errors.load'));
+        }
       });
 
     return () => {
       active = false;
     };
-  }, [mode, open, session.user.id, t]);
+  }, [mode, open, session.user.id, t, initialRegistration, draftCheckAttempt]);
 
   useEffect(
     () => () => {
@@ -777,6 +801,7 @@ export function AddEntryModal({
           }
         : null;
 
+    setRegisteringAlso(false);
     setCurrentStep(nextStep);
     setHasAdvanced(true);
     setDatetimeInput(draft.datetime_input);
@@ -1082,13 +1107,14 @@ export function AddEntryModal({
   ]);
 
   const requestClose = useCallback(() => {
+    if (draftCheck !== 'ready') { forceClose(); return; }
     if (isBusy) return;
     if (hasProgress) {
       setExitConfirmOpen(true);
       return;
     }
     forceClose();
-  }, [forceClose, hasProgress, isBusy]);
+  }, [draftCheck, forceClose, hasProgress, isBusy]);
 
   const resetCropState = useCallback(() => {
     setPhotoCropSrc(null);
@@ -1390,7 +1416,7 @@ export function AddEntryModal({
       resetCropState();
       setPhotoFile(null);
       setPhotoPreview(null);
-      if (!datetimeManuallyEdited) {
+      if (!registeringAlso && !datetimeManuallyEdited) {
         const now = formatLocalDateTime(new Date());
         setDatetimeInput(now);
         setMaxDateTime(now);
@@ -1543,7 +1569,7 @@ export function AddEntryModal({
       setPhotoPreview(URL.createObjectURL(compressed));
       if (
         pendingPhotoDateTime &&
-        (mode === 'create' || !datetimeManuallyEdited)
+        !registeringAlso && (mode === 'create' || !datetimeManuallyEdited)
       ) {
         setDatetimeInput(pendingPhotoDateTime);
       }
@@ -1899,7 +1925,9 @@ export function AddEntryModal({
       const payload = {
         restaurant_id: restaurantId,
         burger_id: burgerId,
-        datetime: new Date(datetimeInput).toISOString(),
+        datetime: registeringAlso && initialRegistration && datetimeInput === formatLocalDateTime(new Date(initialRegistration.datetime))
+          ? new Date(initialRegistration.datetime).toISOString()
+          : new Date(datetimeInput).toISOString(),
         is_burger: true,
         burger_origin: burgerSource,
         ...(visitReady && visitPayload(burgerSource, visit)),
@@ -2141,7 +2169,9 @@ export function AddEntryModal({
             : 'addEntry.restaurantIdentityTitle',
         )
       : t(`addEntry.steps.${currentStep}.title`);
-  const stepSupport = t(`addEntry.steps.${currentStep}.support`);
+  const stepSupport = registeringAlso && currentStep === 2
+    ? t('addEntry.registerAlsoPhotoHint')
+    : t(`addEntry.steps.${currentStep}.support`);
   const isCropSelectionReady = Boolean(
     photoCropArea &&
       photoCropArea.width > 0 &&
@@ -3142,7 +3172,7 @@ export function AddEntryModal({
                 type="button"
                 className="bw-icon-button bw-wizard-close"
                 onClick={requestClose}
-                disabled={isBusy}
+                disabled={isBusy && draftCheck === 'ready'}
                 aria-label={t('common.close')}
               >
                 <CloseRounded aria-hidden="true" />
@@ -3313,7 +3343,15 @@ export function AddEntryModal({
               noValidate
             >
               <div className="bw-modal-fields bw-wizard-fields">
-                {renderStep()}
+                {draftCheck === 'loading' ? <LoadingSpinner label={t('common.loading')} /> :
+                  draftCheck === 'error' ? (
+                    <>
+                      <p role="alert" className="bw-field-error">{t('addEntry.draft.errors.load')}</p>
+                      <Button type="button" onClick={() => setDraftCheckAttempt(value => value + 1)}>
+                        {t('feed.registerAlsoRetry')}
+                      </Button>
+                    </>
+                  ) : renderStep()}
                 {formError ? (
                   <p className="bw-field-error" role="alert">
                     {formError}
@@ -3374,6 +3412,11 @@ export function AddEntryModal({
         message={t('addEntry.draft.resumeMessage')}
         actions={
           <>
+            {registeringAlso && (
+              <button className="bw-btn bw-btn-ghost" type="button" onClick={forceClose} disabled={draftSaving}>
+                {t('common.cancel')}
+              </button>
+            )}
             <button
               className="bw-btn bw-btn-ghost"
               type="button"

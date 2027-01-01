@@ -1,4 +1,5 @@
 ﻿{
+  "registerAlsoPhotoHint": "เพิ่มรูปของคุณเองได้ตามต้องการ และตรวจสอบวันที่และเวลาที่คัดลอกมา",
   "photoNearbyTitle": "ร้านอาหารใกล้เคียง",
   "photoNearbySource": "จากรูปของคุณ",
   "photoNearbyMore": "ดูเพิ่มอีก {{count}} แห่ง",

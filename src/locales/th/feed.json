@@ -1,4 +1,9 @@
 {
+  "registerAlso": "บันทึกด้วย",
+  "registerAlsoError": "โหลดข้อมูลโพสต์ไม่สำเร็จ โปรดลองอีกครั้ง",
+  "registerAlsoUnavailable": "ไม่สามารถบันทึกจากโพสต์นี้ได้แล้ว",
+  "registerAlsoRetry": "ลองอีกครั้ง",
+  "registerAlsoSuccess": "บันทึกเบอร์เกอร์แล้ว ดูได้ในประวัติของคุณ",
   "homemade": "ทำที่บ้าน",
   "restaurant": "ร้านอาหาร",
   "viewProfile": "ดูโปรไฟล์ของ {{name}}",
