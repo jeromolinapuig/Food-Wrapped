@@ -313,6 +313,8 @@ vi.mock('@mui/icons-material', () => {
   return {
     ArrowBackRounded: Icon,
     CameraAltRounded: Icon,
+    CheckRounded: Icon,
+    ChevronRightRounded: Icon,
     CloseRounded: Icon,
     HomeRounded: Icon,
     MapRounded: Icon,
@@ -670,14 +672,19 @@ describe('AddEntryModal wizard', () => {
     supabaseMock.state.catalogRows = [{ id: 'murcia-venue', name: 'Murcia Test Burger', city: 'Murcia', country_code: 'ES', address: 'Example street', latitude: 37.99, longitude: -1.13, category: 'restaurant' }];
     await addRestaurantPhoto();
     const suggestion = await screen.findByRole('button', { name: 'Murcia Test Burger · Example street · Murcia' });
-    expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('');
+    expect(screen.queryByLabelText('addEntry.restaurantLabel')).not.toBeInTheDocument();
     await screen.findByText(/Murcia · (ES|Spain).*addEntry.locationEstimated/);
     expect(screen.queryByLabelText('addEntry.locationCity')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
     expect(screen.getByLabelText('addEntry.locationCity')).toHaveValue('Murcia');
     expect(screen.getByLabelText('addEntry.locationCountry')).toHaveValue('ES');
     fireEvent.click(suggestion);
-    await waitFor(() => expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('Murcia Test Burger'));
+    const selected = await screen.findByRole('region', { name: 'addEntry.photoRestaurantSelected' });
+    expect(selected).toHaveTextContent('Murcia Test Burger');
+    expect(selected).toHaveTextContent('Example street');
+    expect(screen.queryByLabelText('addEntry.restaurantLabel')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.photoRestaurantChange' }));
+    expect(await screen.findByRole('button', { name: 'Murcia Test Burger · Example street · Murcia' })).toBeInTheDocument();
   });
 
   it('shows burger and fast-food places first in photo suggestions, with other restaurants still selectable', async () => {
@@ -691,13 +698,13 @@ describe('AddEntryModal wizard', () => {
     ];
     await addRestaurantPhoto();
     const list = await screen.findByRole('list', { name: 'addEntry.nearbyRestaurants' });
-    expect(Array.from(list.querySelectorAll('button')).map(button => button.textContent)).toEqual([
+    expect(Array.from(list.querySelectorAll('button')).map(button => button.getAttribute('aria-label'))).toEqual([
       'Burger Restaurant · Example street · Murcia',
       'Fast Food · Example street · Murcia',
       'General Restaurant · Example street · Murcia',
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'General Restaurant · Example street · Murcia' }));
-    await waitFor(() => expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('General Restaurant'));
+    expect(await screen.findByRole('region', { name: 'addEntry.photoRestaurantSelected' })).toHaveTextContent('General Restaurant');
   });
 
   it('can dismiss the photo estimate and keep the location empty', async () => {
@@ -707,9 +714,50 @@ describe('AddEntryModal wizard', () => {
     await addRestaurantPhoto();
     await screen.findByText(/Murcia · (ES|Spain).*addEntry.locationEstimated/);
     fireEvent.click(screen.getByRole('button', { name: 'addEntry.dismissPhotoLocation' }));
-    expect(screen.queryByText('addEntry.nearbyRestaurants')).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'addEntry.nearbyRestaurants' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('');
     fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
     expect(screen.getByLabelText('addEntry.locationCity')).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.photoNearbyRestore' }));
+    expect(await screen.findByRole('button', { name: 'Murcia Test Burger · Example street · Murcia' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('addEntry.restaurantLabel')).not.toBeInTheDocument();
+  });
+
+  it('shows three photo venues, expands the remaining ones, and keeps the map available', async () => {
+    supabaseMock.state.visitEnabled = true;
+    photoGpsMock.mockResolvedValue({ latitude: 37.99, longitude: -1.13 });
+    supabaseMock.state.catalogRows = Array.from({ length: 6 }, (_, index) => ({
+      id: 'venue-' + index, name: 'Burger ' + index, city: 'Murcia', country_code: 'ES',
+      address: 'Example street ' + index, latitude: 37.99 + index * 0.0001, longitude: -1.13, category: 'burger_restaurant',
+    }));
+    await addRestaurantPhoto();
+    const list = await screen.findByRole('list', { name: 'addEntry.nearbyRestaurants' });
+    expect(list.querySelectorAll('button')).toHaveLength(3);
+    const more = screen.getByRole('button', { name: 'addEntry.photoNearbyMore' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(more);
+    expect(list.querySelectorAll('button')).toHaveLength(6);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.photoNearbyLess' }));
+    expect(list.querySelectorAll('button')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.mapOpen' }));
+    expect(await screen.findByTestId('restaurant-map')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm branch' }));
+    expect(await screen.findByRole('region', { name: 'addEntry.photoRestaurantSelected' })).toHaveTextContent('Hundred Burgers');
+    expect(screen.queryByLabelText('addEntry.restaurantLabel')).not.toBeInTheDocument();
+  });
+
+  it('shows required-field feedback in the photo selector when continuing without a restaurant', async () => {
+    supabaseMock.state.visitEnabled = true;
+    photoGpsMock.mockResolvedValue({ latitude: 37.99, longitude: -1.13 });
+    supabaseMock.state.catalogRows = [{ id: 'murcia-venue', name: 'Murcia Test Burger', city: 'Murcia', country_code: 'ES', address: 'Example street', latitude: 37.99, longitude: -1.13, category: 'restaurant' }];
+    await addRestaurantPhoto();
+    await screen.findByRole('list', { name: 'addEntry.nearbyRestaurants' });
+    clickContinue();
+    expect(await screen.findByText('addEntry.errors.restaurantRequired')).toBeInTheDocument();
+    expect(screen.queryByLabelText('addEntry.restaurantLabel')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.dismissPhotoLocation' }));
+    expect(screen.getByLabelText(/^addEntry\.restaurantLabel/)).toBeInTheDocument();
   });
 
   it('explains that a photo without valid GPS has no automatic location', async () => {

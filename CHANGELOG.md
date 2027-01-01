@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.19.2
+
+- Replace the restaurant search field with an animated photo-based selector whenever nearby venues are available. Show three results initially, expand the remaining venues without nested scrolling, transform a confirmed venue into a compact summary, and restore or change the selection with smooth transitions. Keep manual search, optional location, validation and the map accessible in create and edit flows; respect reduced motion.
+
 ## 1.19.1
 
 - Request optional photo metadata access on Android only when selecting an on-site restaurant photo, remember the choice per account on the device, and provide an original-file selector on Android web and app. Users can change photo location suggestions in Settings; denied access leaves manual venue selection available.

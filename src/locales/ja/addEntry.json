@@ -1,4 +1,11 @@
 {
+  "photoNearbyTitle": "近くのレストラン",
+  "photoNearbySource": "写真の位置情報から",
+  "photoNearbyMore": "あと{{count}}件表示",
+  "photoNearbyLess": "表示を減らす",
+  "photoNearbyRestore": "写真からの提案を表示",
+  "photoRestaurantSelected": "レストランを選択済み",
+  "photoRestaurantChange": "変更",
   "chooseOriginalPhoto": "元のファイルを選択",
   "photoGpsDisabled": "写真の位置情報による提案は無効です。店舗を手動で選択するか、設定で有効にできます。",
   "photoGpsNotice": "写真にGPS情報がある場合、おおまかな範囲を使って場所と周辺の店舗を提案します。提案は取り消せます。",
