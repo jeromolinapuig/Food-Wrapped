@@ -2,6 +2,7 @@ import { LoadingSpinner } from '../common/LoadingSpinner';
 import {
   type ChangeEvent,
   type FormEvent,
+  type MouseEvent,
   type SyntheticEvent,
   lazy,
   Suspense,
@@ -64,7 +65,9 @@ import {
 } from '../../utils/entryDraft';
 import { compressImage } from '../../utils/image';
 import { MAX_EXTRA_PHOTOS, type ExtraPhoto, removeExtraPhotos, uploadExtraPhotos } from '../../utils/entryExtraPhotos';
-import { preparePhotoForCrop } from '../../utils/photoFile';
+import { isHeicPhoto, preparePhotoForCrop } from '../../utils/photoFile';
+import { getPhotoLocationPreference, usePhotoLocationPreference } from '../../lib/photoLocationPreference';
+import { isAndroidPhotoDevice, isNativeAndroidPhotoPicker, pickNativeRestaurantPhoto } from '../../lib/nativePhotoLocation';
 import { getPhotoLocation, getPhotoTakenDateTime } from '../../utils/photoMetadata';
 import { EMPTY_VISIT, canonicalCatalogRestaurantName, findCatalogPlaces, findNearbyPhotoPlaces, inferPhotoLocality, nearbyPhotoSuggestions, loadEntryVisit, visitPayload, visitFromPlace, type CatalogPlace, type PhotoLocation, type RestaurantVisit } from '../../utils/restaurantVisit';
 import { DeliveryCheckbox, RestaurantLocationFields } from './RestaurantLocationFields';
@@ -312,6 +315,10 @@ export function AddEntryModal({
   const [selectedPlaceDetails, setSelectedPlaceDetails] = useState<CatalogPlace | null>(null);
   const [photoLocation, setPhotoLocation] = useState<PhotoLocation | null>(null);
   const pendingPhotoLocation = useRef<PhotoLocation | null>(null);
+  const pendingPhotoGpsRead = useRef(false);
+  const photoLocationPreference = usePhotoLocationPreference(session.user.id);
+  const photoGpsEligible = visitReady && burgerSource === 'restaurant' && visit.is_delivery === false;
+  const [nativePhotoPicking, setNativePhotoPicking] = useState(false);
   const [photoLookup, setPhotoLookup] = useState<{ status: 'loading' | 'done' | 'error'; places: CatalogPlace[] } | null>(null);
   const [photoLocationDismissed, setPhotoLocationDismissed] = useState(false);
   const photoLocationTouched = useRef(false);
@@ -447,7 +454,7 @@ export function AddEntryModal({
     JSON.stringify(visit) !== initialVisit.current ||
     makeSnapshot() !== initialSnapshotRef.current ||
     (mode === 'create' && hasAdvanced);
-  const isBusy = formLoading || photoCompressing || draftSaving || Boolean(photoCropSrc || extraCropBatch);
+  const isBusy = formLoading || nativePhotoPicking || photoCompressing || draftSaving || Boolean(photoCropSrc || extraCropBatch);
   const showCropDialog = photoCompressing || Boolean(photoCropSrc);
   const isCropImageLoading = showCropDialog && (!photoCropSrc || !photoNaturalSize);
   const photoCropArea = photoCrop && photoNaturalSize
@@ -649,6 +656,7 @@ export function AddEntryModal({
     photoLocationTouched.current = false;
     autoPhotoVisit.current = null;
     pendingPhotoLocation.current = null;
+    pendingPhotoGpsRead.current = false;
     const startingVisit = { ...EMPTY_VISIT, is_delivery: mode === 'create' && (initialRestaurant || initialBurger) ? false : null };
     setVisit(startingVisit);
     initialVisit.current = JSON.stringify(startingVisit);
@@ -664,7 +672,7 @@ export function AddEntryModal({
   }, [open, mode, entry?.id, initialRestaurant, initialBurger]);
 
   useEffect(() => {
-    if (!open || !visitReady || burgerSource !== 'restaurant' || visit.is_delivery !== false || !photoLocation || photoLocationDismissed) {
+    if (!open || !visitReady || burgerSource !== 'restaurant' || visit.is_delivery !== false || !photoLocation || photoLocationDismissed || photoLocationPreference === 'disabled') {
       setPhotoLookup(null);
       return;
     }
@@ -682,7 +690,7 @@ export function AddEntryModal({
       });
     }).catch(() => { if (active) setPhotoLookup({ status: 'error', places: [] }); });
     return () => { active = false; };
-  }, [open, visitReady, burgerSource, visit.is_delivery, photoLocation, photoLocationDismissed]);
+  }, [open, visitReady, burgerSource, visit.is_delivery, photoLocation, photoLocationDismissed, photoLocationPreference]);
 
   useEffect(() => {
     if (!open || !visitReady || burgerSource !== 'restaurant' || restaurantInput.trim().length < 2) {
@@ -1366,6 +1374,7 @@ export function AddEntryModal({
       photoLocationTouched.current = false;
       setPhotoLocation(null);
       pendingPhotoLocation.current = null;
+      pendingPhotoGpsRead.current = false;
       if (isObjectUrl(photoPreview)) URL.revokeObjectURL(photoPreview!);
       resetCropState();
       setPhotoFile(null);
@@ -1382,11 +1391,16 @@ export function AddEntryModal({
     setFormError(null);
     setPhotoCompressing(true);
     try {
+      if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(file.name) && !(await isHeicPhoto(file))) {
+        throw new Error('Not an image');
+      }
+      const readGps = burgerSource === 'restaurant' && visit.is_delivery === false && getPhotoLocationPreference(session.user.id) !== 'disabled';
       const [photoDateTime, preparedFile, location] = await Promise.all([
         getPhotoTakenDateTime(file),
         preparePhotoForCrop(file),
-        burgerSource === 'restaurant' && visit.is_delivery === false ? getPhotoLocation(file) : Promise.resolve(null),
+        readGps ? getPhotoLocation(file) : Promise.resolve(null),
       ]);
+      pendingPhotoGpsRead.current = readGps;
       pendingPhotoLocation.current = location;
       const src = URL.createObjectURL(preparedFile);
       setPendingPhotoDateTime(
@@ -1412,6 +1426,34 @@ export function AddEntryModal({
     if (!file || isBusy) return;
     void handlePhotoChange(file);
   };
+
+  const openNativePhotoPicker = async (document = false) => {
+    if (isBusy) return;
+    setNativePhotoPicking(true);
+    setFormError(null);
+    try {
+      const file = await pickNativeRestaurantPhoto(session.user.id, document);
+      if (file) await handlePhotoChange(file);
+    } catch {
+      setFormError(t('addEntry.errors.photoProcess'));
+    } finally {
+      setNativePhotoPicking(false);
+    }
+  };
+
+  const useNativeGallery = photoGpsEligible && photoLocationPreference !== 'disabled' && isNativeAndroidPhotoPicker();
+  const handleGalleryLabelClick = (event: MouseEvent<HTMLElement>, document = false) => {
+    if (!useNativeGallery || (event.target as HTMLElement).tagName === 'INPUT') return;
+    event.preventDefault();
+    void openNativePhotoPicker(document);
+  };
+
+  const renderOriginalPhotoOption = () => photoGpsEligible && photoLocationPreference !== 'disabled' && isAndroidPhotoDevice() && (
+    <Button component="label" size="small" disabled={isBusy} onClick={event => handleGalleryLabelClick(event, true)}>
+      {t('addEntry.chooseOriginalPhoto')}
+      <input type="file" hidden disabled={isBusy} onChange={handlePhotoInputChange} />
+    </Button>
+  );
 
   const handleCropImageLoad = (event: SyntheticEvent<HTMLImageElement>) => {
     const { naturalWidth, naturalHeight } = event.currentTarget;
@@ -1479,9 +1521,11 @@ export function AddEntryModal({
       clearPhotoDerivedVisit();
       photoLocationTouched.current = false;
       setPhotoLocationDismissed(false);
-      setHasReadPhotoGps(burgerSource === 'restaurant' && visit.is_delivery === false);
-      setPhotoLocation(pendingPhotoLocation.current);
+      const usePhotoGps = pendingPhotoGpsRead.current && burgerSource === 'restaurant' && visit.is_delivery === false && getPhotoLocationPreference(session.user.id) !== 'disabled';
+      setHasReadPhotoGps(usePhotoGps);
+      setPhotoLocation(usePhotoGps ? pendingPhotoLocation.current : null);
       pendingPhotoLocation.current = null;
+      pendingPhotoGpsRead.current = false;
       setPhotoFile(compressed);
       setPhotoPreview(URL.createObjectURL(compressed));
       if (
@@ -1543,6 +1587,7 @@ export function AddEntryModal({
       setHasReadPhotoGps(false);
       setPhotoLocation(null);
       pendingPhotoLocation.current = null;
+      pendingPhotoGpsRead.current = false;
     }
     if (nextSource === 'restaurant') {
       setIngredientsInput('');
@@ -2239,6 +2284,7 @@ export function AddEntryModal({
       setPhotoLookup(null);
       setHasReadPhotoGps(false);
       pendingPhotoLocation.current = null;
+      pendingPhotoGpsRead.current = false;
     }
     setVisit(value);
   };
@@ -2248,7 +2294,7 @@ export function AddEntryModal({
     clearPhotoDerivedVisit();
   };
   const renderNearby = () => {
-    if (!visitReady || burgerSource !== 'restaurant' || visit.is_delivery !== false || photoLocationDismissed || visit.restaurant_place_id) return null;
+    if (!photoGpsEligible || photoLocationPreference === 'disabled' || photoLocationDismissed || visit.restaurant_place_id) return null;
     const suggestions = nearbyPhotoSuggestions(photoLookup?.places ?? [], photoLocation, visit.is_delivery);
     const hasPhoto = hasReadPhotoGps || Boolean(photoLocation);
     if (!hasPhoto || (!suggestions.length && photoLookup?.status !== 'loading')) return null;
@@ -2292,7 +2338,7 @@ export function AddEntryModal({
       onDismissPhoto={visit.is_delivery === false && !photoLocationDismissed && !visit.restaurant_place_id && photoLocation &&
         photoLookup?.status !== 'loading' && !nearbyPhotoSuggestions(photoLookup?.places ?? [], photoLocation, visit.is_delivery).length
         ? dismissPhotoLocation : undefined}
-      photoHint={visit.is_delivery === false && !photoLocationDismissed && !visit.restaurant_place_id && hasReadPhotoGps
+      photoHint={visit.is_delivery === false && !photoLocationDismissed && !visit.restaurant_place_id && photoLocationPreference !== 'disabled' && hasReadPhotoGps
         ? !photoLocation ? t('addEntry.photoNoGps')
           : photoLookup?.status === 'error' ? t('addEntry.photoLocationUnavailable')
           : photoLookup?.status === 'done' && !nearbyPhotoSuggestions(photoLookup.places, photoLocation, visit.is_delivery).length
@@ -2326,6 +2372,7 @@ export function AddEntryModal({
                   component="label"
                   size="small"
                   disabled={isBusy}
+                  onClick={event => handleGalleryLabelClick(event)}
                 >
                   {t('addEntry.changePhoto')}
                   <input
@@ -2344,6 +2391,7 @@ export function AddEntryModal({
               component="label"
               size="small"
               disabled={isBusy}
+              onClick={event => handleGalleryLabelClick(event)}
             >
               {t('addEntry.addPhoto')}
               <input
@@ -2358,6 +2406,7 @@ export function AddEntryModal({
         </div>
       </div>
 
+      {renderOriginalPhotoOption()}
       {renderExtraPhotos()}
       <div className="bw-field">
         <TextField
@@ -2634,6 +2683,7 @@ export function AddEntryModal({
                     component="label"
                     size="small"
                     disabled={isBusy}
+                    onClick={event => handleGalleryLabelClick(event)}
                   >
                     {t('addEntry.changePhoto')}
                     <input
@@ -2652,7 +2702,7 @@ export function AddEntryModal({
               <button
                 type="button"
                 className="bw-photo-card bw-photo-card-trigger"
-                onClick={() => photoCardInputRef.current?.click()}
+                onClick={() => useNativeGallery ? void openNativePhotoPicker() : photoCardInputRef.current?.click()}
                 disabled={isBusy}
                 aria-label={t('addEntry.choosePhoto')}
               >
@@ -2695,6 +2745,7 @@ export function AddEntryModal({
                 component="label"
                 disabled={isBusy}
                 startIcon={<PhotoLibraryRounded />}
+                onClick={event => handleGalleryLabelClick(event)}
               >
                 {t('addEntry.choosePhoto')}
                 <input
@@ -2707,7 +2758,8 @@ export function AddEntryModal({
               </Button>
             </div>
           ) : null}
-          {visitReady && burgerSource === 'restaurant' && visit.is_delivery === false && <span className="bw-helper">{t('addEntry.photoGpsNotice')}</span>}
+          {renderOriginalPhotoOption()}
+          {photoGpsEligible && <span className="bw-helper">{t(photoLocationPreference === 'disabled' ? 'addEntry.photoGpsDisabled' : 'addEntry.photoGpsNotice')}</span>}
           {renderExtraPhotos()}
           <div className="bw-field">
             <TextField

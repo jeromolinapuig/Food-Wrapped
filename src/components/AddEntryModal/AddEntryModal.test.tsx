@@ -14,7 +14,15 @@ import {
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AddEntryModal } from './AddEntryModal';
+import { setPhotoLocationPreference } from '../../lib/photoLocationPreference';
 import { formatLocalDateTime } from '../../utils/datetime';
+
+const nativePhotoMock = vi.hoisted(() => ({
+  isAndroidPhotoDevice: vi.fn(() => false),
+  isNativeAndroidPhotoPicker: vi.fn(() => false),
+  pickNativeRestaurantPhoto: vi.fn(),
+}));
+vi.mock('../../lib/nativePhotoLocation', () => nativePhotoMock);
 
 const photoMetadataMock = vi.hoisted(() => vi.fn());
 const photoGpsMock = vi.hoisted(() => vi.fn());
@@ -711,6 +719,47 @@ describe('AddEntryModal wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
     expect(screen.getByText('addEntry.photoNoGps')).toBeInTheDocument();
     expect(screen.queryByText('addEntry.nearbyRestaurants')).not.toBeInTheDocument();
+  });
+
+  it('offers the unfiltered original-file picker for Android browser restaurant photos', async () => {
+    supabaseMock.state.visitEnabled = true;
+    nativePhotoMock.isAndroidPhotoDevice.mockReturnValue(true);
+    try {
+      renderModal();
+      selectOrigin('restaurant');
+      await waitFor(() => expect(screen.getByRole('checkbox', { name: 'addEntry.delivery' })).toBeEnabled());
+      clickContinue();
+      const originalLabel = (await screen.findByText('addEntry.chooseOriginalPhoto')).closest('label');
+      expect(originalLabel?.querySelector('input')).not.toHaveAttribute('accept');
+      expect(nativePhotoMock.pickNativeRestaurantPhoto).not.toHaveBeenCalled();
+    } finally { nativePhotoMock.isAndroidPhotoDevice.mockReturnValue(false); }
+  });
+
+  it('opens the native picker only for the eligible restaurant gallery action', async () => {
+    supabaseMock.state.visitEnabled = true;
+    nativePhotoMock.isNativeAndroidPhotoPicker.mockReturnValue(true);
+    nativePhotoMock.pickNativeRestaurantPhoto.mockResolvedValue(null);
+    try {
+      renderModal();
+      expect(nativePhotoMock.pickNativeRestaurantPhoto).not.toHaveBeenCalled();
+      selectOrigin('restaurant');
+      await waitFor(() => expect(screen.getByRole('checkbox', { name: 'addEntry.delivery' })).toBeEnabled());
+      clickContinue();
+      fireEvent.click(await screen.findByRole('button', { name: 'addEntry.choosePhoto' }));
+      await waitFor(() => expect(nativePhotoMock.pickNativeRestaurantPhoto).toHaveBeenCalledWith('u1', false));
+    } finally { nativePhotoMock.isNativeAndroidPhotoPicker.mockReturnValue(false); }
+  });
+
+  it('does not read GPS or claim it is missing when the account opted out', async () => {
+    supabaseMock.state.visitEnabled = true;
+    setPhotoLocationPreference('u1', 'disabled');
+    try {
+      await addRestaurantPhoto();
+      expect(photoGpsMock).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
+      expect(screen.queryByText('addEntry.photoNoGps')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('addEntry.locationCity')).toBeInTheDocument();
+    } finally { act(() => setPhotoLocationPreference('u1', 'ask')); }
   });
 
   it('does not read the delivery photo GPS', async () => {

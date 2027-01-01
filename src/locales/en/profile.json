@@ -1,4 +1,6 @@
 {
+  "photoLocationTitle": "Photo location suggestions",
+  "photoLocationDescription": "Use GPS from the photos you select to suggest nearby restaurants. Your choice is remembered for this account on this device. If Android has blocked access, you can enable it in your device settings.",
   "title": "My profile",
   "subtitle": "Edit your profile info.",
   "settingsTitle": "Profile settings",

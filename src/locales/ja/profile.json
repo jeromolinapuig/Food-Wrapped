@@ -1,4 +1,6 @@
 {
+  "photoLocationTitle": "写真の位置情報による提案",
+  "photoLocationDescription": "選択した写真のGPS情報から近くの店舗を提案します。選択はこの端末のアカウントごとに保存されます。Androidでアクセスがブロックされている場合は、端末の設定で許可できます。",
   "title": "マイプロフィール",
   "settingsTitle": "プロフィール設定",
   "openSettings": "設定を開く",

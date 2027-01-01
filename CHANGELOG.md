@@ -4,6 +4,8 @@
 
 ## 1.19.1
 
+- Request optional photo metadata access on Android only when selecting an on-site restaurant photo, remember the choice per account on the device, and provide an original-file selector on Android web and app. Users can change photo location suggestions in Settings; denied access leaves manual venue selection available.
+
 - Keep the full-width delivery option visible for all burger origins when creating or editing a post, enabled only for restaurant burgers.
 
 ## 1.19.0

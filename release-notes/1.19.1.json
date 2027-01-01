@@ -1,9 +1,9 @@
 {
-  "en-US": "The delivery option now takes up the full width and stays visible for homemade burgers, but can only be selected for restaurant burgers, when creating or editing a post.",
-  "es-ES": "La opción de pedido a domicilio ocupa todo el ancho y permanece visible para las hamburguesas caseras, pero solo se puede seleccionar para las de restaurante, al crear o editar una publicación.",
-  "de-DE": "Die Lieferoption nutzt jetzt die volle Breite und bleibt auch bei hausgemachten Burgern sichtbar. Beim Erstellen oder Bearbeiten eines Beitrags ist sie nur für Restaurant-Burger auswählbar.",
-  "fr-FR": "L’option de livraison occupe toute la largeur et reste visible pour les burgers faits maison. Elle ne peut être sélectionnée que pour les burgers de restaurant, lors de la création ou de la modification d’une publication.",
-  "it-IT": "L’opzione di consegna a domicilio occupa tutta la larghezza e rimane visibile per gli hamburger fatti in casa, ma è selezionabile solo per quelli del ristorante quando crei o modifichi un post.",
-  "ja-JP": "投稿の作成・編集時にデリバリーの選択欄が全幅で表示され、自家製バーガーを選んでも表示されたままになります。選択できるのは店舗のバーガーの場合のみです。",
-  "th": "ตัวเลือกเดลิเวอรีแสดงเต็มความกว้างและยังคงมองเห็นได้เมื่อเลือกเบอร์เกอร์โฮมเมด แต่เลือกได้เฉพาะเบอร์เกอร์จากร้านอาหาร ทั้งตอนสร้างและแก้ไขโพสต์"
+  "en-US": "The delivery option is now full-width and stays visible for homemade burgers, but is only selectable for restaurant burgers. Improved access to photo GPS on Android: your permission choice is remembered, and you can select the original file or turn suggestions off in Settings.",
+  "es-ES": "La opción de pedido a domicilio ocupa todo el ancho y permanece visible para las hamburguesas caseras, pero solo se puede seleccionar para las de restaurante. Mejoramos la lectura del GPS de las fotos en Android: el permiso se recuerda y puedes seleccionar el archivo original o desactivar las sugerencias en Ajustes.",
+  "de-DE": "Die Lieferoption nutzt die volle Breite und bleibt bei hausgemachten Burgern sichtbar, ist aber nur für Restaurant-Burger auswählbar. Verbesserter Zugriff auf Foto-GPS unter Android: Deine Wahl wird gespeichert. Wähle die Originaldatei oder deaktiviere Vorschläge in den Einstellungen.",
+  "fr-FR": "L’option de livraison occupe toute la largeur et reste visible pour les burgers faits maison, mais seuls les burgers de restaurant permettent de la sélectionner. Meilleur accès au GPS des photos sur Android : ton choix est mémorisé. Sélectionne le fichier original ou désactive les suggestions dans les paramètres.",
+  "it-IT": "L’opzione di consegna occupa tutta la larghezza e rimane visibile per gli hamburger fatti in casa, ma è selezionabile solo per quelli del ristorante. Migliorato l’accesso al GPS delle foto su Android: la scelta viene ricordata. Seleziona il file originale o disattiva i suggerimenti nelle impostazioni.",
+  "ja-JP": "デリバリーの選択欄は全幅表示となり、自家製バーガーでも表示されますが、選択できるのは店舗のバーガーのみです。Androidで写真のGPS情報へのアクセスを改善し、許可設定を記憶します。元のファイルの選択や設定から提案の無効化もできます。",
+  "th": "ตัวเลือกเดลิเวอรีแสดงเต็มความกว้างและยังคงมองเห็นได้เมื่อเลือกเบอร์เกอร์โฮมเมด แต่เลือกได้เฉพาะเบอร์เกอร์จากร้านอาหาร ปรับปรุงการเข้าถึง GPS ในรูปบน Android โดยจดจำการอนุญาต สามารถเลือกไฟล์ต้นฉบับหรือปิดคำแนะนำในการตั้งค่าได้"
 }

@@ -1,7 +1,9 @@
 {
+  "chooseOriginalPhoto": "元のファイルを選択",
+  "photoGpsDisabled": "写真の位置情報による提案は無効です。店舗を手動で選択するか、設定で有効にできます。",
   "photoGpsNotice": "写真にGPS情報がある場合、おおまかな範囲を使って場所と周辺の店舗を提案します。提案は取り消せます。",
   "photoLocationSearching": "写真の撮影場所周辺のお店を検索中…",
-  "photoNoGps": "この写真には有効なGPS情報がありません。必要に応じて手動で入力できます。",
+  "photoNoGps": "写真から有効なGPS情報を読み取れませんでした。元のファイルを選択するか、場所を手動で入力してください。",
   "photoLocationUnavailable": "周辺の店舗情報を取得できませんでした。場所は手動で入力できます。",
   "photoNoNearby": "カタログに周辺のレストランが見つかりませんでした。",
   "nearbyRestaurants": "写真の撮影場所周辺のレストラン",
