@@ -5,6 +5,7 @@ import {
   Bookmark,
   ChatBubbleOutline,
   CheckCircleOutline,
+  ContentCopy,
   ChevronRight,
   Delete,
   Edit,
@@ -57,6 +58,7 @@ type FeedEntryCardProps = {
   onOpenProfile?: (userId: string) => void;
   onOpenEntry?: (entryId: string) => void;
   onEditEntry?: (entry: FeedEntry) => void;
+  onRegisterAlso?: (entryId: string) => void;
   onDeleteEntry?: (entry: FeedEntry) => void;
   onReportEntry?: (entry: FeedEntry, reason: ReportReason) => Promise<ReportOutcome>;
   onPreviewPhoto: (url: string) => void;
@@ -99,6 +101,7 @@ export function FeedEntryCard({
   onOpenProfile,
   onOpenEntry,
   onEditEntry,
+  onRegisterAlso,
   onDeleteEntry,
   onReportEntry,
   onPreviewPhoto,
@@ -159,6 +162,8 @@ export function FeedEntryCard({
   );
   const canSharePost = !adminMode;
   const canSharePhoto = hasPhoto && isSelf;
+  const canRegisterAlso = Boolean(viewerId && !isSelf && !adminMode && !isReadOnly &&
+    onRegisterAlso && entry.isBurger && !isHomemade && entry.restaurantId && entry.burgerId);
   const canReport = Boolean(viewerId && !isSelf && !adminMode && onReportEntry);
   const canComment = !adminMode;
   const canModerateComments = adminMode;
@@ -311,6 +316,12 @@ export function FeedEntryCard({
                   <ListItemText>
                     {reactions.saved ? t('feed.unsave') : t('feed.save')}
                   </ListItemText>
+                </MenuItem>
+              )}
+              {canRegisterAlso && (
+                <MenuItem onClick={() => { handleCloseMenu(); onRegisterAlso?.(entry.id); }}>
+                  <ListItemIcon><ContentCopy fontSize="small" /></ListItemIcon>
+                  <ListItemText>{t('feed.registerAlso')}</ListItemText>
                 </MenuItem>
               )}
               {canReport && (

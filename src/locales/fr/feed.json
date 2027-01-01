@@ -1,4 +1,9 @@
 {
+  "registerAlso": "Enregistrer aussi",
+  "registerAlsoError": "Impossible de charger les données du post. Réessaie.",
+  "registerAlsoUnavailable": "Ce post n’est plus disponible pour être enregistré.",
+  "registerAlsoRetry": "Réessayer",
+  "registerAlsoSuccess": "Burger enregistré. Il figure dans ton journal.",
   "homemade": "Maison",
   "restaurant": "Restaurant",
   "viewProfile": "Voir le profil de {{name}}",

@@ -1,4 +1,9 @@
 {
+  "registerAlso": "Auch erfassen",
+  "registerAlsoError": "Die Beitragsdaten konnten nicht geladen werden. Versuche es erneut.",
+  "registerAlsoUnavailable": "Dieser Beitrag ist nicht mehr zum Erfassen verfügbar.",
+  "registerAlsoRetry": "Erneut versuchen",
+  "registerAlsoSuccess": "Burger erfasst. Er ist jetzt in deinem Tagebuch.",
   "homemade": "Hausgemacht",
   "restaurant": "Restaurant",
   "viewProfile": "Profil von {{name}} ansehen",

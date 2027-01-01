@@ -1,4 +1,9 @@
 {
+  "registerAlso": "Registra anche tu",
+  "registerAlsoError": "Impossibile caricare i dati del post. Riprova.",
+  "registerAlsoUnavailable": "Questo post non è più disponibile per la registrazione.",
+  "registerAlsoRetry": "Riprova",
+  "registerAlsoSuccess": "Hamburger registrato. È nel tuo diario.",
   "homemade": "Fatta in casa",
   "restaurant": "Ristorante",
   "viewProfile": "Vedi il profilo di {{name}}",

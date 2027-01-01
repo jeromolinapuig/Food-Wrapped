@@ -486,6 +486,114 @@ beforeEach(() => {
 });
 
 describe('AddEntryModal wizard', () => {
+  const registrationSeed = {
+    restaurant: { id: 'r1', name: 'Hundred' },
+    burger: { id: 'b1', name: 'Classic', meat_type: 'beef' as const },
+    datetime: '2026-04-01T12:15:23.000Z',
+    price: 1800,
+    currency: 'JPY',
+    visit: { is_delivery: false, restaurant_place_id: 'p1', restaurant_city: 'Tokyo', restaurant_country_code: 'JP' },
+  };
+
+  it('logs a copied restaurant post with original currency, visit and date but personal rating, notes and photos', async () => {
+    const onSaved = vi.fn();
+    renderModal({ initialRegistration: registrationSeed, onSaved });
+    expect(await screen.findByText('addEntry.registerAlsoPhotoHint')).toBeVisible();
+    const dateInput = await screen.findByLabelText(/^addEntry\.datetime/);
+    expect(dateInput).toHaveValue(formatLocalDateTime(new Date(registrationSeed.datetime)));
+    expect(screen.queryByAltText('addEntry.photoAlt')).not.toBeInTheDocument();
+    clickContinue();
+    await screen.findByText('addEntry.restaurantIdentityTitle');
+    expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('Hundred');
+    expect(screen.getByLabelText('addEntry.burgerLabel')).toHaveValue('Classic');
+    expect(screen.getByText('Tokyo · Japan')).toBeInTheDocument();
+    clickContinue();
+    await screen.findByText('addEntry.steps.4.title');
+    expect(screen.getByText('addEntry.ratingEmpty')).toBeInTheDocument();
+    expect(screen.getByLabelText('addEntry.restaurantPriceLabel')).toHaveValue(1800);
+    expect(document.getElementById('bw-price-currency')).toHaveValue('JPY');
+    expect(supabaseMock.state.entriesInsert).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.score 3.5' }));
+    clickContinue();
+    await screen.findByText('addEntry.steps.5.title');
+    expect(document.getElementById('bw-notes')).toHaveValue('');
+    expect(supabaseMock.state.entriesInsert).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.publish' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(supabaseMock.state.entriesInsert).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      user_id: 'u1', restaurant_id: 'r1', burger_id: 'b1', datetime: registrationSeed.datetime,
+      price: 1800, currency: 'JPY', rating: 3.5, photo_url: null, extra_photo_paths: [],
+      additional_notes: null, ...registrationSeed.visit,
+    }));
+    expect(supabaseMock.state.entriesUpdate).not.toHaveBeenCalled();
+    expect(supabaseMock.state.burgersInsert).not.toHaveBeenCalled();
+    expect(supabaseMock.state.restaurantsUpsert).not.toHaveBeenCalled();
+  });
+
+  it('preserves the shared date when adding or removing a personal photo', async () => {
+    photoMetadataMock.mockResolvedValue('2026-03-04T12:30');
+    renderModal({ initialRegistration: registrationSeed });
+    const date = formatLocalDateTime(new Date(registrationSeed.datetime));
+    expect(await screen.findByLabelText(/^addEntry\.datetime/)).toHaveValue(date);
+    const galleryLabel = screen.getByText('addEntry.choosePhoto').closest('label');
+    fireEvent.change(galleryLabel?.querySelector('input') as Element, {
+      target: { files: [new File(['photo'], 'my-photo.jpg', { type: 'image/jpeg' })] },
+    });
+    const cropImage = await screen.findByAltText('addEntry.cropAlt');
+    Object.defineProperty(cropImage, 'naturalWidth', { value: 800 });
+    Object.defineProperty(cropImage, 'naturalHeight', { value: 600 });
+    fireEvent.load(cropImage);
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.crop' }));
+    await waitFor(() => expect(compressImageMock).toHaveBeenCalled());
+    expect(screen.getByLabelText(/^addEntry\.datetime/)).toHaveValue(date);
+    fireEvent.click(await screen.findByRole('button', { name: 'addEntry.removePhoto' }));
+    expect(screen.getByLabelText(/^addEntry\.datetime/)).toHaveValue(date);
+    fireEvent.change(screen.getByLabelText(/^addEntry\.datetime/), { target: { value: '2026-04-02T18:45' } });
+    expect(screen.getByLabelText(/^addEntry\.datetime/)).toHaveValue('2026-04-02T18:45');
+  });
+
+  it('does not overwrite an existing draft and offers to resume it', async () => {
+    entryDraftMock.load.mockResolvedValue(savedDraft);
+    renderModal({ initialRegistration: registrationSeed });
+    await screen.findByText('addEntry.draft.resumeTitle');
+    expect(entryDraftMock.deleteDraft).not.toHaveBeenCalled();
+    expect(entryDraftMock.upsert).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.draft.continue' }));
+    expect(await screen.findByText('addEntry.homemadeIdentityTitle')).toBeVisible();
+    expect(document.getElementById('bw-ingredients')).toHaveValue('Cheddar y cebolla');
+  });
+
+  it('can cancel the copied registration without touching an existing draft', async () => {
+    entryDraftMock.load.mockResolvedValue(savedDraft);
+    const onClose = vi.fn();
+    renderModal({ initialRegistration: registrationSeed, onClose });
+    await screen.findByText('addEntry.draft.resumeTitle');
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(entryDraftMock.deleteDraft).not.toHaveBeenCalled();
+    expect(entryDraftMock.upsert).not.toHaveBeenCalled();
+    expect(supabaseMock.state.entriesInsert).not.toHaveBeenCalled();
+  });
+
+  it('keeps the copied data when explicitly starting new instead of resuming a draft', async () => {
+    entryDraftMock.load.mockResolvedValue(savedDraft);
+    renderModal({ initialRegistration: registrationSeed });
+    await screen.findByText('addEntry.draft.resumeTitle');
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.draft.startNew' }));
+    await waitFor(() => expect(entryDraftMock.deleteDraft).toHaveBeenCalledExactlyOnceWith('u1'));
+    expect(await screen.findByLabelText(/^addEntry\.datetime/)).toHaveValue(formatLocalDateTime(new Date(registrationSeed.datetime)));
+  });
+
+  it('blocks copied registration if draft lookup fails and allows retry', async () => {
+    entryDraftMock.load.mockRejectedValueOnce(new Error('offline'));
+    renderModal({ initialRegistration: registrationSeed });
+    expect(await screen.findByRole('alert')).toHaveTextContent('addEntry.draft.errors.load');
+    expect(screen.getByRole('button', { name: /addEntry\.continue/ })).toBeDisabled();
+    expect(entryDraftMock.deleteDraft).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'feed.registerAlsoRetry' }));
+    expect(await screen.findByLabelText(/^addEntry\.datetime/)).toHaveValue(formatLocalDateTime(new Date(registrationSeed.datetime)));
+  });
+
   it('keeps delivery visible but only enables it for restaurant burgers', async () => {
     supabaseMock.state.visitEnabled = true;
     renderModal();

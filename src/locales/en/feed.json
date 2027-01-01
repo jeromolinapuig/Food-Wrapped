@@ -1,4 +1,9 @@
 {
+  "registerAlso": "Log it too",
+  "registerAlsoError": "Could not load the post details. Please try again.",
+  "registerAlsoUnavailable": "This post is no longer available to log.",
+  "registerAlsoRetry": "Try again",
+  "registerAlsoSuccess": "Burger logged. It is now in your diary.",
   "homemade": "Homemade",
   "restaurant": "Restaurant",
   "viewProfile": "View {{name}}'s profile",

@@ -1,4 +1,9 @@
 {
+  "registerAlso": "自分も記録する",
+  "registerAlsoError": "投稿の情報を読み込めませんでした。もう一度お試しください。",
+  "registerAlsoUnavailable": "この投稿からは記録できなくなりました。",
+  "registerAlsoRetry": "再試行",
+  "registerAlsoSuccess": "バーガーを記録しました。履歴で確認できます。",
   "homemade": "手作り",
   "restaurant": "レストラン",
   "viewProfile": "{{name}}のプロフィールを見る",
