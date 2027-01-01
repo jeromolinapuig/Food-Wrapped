@@ -19,7 +19,7 @@ export function DeliveryCheckbox({ visit, onChange, disabled }: { visit: Restaur
   />{!disabled && visit.is_delivery === null && <div className="bw-helper">{t('addEntry.deliveryUnknown')}</div>}</div>;
 }
 
-export function RestaurantLocationFields({ visit, onChange, places, photoInferred, restaurantName, selectedPlace, photoHint, onDismissPhoto, disabled }: {
+export function RestaurantLocationFields({ visit, onChange, places, photoInferred, restaurantName, selectedPlace, photoHint, onDismissPhoto, disabled, hideCollapsedAddress = false }: {
   visit: RestaurantVisit;
   onChange: (value: RestaurantVisit) => void;
   places: CatalogPlace[];
@@ -29,6 +29,7 @@ export function RestaurantLocationFields({ visit, onChange, places, photoInferre
   photoHint?: string;
   onDismissPhoto?: () => void;
   disabled?: boolean;
+  hideCollapsedAddress?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -57,7 +58,7 @@ export function RestaurantLocationFields({ visit, onChange, places, photoInferre
         <ExpandMoreRounded aria-hidden="true" className={expanded ? 'is-expanded' : ''} />
       </button>
     </div>
-    {selected?.address && !expanded && <div className="bw-location-address" title={selected.address}>{selected.address}</div>}
+    {selected?.address && !expanded && !hideCollapsedAddress && <div className="bw-location-address" title={selected.address}>{selected.address}</div>}
     <div id={id} hidden={!expanded}>
       {expanded && <div className="bw-location-details">
         {visit.restaurant_place_id && <div className="bw-location-selected">

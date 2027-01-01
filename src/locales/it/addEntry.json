@@ -1,4 +1,11 @@
 ﻿{
+  "photoNearbyTitle": "Ristoranti vicini",
+  "photoNearbySource": "Dalla tua foto",
+  "photoNearbyMore": "Mostra altri {{count}}",
+  "photoNearbyLess": "Mostra meno",
+  "photoNearbyRestore": "Mostra i suggerimenti della foto",
+  "photoRestaurantSelected": "Ristorante selezionato",
+  "photoRestaurantChange": "Cambia",
   "chooseOriginalPhoto": "Seleziona il file originale",
   "photoGpsDisabled": "I suggerimenti basati sulla posizione delle foto sono disattivati. Scegli un locale manualmente o attivali nelle impostazioni.",
   "photoGpsNotice": "Se la foto contiene dati GPS, utilizziamo un’area approssimativa per suggerire la posizione e ristoranti vicini. Puoi ignorare i suggerimenti.",

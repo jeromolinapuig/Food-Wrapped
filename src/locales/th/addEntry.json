@@ -1,4 +1,11 @@
 ﻿{
+  "photoNearbyTitle": "ร้านอาหารใกล้เคียง",
+  "photoNearbySource": "จากรูปของคุณ",
+  "photoNearbyMore": "ดูเพิ่มอีก {{count}} แห่ง",
+  "photoNearbyLess": "ดูน้อยลง",
+  "photoNearbyRestore": "ดูคำแนะนำจากรูป",
+  "photoRestaurantSelected": "เลือกร้านแล้ว",
+  "photoRestaurantChange": "เปลี่ยน",
   "chooseOriginalPhoto": "เลือกไฟล์ต้นฉบับ",
   "photoGpsDisabled": "ปิดคำแนะนำจากตำแหน่งในรูปแล้ว คุณสามารถเลือกร้านเองหรือเปิดคำแนะนำในการตั้งค่าได้",
   "photoGpsNotice": "หากรูปมีข้อมูล GPS เราจะใช้พื้นที่โดยประมาณเพื่อแนะนำตำแหน่งและร้านใกล้เคียง คุณสามารถปิดคำแนะนำได้",
