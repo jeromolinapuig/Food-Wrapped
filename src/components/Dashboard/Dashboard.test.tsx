@@ -421,14 +421,20 @@ describe('Dashboard', () => {
     expect(screen.getAllByText(/burgerCalendar.summaryTitle/)).toHaveLength(2);
   });
 
-  it('en 2027 oculta la navegación cuando no hay entradas anteriores', async () => {
+  it('en 2027 mantiene visible la navegación aunque no haya entradas anteriores', async () => {
     vi.setSystemTime(new Date('2027-09-23T12:00:00Z'));
     setTableResponses('entries', [{ data: [], error: null }, { data: [], error: null }]);
     render(<Dashboard session={{ user: { id: 'viewer-1', email: 'viewer@example.com', user_metadata: {} } } as never} theme="light" />);
-    await waitFor(() => expect(entryQueries).toHaveLength(2));
+    const navigation = screen.getByRole('navigation', { name: 'dashboard.yearNavigation' });
+    expect(navigation).toHaveTextContent('2027');
+    expect(screen.getByRole('button', { name: 'dashboard.previousYear' })).toBeDisabled();
+    await waitFor(() => expect(screen.getByTestId('stat-dashboard.burgers')).toHaveTextContent('0'));
+    expect(entryQueries).toHaveLength(2);
     expect(entryQueries[1].gte).toHaveBeenCalledWith('datetime', '2026-01-01');
     expect(entryQueries[1].lt).toHaveBeenCalledWith('datetime', '2027-01-01');
-    expect(screen.queryByRole('navigation', { name: 'dashboard.yearNavigation' })).not.toBeInTheDocument();
+    expect(navigation).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'dashboard.previousYear' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'dashboard.nextYear' })).toBeDisabled();
   });
 
   it('en 2027 permite consultar 2026, separa las cachés y bloquea años anteriores a 2026', async () => {
@@ -436,7 +442,11 @@ describe('Dashboard', () => {
     const oldEntry = { id: 'old', datetime: '2026-02-10T10:00:00Z', rating: 5, price: 12, is_burger: true, burger_origin: 'restaurant', meat_type: 'beef', restaurant: { name: 'Old' }, burger: null };
     setTableResponses('entries', [{ data: [], error: null }, { data: [{ datetime: oldEntry.datetime }], error: null }, { data: [oldEntry], error: null }]);
     render(<Dashboard session={{ user: { id: 'viewer-1', email: 'viewer@example.com', user_metadata: {} } } as never} theme="light" />);
-    await waitFor(() => expect(screen.getByRole('navigation', { name: 'dashboard.yearNavigation' })).toBeInTheDocument());
+    const navigation = screen.getByRole('navigation', { name: 'dashboard.yearNavigation' });
+    expect(navigation).toHaveTextContent('2027');
+    expect(screen.getByRole('button', { name: 'dashboard.previousYear' })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'dashboard.previousYear' })).toBeEnabled());
+    expect(navigation).toBeInTheDocument();
     expect(sessionStorage.getItem('bw-dashboard-entries-viewer-1-2027')).toBe('[]');
     expect(screen.getByRole('button', { name: 'dashboard.nextYear' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'dashboard.previousYear' }));

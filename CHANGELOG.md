@@ -4,6 +4,8 @@
 
 ## 1.19.0
 
+- Show the Home year selector immediately from 2027 onward, without waiting for historical entries; older years remain unavailable until their availability is verified.
+
 - Simplified optional restaurant location to a compact expandable card with a selected venue summary and a map shortcut integrated into the restaurant search field. Manual details and GPS guidance stay available on demand. Report and block actions now live in a single profile options menu, preserving the existing confirmation dialogs and feedback.
 
 - Mark restaurant burgers as delivery orders in the first step, retaining the existing large restaurant/homemade choices. Older entries retain unknown delivery status until edited.

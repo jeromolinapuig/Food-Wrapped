@@ -793,9 +793,9 @@ export function Dashboard({ session, theme }: Readonly<DashboardProps>) {
         )}
 
         <main className="bw-main bw-dashboard-main">
-          {earliestYear !== null && new Date().getFullYear() > FIRST_ENTRY_YEAR && (
+          {new Date().getFullYear() > FIRST_ENTRY_YEAR && (
             <nav className="bw-dashboard-year-navigation" aria-label={t('dashboard.yearNavigation')}>
-              <button type="button" className="bw-icon-button" onClick={() => changeYear(activeYear - 1)} disabled={activeYear <= earliestYear} aria-label={t('dashboard.previousYear')}>‹</button>
+              <button type="button" className="bw-icon-button" onClick={() => changeYear(activeYear - 1)} disabled={earliestYear === null || activeYear <= earliestYear} aria-label={t('dashboard.previousYear')}>‹</button>
               <strong>{activeYear}</strong>
               <button type="button" className="bw-icon-button" onClick={() => changeYear(activeYear + 1)} disabled={activeYear >= new Date().getFullYear()} aria-label={t('dashboard.nextYear')}>›</button>
             </nav>
