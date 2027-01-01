@@ -17,6 +17,8 @@
   "clearLocation": "Standort entfernen",
   "locationHelp": "Du kannst ohne Standort posten. GPS-Daten des Fotos werden nicht gespeichert.",
   "catalogResults": "Restaurants aus dem Katalog",
+  "mapShort": "Karte",
+  "locationEstimated": "Geschätzt",
   "mapOpen": "Auf der Karte auswählen",
   "mapTitle": "Restaurant auswählen",
   "mapSearchPlaceholder": "Restaurant oder Stadt",

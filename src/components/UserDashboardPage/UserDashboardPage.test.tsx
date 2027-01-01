@@ -12,6 +12,8 @@ vi.mock('@mui/icons-material', () => ({
   CheckCircleOutline: () => null,
   Clear: () => null,
   Close: () => null,
+  DarkMode: () => null,
+  LightMode: () => null,
   EmojiEvents: () => null,
   Euro: () => null,
   GroupAdd: () => null,
@@ -90,11 +92,12 @@ vi.mock('../BurgerCatalog/BurgerCatalog', () => ({
 }));
 
 vi.mock('../common/PageHeader', () => ({
-  PageHeader: ({ title, subtitle, leading }: { title: string; subtitle: string; leading?: ReactNode }) => (
+  PageHeader: ({ title, subtitle, leading, actions }: { title: string; subtitle: string; leading?: ReactNode; actions?: ReactNode }) => (
     <header>
       {leading}
       <h1>{title}</h1>
       <p>{subtitle}</p>
+      {actions}
     </header>
   ),
 }));
@@ -239,6 +242,7 @@ describe('UserDashboardPage', () => {
     expect(screen.getByTestId('stat-dashboard.avgRating')).toHaveTextContent('4.5');
     expect(screen.getByTestId('stat-dashboard.favorite')).toHaveTextContent('Burger Bar');
     expect(screen.getByTestId('stat-Hamburguesas caseras')).toHaveTextContent('1');
+    if (!isAdminView) expect(screen.getByRole('button', { name: 'legal.profileOptions' }).closest('header')).not.toBeNull();
     const profile = screen.getByRole('heading', { name: 'Public User' });
     const summary = screen.getByTestId('stat-dashboard.totalSpent');
     expect(summary).toHaveTextContent('USD 30.80');
@@ -247,6 +251,7 @@ describe('UserDashboardPage', () => {
     expect(summary.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     if (isAdminView) {
+      expect(screen.queryByRole('button', { name: 'legal.profileOptions' })).not.toBeInTheDocument();
       expect(screen.getByTestId('feed-month-filter')).toHaveTextContent('all');
       fireEvent.click(screen.getByRole('button', { name: 'open-user-entry' }));
       expect(navigateMock).toHaveBeenCalledWith('/posts/entry-55', {

@@ -55,6 +55,7 @@
   "consentLabel": "J'ai lu et j'accepte les conditions d'utilisation et les règles de la communauté.",
   "accept": "Accepter et continuer",
   "consentError": "Impossible de terminer cette action. Vérifiez votre connexion et réessayez.",
+  "profileOptions": "Options du profil",
   "reportUser": "Signaler un utilisateur",
   "reportReason": "Motif",
   "reportSelectReason": "Choisir un motif",

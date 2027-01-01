@@ -17,6 +17,8 @@
   "clearLocation": "Quitar ubicación",
   "locationHelp": "Puedes publicar sin indicar la ubicación. Los datos GPS de la foto no se guardan.",
   "catalogResults": "Restaurantes del catálogo",
+  "mapShort": "Mapa",
+  "locationEstimated": "Estimación",
   "mapOpen": "Seleccionar en el mapa",
   "mapTitle": "Seleccionar restaurante",
   "mapSearchPlaceholder": "Restaurante o ciudad",

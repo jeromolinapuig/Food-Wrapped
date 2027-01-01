@@ -55,6 +55,7 @@
   "consentLabel": "I have read and accept the terms of use and community standards.",
   "accept": "Accept and continue",
   "consentError": "We could not complete this action. Check your connection and try again.",
+  "profileOptions": "Profile options",
   "reportUser": "Report user",
   "reportReason": "Reason",
   "reportSelectReason": "Choose a reason",

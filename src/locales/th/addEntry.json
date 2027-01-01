@@ -17,6 +17,8 @@
   "clearLocation": "ลบตำแหน่ง",
   "locationHelp": "โพสต์ได้โดยไม่ระบุตำแหน่ง ระบบจะไม่บันทึกข้อมูล GPS จากรูปถ่าย",
   "catalogResults": "ร้านอาหารจากแค็ตตาล็อก",
+  "mapShort": "แผนที่",
+  "locationEstimated": "โดยประมาณ",
   "mapOpen": "เลือกจากแผนที่",
   "mapTitle": "เลือกร้านอาหาร",
   "mapSearchPlaceholder": "ร้านอาหารหรือเมือง",

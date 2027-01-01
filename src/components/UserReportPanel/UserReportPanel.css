@@ -86,3 +86,40 @@
 .bw-report-snackbar > div { flex: 1 1 120px; min-width: 0; }
 .bw-report-snackbar .bw-helper { margin: 6px 0 0; }
 .bw-report-snackbar > button { flex: 0 0 auto; margin-left: auto; font-size: .85rem; }
+
+.bw-user-profile-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.bw-profile-menu-trigger.MuiIconButton-root {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  background: var(--bw-card-bg);
+  color: var(--bw-text);
+}
+.bw-profile-menu-paper.MuiPaper-root {
+  min-width: 190px;
+  max-width: calc(100vw - 24px);
+  margin-top: 6px;
+  border: 1px solid var(--bw-border, rgba(128, 128, 128, .22));
+  border-radius: 18px;
+  background: var(--bw-surface);
+  color: var(--bw-text);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .14);
+}
+.bw-profile-menu-paper .MuiList-root { padding: 5px; }
+.bw-profile-menu-paper .MuiMenuItem-root {
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  white-space: normal;
+}
+.bw-profile-menu-paper .MuiListItemIcon-root { min-width: 34px; color: var(--bw-text-muted); }
+.bw-profile-menu-paper .MuiListItemText-primary { font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+.bw-profile-menu-paper .bw-profile-menu-block,
+.bw-profile-menu-paper .bw-profile-menu-block .MuiListItemIcon-root { color: #b51a45; }
+:root[data-theme="dark"] .bw-profile-menu-paper .bw-profile-menu-block,
+:root[data-theme="dark"] .bw-profile-menu-paper .bw-profile-menu-block .MuiListItemIcon-root { color: #ff829e; }

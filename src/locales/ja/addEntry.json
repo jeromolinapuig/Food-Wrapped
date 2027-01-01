@@ -17,6 +17,8 @@
   "clearLocation": "場所を削除",
   "locationHelp": "場所を指定せずに投稿できます。写真のGPSデータは保存されません。",
   "catalogResults": "カタログのレストラン",
+  "mapShort": "地図",
+  "locationEstimated": "推定",
   "mapOpen": "地図から選択",
   "mapTitle": "店舗を選択",
   "mapSearchPlaceholder": "店舗名または都市",

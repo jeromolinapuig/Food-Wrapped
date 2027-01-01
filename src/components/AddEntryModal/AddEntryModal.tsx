@@ -18,7 +18,6 @@ import {
   CameraAltRounded,
   CloseRounded,
   HomeRounded,
-  MapRounded,
   PhotoLibraryRounded,
   RestaurantRounded,
   Star,
@@ -307,6 +306,7 @@ export function AddEntryModal({
   const [mapOpen, setMapOpen] = useState(false);
   const catalogSelectionId = useRef(0);
   const [catalogPlaces, setCatalogPlaces] = useState<CatalogPlace[]>([]);
+  const [selectedPlaceDetails, setSelectedPlaceDetails] = useState<CatalogPlace | null>(null);
   const [photoLocation, setPhotoLocation] = useState<PhotoLocation | null>(null);
   const pendingPhotoLocation = useRef<PhotoLocation | null>(null);
   const [photoLookup, setPhotoLookup] = useState<{ status: 'loading' | 'done' | 'error'; places: CatalogPlace[] } | null>(null);
@@ -636,6 +636,7 @@ export function AddEntryModal({
     let active = true;
     setVisitReady(false);
     setMapOpen(false);
+    setSelectedPlaceDetails(null);
     catalogSelectionId.current += 1;
     setCatalogPlaces([]);
     setPhotoLocation(null);
@@ -2090,6 +2091,7 @@ export function AddEntryModal({
   const showAddRestaurantOption =
     Boolean(trimmedRestaurantInput) &&
     !selectedRestaurant &&
+    normalizeName(restaurantApprovedName ?? '') !== normalizeName(trimmedRestaurantInput) &&
     !hasExactRestaurantSuggestion;
   const closestRestaurantMatch = restaurantReview?.suggestions[0] ?? null;
   const remainingRestaurantMatches =
@@ -2202,14 +2204,9 @@ export function AddEntryModal({
       setStepErrors(current => ({ ...current, restaurant: undefined }));
       setRestaurantSuggestions([]);
     }
+    setSelectedPlaceDetails(place);
     setVisit(current => visitFromPlace(current, place));
   };
-  const renderMapButton = () => visitReady && (
-    <Button type="button" variant="outlined" size="small" startIcon={<MapRounded />} disabled={isBusy}
-      onClick={() => setMapOpen(true)} sx={{ alignSelf: 'flex-start' }}>
-      {t('addEntry.mapOpen')}
-    </Button>
-  );
   const renderCatalogSuggestions = () => visitReady && !selectedRestaurant && !restaurantApprovedName && catalogPlaces.length > 0 ? (
     <ul className="bw-suggestions bw-location-results" aria-label={t('addEntry.catalogResults')}>
       {catalogPlaces.slice(0, 8).map(place => <li key={place.id}>
@@ -2251,21 +2248,17 @@ export function AddEntryModal({
     if (!visitReady || burgerSource !== 'restaurant' || visit.is_delivery !== false || photoLocationDismissed || visit.restaurant_place_id) return null;
     const suggestions = nearbyPhotoSuggestions(photoLookup?.places ?? [], photoLocation, visit.is_delivery);
     const hasPhoto = hasReadPhotoGps || Boolean(photoLocation);
-    if (!hasPhoto) return null;
+    if (!hasPhoto || (!suggestions.length && photoLookup?.status !== 'loading')) return null;
     return <div className="bw-field bw-restaurant-location">
       {photoLookup?.status === 'loading' ? <span className="bw-helper" role="status">{t('addEntry.photoLocationSearching')}</span>
-        : !photoLocation ? <span className="bw-helper">{t('addEntry.photoNoGps')}</span>
-        : photoLookup?.status === 'error' ? <span className="bw-helper">{t('addEntry.photoLocationUnavailable')}</span>
         : <>
-          {suggestions.length > 0 ? <>
-            <span className="bw-label">{t('addEntry.nearbyRestaurants')}</span>
-            <ul className="bw-suggestions bw-location-results" aria-label={t('addEntry.nearbyRestaurants')}>
-              {suggestions.map(place => <li key={place.id}><button type="button" onClick={() => void selectCatalogRestaurant(place)}>
-                {place.name}{place.address ? ` · ${place.address}` : ''}{place.city ? ` · ${place.city}` : ''}
-              </button></li>)}
-            </ul>
-            <a className="bw-helper" href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer">© Overture Maps Foundation · © 2024 Foursquare Labs, Inc.</a>
-          </> : <span className="bw-helper">{t('addEntry.photoNoNearby')}</span>}
+          <span className="bw-label">{t('addEntry.nearbyRestaurants')}</span>
+          <ul className="bw-suggestions bw-location-results" aria-label={t('addEntry.nearbyRestaurants')}>
+            {suggestions.map(place => <li key={place.id}><button type="button" onClick={() => void selectCatalogRestaurant(place)}>
+              {place.name}{place.address ? ` · ${place.address}` : ''}{place.city ? ` · ${place.city}` : ''}
+            </button></li>)}
+          </ul>
+          <a className="bw-helper" href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer">© Overture Maps Foundation · © 2024 Foursquare Labs, Inc.</a>
         </>}
       {photoLocation && <Button size="small" onClick={dismissPhotoLocation}>{t('addEntry.dismissPhotoLocation')}</Button>}
     </div>;
@@ -2276,7 +2269,17 @@ export function AddEntryModal({
         normalizeName(canonicalCatalogRestaurantName(place.name)) === normalizeName(restaurantInput) &&
         (!visit.restaurant_country_code || place.country_code === visit.restaurant_country_code) &&
         (!visit.restaurant_city || normalizeName(place.city ?? '').includes(normalizeName(visit.restaurant_city))))}
-      photoInferred={Boolean(autoPhotoVisit.current)} restaurantName={restaurantInput} />
+      photoInferred={Boolean(autoPhotoVisit.current)} restaurantName={restaurantInput}
+      selectedPlace={selectedPlaceDetails} disabled={isBusy} onOpenMap={() => setMapOpen(true)}
+      onDismissPhoto={visit.is_delivery === false && !photoLocationDismissed && !visit.restaurant_place_id && photoLocation &&
+        photoLookup?.status !== 'loading' && !nearbyPhotoSuggestions(photoLookup?.places ?? [], photoLocation, visit.is_delivery).length
+        ? dismissPhotoLocation : undefined}
+      photoHint={visit.is_delivery === false && !photoLocationDismissed && !visit.restaurant_place_id && hasReadPhotoGps
+        ? !photoLocation ? t('addEntry.photoNoGps')
+          : photoLookup?.status === 'error' ? t('addEntry.photoLocationUnavailable')
+          : photoLookup?.status === 'done' && !nearbyPhotoSuggestions(photoLookup.places, photoLocation, visit.is_delivery).length
+            ? t('addEntry.photoNoNearby') : undefined
+        : undefined} />
   );
 
   const renderEditFields = () => (
@@ -2442,7 +2445,6 @@ export function AddEntryModal({
               </ul>
             ) : null}
             {renderCatalogSuggestions()}
-            {renderMapButton()}
           </div>
           {renderLocation()}
 
@@ -2800,7 +2802,6 @@ export function AddEntryModal({
               </ul>
             ) : null}
             {renderCatalogSuggestions()}
-            {renderMapButton()}
           </div>
           {renderLocation()}
           <div className="bw-field">

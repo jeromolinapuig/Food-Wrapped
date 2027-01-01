@@ -191,6 +191,7 @@ vi.mock('@mui/material', () => ({
     disabled,
     component,
     startIcon,
+    'aria-label': ariaLabel,
   }: ButtonHTMLAttributes<HTMLButtonElement> & {
     children: ReactNode;
     component?: string;
@@ -208,6 +209,7 @@ vi.mock('@mui/material', () => ({
       <button
         type={type}
         disabled={disabled}
+        aria-label={ariaLabel}
         onClick={onClick}
       >
         {startIcon}
@@ -296,6 +298,8 @@ vi.mock('@mui/icons-material', () => {
     CloseRounded: Icon,
     HomeRounded: Icon,
     MapRounded: Icon,
+    ExpandMoreRounded: Icon,
+    LocationOnOutlined: Icon,
     PhotoLibraryRounded: Icon,
     RestaurantRounded: Icon,
     Star: Icon,
@@ -496,6 +500,7 @@ describe('AddEntryModal wizard', () => {
     fireEvent.change(screen.getByLabelText('addEntry.restaurantLabel'), { target: { value: 'Example' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Example Burger · Example street · Madrid (ES)' }));
     await waitFor(() => expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('Example Burger'));
+    expect(screen.queryByText('addEntry.addRestaurantOption')).not.toBeInTheDocument();
     fireEvent.change(document.getElementById('bw-burger-name')!, { target: { value: 'Classic' } });
     clickContinue();
     await screen.findByText('addEntry.steps.4.title');
@@ -520,7 +525,14 @@ describe('AddEntryModal wizard', () => {
     expect(screen.getByLabelText('addEntry.burgerLabel')).toHaveValue('Classic');
     openMap();
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm branch' }));
-    await waitFor(() => expect(screen.getByLabelText('addEntry.locationCity')).toHaveValue('Valencia'));
+    await screen.findByText('Example street');
+    expect(screen.queryByLabelText('addEntry.locationCity')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'addEntry.locationOptional' })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
+    expect(screen.getByLabelText('addEntry.locationCity')).toHaveValue('Valencia');
+    expect(screen.getByLabelText('addEntry.locationCountry')).toHaveValue('ES');
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
+    expect(screen.queryByLabelText('addEntry.locationCity')).not.toBeInTheDocument();
     expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('Hundred');
     expect(screen.getByLabelText('addEntry.burgerLabel')).toHaveValue('Classic');
     clickContinue();
@@ -531,6 +543,34 @@ describe('AddEntryModal wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'addEntry.publish' }));
     await waitFor(() => expect(supabaseMock.state.entriesInsert).toHaveBeenCalledWith(expect.objectContaining({
       restaurant_place_id: 'map-branch', restaurant_city: 'Valencia', restaurant_country_code: 'ES', is_delivery: false,
+    })));
+  });
+
+  it('clears a confirmed map venue from the optional details without clearing the burger', async () => {
+    supabaseMock.state.visitEnabled = true;
+    renderModal();
+    await goToRestaurantIdentity();
+    await selectRestaurantAndFillBurger();
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.mapOpen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm branch' }));
+    await screen.findByText('Example street');
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.clearLocation' }));
+    expect(screen.queryByText('Example street')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'addEntry.locationOptional' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('Hundred');
+    expect(screen.getByLabelText('addEntry.burgerLabel')).toHaveValue('Classic');
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
+    expect(screen.getByLabelText('addEntry.locationCity')).toHaveValue('');
+    expect(screen.getByLabelText('addEntry.locationCountry')).toHaveValue('');
+    clickContinue();
+    await screen.findByText('addEntry.steps.4.title');
+    fillRatingAndPrice();
+    clickContinue();
+    await screen.findByText('addEntry.steps.5.title');
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.publish' }));
+    await waitFor(() => expect(supabaseMock.state.entriesInsert).toHaveBeenCalledWith(expect.objectContaining({
+      restaurant_place_id: null, restaurant_city: null, restaurant_country_code: null,
     })));
   });
 
@@ -560,7 +600,10 @@ describe('AddEntryModal wizard', () => {
     await addRestaurantPhoto();
     const suggestion = await screen.findByRole('button', { name: 'Murcia Test Burger · Example street · Murcia' });
     expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('');
-    await waitFor(() => expect(screen.getByLabelText('addEntry.locationCity')).toHaveValue('Murcia'));
+    await screen.findByText(/Murcia · (ES|Spain).*addEntry.locationEstimated/);
+    expect(screen.queryByLabelText('addEntry.locationCity')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
+    expect(screen.getByLabelText('addEntry.locationCity')).toHaveValue('Murcia');
     expect(screen.getByLabelText('addEntry.locationCountry')).toHaveValue('ES');
     fireEvent.click(suggestion);
     await waitFor(() => expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('Murcia Test Burger'));
@@ -591,7 +634,7 @@ describe('AddEntryModal wizard', () => {
     photoGpsMock.mockResolvedValue({ latitude: 37.99, longitude: -1.13 });
     supabaseMock.state.catalogRows = [{ id: 'murcia-venue', name: 'Murcia Test Burger', city: 'Murcia', country_code: 'ES', address: 'Example street', latitude: 37.99, longitude: -1.13, category: 'restaurant' }];
     await addRestaurantPhoto();
-    await waitFor(() => expect(screen.getByLabelText('addEntry.locationCity')).toHaveValue('Murcia'));
+    await screen.findByText(/Murcia · (ES|Spain).*addEntry.locationEstimated/);
     fireEvent.click(screen.getByRole('button', { name: 'addEntry.dismissPhotoLocation' }));
     expect(screen.queryByText('addEntry.nearbyRestaurants')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
@@ -601,6 +644,8 @@ describe('AddEntryModal wizard', () => {
   it('explains that a photo without valid GPS has no automatic location', async () => {
     supabaseMock.state.visitEnabled = true;
     await addRestaurantPhoto();
+    expect(screen.queryByText('addEntry.photoNoGps')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.locationOptional' }));
     expect(screen.getByText('addEntry.photoNoGps')).toBeInTheDocument();
     expect(screen.queryByText('addEntry.nearbyRestaurants')).not.toBeInTheDocument();
   });

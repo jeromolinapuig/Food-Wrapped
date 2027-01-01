@@ -55,6 +55,7 @@
   "consentLabel": "He leído y acepto los términos de uso y las normas de la comunidad.",
   "accept": "Aceptar y continuar",
   "consentError": "No hemos podido completar esta acción. Comprueba tu conexión e inténtalo de nuevo.",
+  "profileOptions": "Opciones del perfil",
   "reportUser": "Denunciar usuario",
   "reportReason": "Motivo",
   "reportSelectReason": "Selecciona un motivo",

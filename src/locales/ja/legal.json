@@ -55,6 +55,7 @@
   "consentLabel": "利用規約とコミュニティガイドラインを読み、同意します。",
   "accept": "同意して続ける",
   "consentError": "操作を完了できませんでした。接続を確認して再試行してください。",
+  "profileOptions": "プロフィールのオプション",
   "reportUser": "ユーザーを報告",
   "reportReason": "理由",
   "reportSelectReason": "理由を選択",

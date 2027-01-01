@@ -1,5 +1,4 @@
-import { UserBlockPanel } from '../UserBlockPanel/UserBlockPanel';
-import { UserReportPanel } from '../UserReportPanel/UserReportPanel';
+import { ProfileSafetyMenu } from '../UserReportPanel/ProfileSafetyMenu';
 import { useNativeCache } from '../../context/NativeCacheContext';
 import type { NativeProfile } from '../../lib/nativeCache';
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from 'react';
@@ -556,16 +555,13 @@ export function UserDashboardPage({
               </button>
               <TopMenu theme={theme} onToggleTheme={onToggleTheme} />
             </div>
+          ) : !isAdminView && !loading && profile && viewerId && viewerId !== userId ? (
+            <ProfileSafetyMenu key={`${viewerId}:${userId}`} viewerId={viewerId} targetId={userId} label={profile.username}
+              onBlocked={() => navigate("/feed", { replace: true })} />
           ) : undefined}
         />
 
         <main className="bw-main">
-          {!isOwnProfile && !isAdminView && !loading && profile && viewerId && viewerId !== userId && (
-            <div className="bw-profile-safety-actions">
-              <UserReportPanel key={`${viewerId}:${userId}`} reportedUserId={userId} viewerId={viewerId} />
-              <UserBlockPanel key={`block:${viewerId}:${userId}`} viewerId={viewerId} targetId={userId} label={profile.username} onBlocked={() => navigate("/feed", { replace: true })} />
-            </div>
-          )}
           {privacyBlocked ? (
             <div className="bw-card bw-private-card">
               Este perfil es privado.

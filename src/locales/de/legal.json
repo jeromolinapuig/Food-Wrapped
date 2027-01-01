@@ -55,6 +55,7 @@
   "consentLabel": "Ich habe die Nutzungsbedingungen und Community-Regeln gelesen und akzeptiere sie.",
   "accept": "Akzeptieren und fortfahren",
   "consentError": "Die Aktion konnte nicht abgeschlossen werden. Prüfe deine Verbindung und versuche es erneut.",
+  "profileOptions": "Profiloptionen",
   "reportUser": "Nutzer melden",
   "reportReason": "Grund",
   "reportSelectReason": "Grund auswählen",
