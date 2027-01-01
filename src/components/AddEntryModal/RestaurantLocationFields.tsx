@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { ExpandMoreRounded, LocationOnOutlined, MapRounded } from '@mui/icons-material';
+import { ExpandMoreRounded, LocationOnOutlined } from '@mui/icons-material';
 import { Autocomplete, Button, Checkbox, FormControlLabel, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { COUNTRY_CODES, type RestaurantVisit, type CatalogPlace } from '../../utils/restaurantVisit';
@@ -13,7 +13,7 @@ export function DeliveryCheckbox({ visit, onChange }: { visit: RestaurantVisit; 
   />{visit.is_delivery === null && <div className="bw-helper">{t('addEntry.deliveryUnknown')}</div>}</div>;
 }
 
-export function RestaurantLocationFields({ visit, onChange, places, photoInferred, restaurantName, selectedPlace, photoHint, onDismissPhoto, onOpenMap, disabled }: {
+export function RestaurantLocationFields({ visit, onChange, places, photoInferred, restaurantName, selectedPlace, photoHint, onDismissPhoto, disabled }: {
   visit: RestaurantVisit;
   onChange: (value: RestaurantVisit) => void;
   places: CatalogPlace[];
@@ -22,7 +22,6 @@ export function RestaurantLocationFields({ visit, onChange, places, photoInferre
   selectedPlace: CatalogPlace | null;
   photoHint?: string;
   onDismissPhoto?: () => void;
-  onOpenMap: () => void;
   disabled?: boolean;
 }) {
   const { t, i18n } = useTranslation();
@@ -51,10 +50,6 @@ export function RestaurantLocationFields({ visit, onChange, places, photoInferre
         </span>
         <ExpandMoreRounded aria-hidden="true" className={expanded ? 'is-expanded' : ''} />
       </button>
-      <Button type="button" size="small" variant="text" startIcon={<MapRounded />} onClick={() => { setExpanded(false); onOpenMap(); }}
-        aria-label={t('addEntry.mapOpen')} disabled={disabled} className="bw-location-map-button">
-        {t('addEntry.mapShort')}
-      </Button>
     </div>
     {selected?.address && !expanded && <div className="bw-location-address" title={selected.address}>{selected.address}</div>}
     <div id={id} hidden={!expanded}>

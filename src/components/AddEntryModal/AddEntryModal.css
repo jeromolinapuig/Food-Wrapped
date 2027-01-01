@@ -942,20 +942,18 @@
 .bw-location-toggle > svg { flex: 0 0 auto; color: var(--bw-text-muted); font-size: 20px; transition: transform .18s ease; }
 .bw-location-toggle > svg.is-expanded { transform: rotate(180deg); }
 .bw-location-toggle:focus-visible { outline: 2px solid var(--bw-accent); outline-offset: 2px; }
-.bw-location-card .bw-location-map-button.MuiButton-root {
-  flex: 0 0 auto;
-  min-width: 44px;
-  min-height: 44px;
-  max-width: 42%;
-  padding: 6px 10px;
-  border-radius: 12px;
-  text-transform: none;
-  background: var(--bw-surface);
-  border: 1px solid var(--bw-border, rgba(128, 128, 128, .22));
-  color: var(--bw-text);
-  font-size: .8rem;
+.bw-restaurant-map-button.MuiIconButton-root {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  margin-inline-end: -6px;
+  color: var(--bw-accent);
+  background: var(--bw-accent-soft);
 }
-.bw-location-map-button .MuiButton-startIcon { margin-inline: 0 5px; color: var(--bw-accent); }
+.bw-restaurant-map-button.MuiIconButton-root.Mui-disabled {
+  color: var(--bw-text-muted);
+  opacity: .5;
+}
 .bw-location-details {
   display: grid;
   gap: 12px;

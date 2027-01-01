@@ -18,6 +18,7 @@ import {
   CameraAltRounded,
   CloseRounded,
   HomeRounded,
+  MapRounded,
   PhotoLibraryRounded,
   RestaurantRounded,
   Star,
@@ -29,6 +30,8 @@ import {
   CssBaseline,
   Dialog,
   DialogContent,
+  IconButton,
+  InputAdornment,
   MenuItem,
   TextField,
   ThemeProvider,
@@ -2263,6 +2266,21 @@ export function AddEntryModal({
       {photoLocation && <Button size="small" onClick={dismissPhotoLocation}>{t('addEntry.dismissPhotoLocation')}</Button>}
     </div>;
   };
+  const restaurantMapAdornment = visitReady ? (
+    <InputAdornment position="end">
+      <IconButton
+        type="button"
+        edge="end"
+        className="bw-restaurant-map-button"
+        aria-label={t('addEntry.mapOpen')}
+        title={t('addEntry.mapShort')}
+        disabled={isBusy}
+        onClick={() => setMapOpen(true)}
+      >
+        <MapRounded fontSize="small" />
+      </IconButton>
+    </InputAdornment>
+  ) : undefined;
   const renderLocation = () => visitReady && burgerSource === 'restaurant' && (
     <RestaurantLocationFields key={entry?.id ?? 'new'} visit={visit} onChange={updateVisit}
       places={catalogPlaces.filter(place =>
@@ -2270,7 +2288,7 @@ export function AddEntryModal({
         (!visit.restaurant_country_code || place.country_code === visit.restaurant_country_code) &&
         (!visit.restaurant_city || normalizeName(place.city ?? '').includes(normalizeName(visit.restaurant_city))))}
       photoInferred={Boolean(autoPhotoVisit.current)} restaurantName={restaurantInput}
-      selectedPlace={selectedPlaceDetails} disabled={isBusy} onOpenMap={() => setMapOpen(true)}
+      selectedPlace={selectedPlaceDetails} disabled={isBusy}
       onDismissPhoto={visit.is_delivery === false && !photoLocationDismissed && !visit.restaurant_place_id && photoLocation &&
         photoLookup?.status !== 'loading' && !nearbyPhotoSuggestions(photoLookup?.places ?? [], photoLocation, visit.is_delivery).length
         ? dismissPhotoLocation : undefined}
@@ -2410,6 +2428,7 @@ export function AddEntryModal({
             <TextField
               id="bw-restaurant"
               label={t('addEntry.restaurantLabel')}
+              slotProps={{ input: { endAdornment: restaurantMapAdornment } }}
               value={restaurantInput}
               onChange={(event) => void handleRestaurantChange(event.target.value)}
               placeholder={t('addEntry.restaurantPlaceholder')}
@@ -2760,6 +2779,7 @@ export function AddEntryModal({
             <TextField
               id="bw-restaurant"
               label={t('addEntry.restaurantLabel')}
+              slotProps={{ input: { endAdornment: restaurantMapAdornment } }}
               value={restaurantInput}
               onChange={(event) =>
                 void handleRestaurantChange(event.target.value)

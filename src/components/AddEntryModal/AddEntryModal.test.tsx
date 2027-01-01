@@ -184,6 +184,9 @@ vi.mock('../RestaurantMap/RestaurantMapDialog', () => ({
 vi.mock('@mui/material', () => ({
   Dialog: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   DialogContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  InputAdornment: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  IconButton: ({ children, onClick, disabled, 'aria-label': ariaLabel }: ButtonHTMLAttributes<HTMLButtonElement>) =>
+    <button type="button" aria-label={ariaLabel} onClick={onClick} disabled={disabled}>{children}</button>,
   Button: ({
     children,
     onClick,
@@ -235,6 +238,7 @@ vi.mock('@mui/material', () => ({
     type,
     helperText,
     inputProps,
+    slotProps,
     error,
   }: {
     id?: string;
@@ -246,8 +250,10 @@ vi.mock('@mui/material', () => ({
     type?: string;
     helperText?: ReactNode;
     inputProps?: InputHTMLAttributes<HTMLInputElement>;
+    slotProps?: { input?: { endAdornment?: ReactNode } };
     error?: boolean;
   }) => (
+    <div data-testid="mock-textfield">
     <label>
       {label}
       {select ? (
@@ -275,6 +281,8 @@ vi.mock('@mui/material', () => ({
       )}
       {helperText ? <span>{helperText}</span> : null}
     </label>
+    {slotProps?.input?.endAdornment}
+    </div>
   ),
   ThemeProvider: ({ children }: { children: ReactNode }) => (
     <div>{children}</div>
@@ -518,6 +526,9 @@ describe('AddEntryModal wizard', () => {
     renderModal();
     await goToRestaurantIdentity();
     await selectRestaurantAndFillBurger();
+    const mapButton = screen.getByRole('button', { name: 'addEntry.mapOpen' });
+    expect(screen.getByLabelText('addEntry.restaurantLabel').closest('[data-testid="mock-textfield"]')).toContainElement(mapButton);
+    expect(mapButton.closest('.bw-location-card')).toBeNull();
     const openMap = () => fireEvent.click(screen.getByRole('button', { name: 'addEntry.mapOpen' }));
     openMap();
     fireEvent.click(await screen.findByRole('button', { name: 'Close map' }));
@@ -544,6 +555,16 @@ describe('AddEntryModal wizard', () => {
     await waitFor(() => expect(supabaseMock.state.entriesInsert).toHaveBeenCalledWith(expect.objectContaining({
       restaurant_place_id: 'map-branch', restaurant_city: 'Valencia', restaurant_country_code: 'ES', is_delivery: false,
     })));
+  });
+
+  it('opens the map from the restaurant search field when editing an entry', async () => {
+    supabaseMock.state.visitEnabled = true;
+    renderModal({ mode: 'edit', entry: restaurantEntry });
+    const mapButton = await screen.findByRole('button', { name: 'addEntry.mapOpen' });
+    expect(screen.getByLabelText('addEntry.restaurantLabel').closest('[data-testid="mock-textfield"]')).toContainElement(mapButton);
+    fireEvent.click(mapButton);
+    fireEvent.click(await screen.findByRole('button', { name: 'Close map' }));
+    expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('Hundred');
   });
 
   it('clears a confirmed map venue from the optional details without clearing the burger', async () => {

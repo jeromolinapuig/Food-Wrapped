@@ -4,7 +4,7 @@
 
 ## 1.19.0
 
-- Simplified optional restaurant location to a compact expandable card with a map shortcut and selected venue summary. Manual details and GPS guidance stay available on demand. Report and block actions now live in a single profile options menu, preserving the existing confirmation dialogs and feedback.
+- Simplified optional restaurant location to a compact expandable card with a selected venue summary and a map shortcut integrated into the restaurant search field. Manual details and GPS guidance stay available on demand. Report and block actions now live in a single profile options menu, preserving the existing confirmation dialogs and feedback.
 
 - Mark restaurant burgers as delivery orders in the first step, retaining the existing large restaurant/homemade choices. Older entries retain unknown delivery status until edited.
 - Optional restaurant city, country and specific venue; find real places from an independently imported Overture Maps catalog alongside existing restaurants without changing burger rankings.
