@@ -1,0 +1,13 @@
+.bw-map-dialog { overflow: hidden; }
+.bw-map-header { padding-top: max(12px, env(safe-area-inset-top)); }
+.bw-map-content { overscroll-behavior: contain; padding-bottom: max(16px, env(safe-area-inset-bottom)) !important; }
+.bw-map-wrap { position: relative; flex: 1 0 280px; min-height: 280px; height: min(45dvh, 480px); border: 1px solid; border-radius: 22px; overflow: hidden; }
+.bw-map-canvas { position: absolute; inset: 0; touch-action: none; }
+.bw-map-status { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: inherit; pointer-events: none; }
+.bw-map-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 0.75rem; }
+.bw-map-legend span { display: inline-flex; gap: 5px; align-items: center; }
+.bw-map-legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.bw-map-search-results { max-height: 190px; overflow: auto; flex-shrink: 0; }
+.bw-map-attribution { color: inherit; text-decoration: underline; }
+.bw-map-canvas .maplibregl-ctrl-group { border-radius: 14px; overflow: hidden; }
+@media (max-width: 599px) { .bw-map-wrap { flex-basis: 300px; min-height: 260px; } }

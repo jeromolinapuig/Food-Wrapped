@@ -3,6 +3,8 @@ import {
   type ChangeEvent,
   type FormEvent,
   type SyntheticEvent,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -16,6 +18,7 @@ import {
   CameraAltRounded,
   CloseRounded,
   HomeRounded,
+  MapRounded,
   PhotoLibraryRounded,
   RestaurantRounded,
   Star,
@@ -25,6 +28,8 @@ import {
 import {
   Button,
   CssBaseline,
+  Dialog,
+  DialogContent,
   MenuItem,
   TextField,
   ThemeProvider,
@@ -67,6 +72,16 @@ import { ExtraPhotoImage, LocalExtraPhotoImage } from '../common/ExtraPhotoImage
 import '../../styles/shared.css';
 import 'react-image-crop/dist/ReactCrop.css';
 import './AddEntryModal.css';
+
+const RestaurantMapDialog = lazy(() => import('../RestaurantMap/RestaurantMapDialog').catch(() => ({
+  default: function MapUnavailable({ onClose }: { onClose: () => void; visit: RestaurantVisit; photo: PhotoLocation | null; restaurantName?: string; onSelect: (place: CatalogPlace) => void }) {
+    const { t } = useTranslation();
+    return <Dialog open onClose={onClose}><DialogContent>
+      <p>{t('addEntry.mapUnavailable')}</p>
+      <Button onClick={onClose}>{t('common.cancel')}</Button>
+    </DialogContent></Dialog>;
+  },
+})));
 
 type MeatType = 'beef' | 'chicken' | 'vegan' | 'other';
 type BurgerSource = 'restaurant' | 'homemade';
@@ -289,6 +304,7 @@ export function AddEntryModal({
   const [visit, setVisit] = useState<RestaurantVisit>({ ...EMPTY_VISIT });
   const initialVisit = useRef(JSON.stringify(EMPTY_VISIT));
   const [visitReady, setVisitReady] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const catalogSelectionId = useRef(0);
   const [catalogPlaces, setCatalogPlaces] = useState<CatalogPlace[]>([]);
   const [photoLocation, setPhotoLocation] = useState<PhotoLocation | null>(null);
@@ -619,6 +635,7 @@ export function AddEntryModal({
     if (!open) return;
     let active = true;
     setVisitReady(false);
+    setMapOpen(false);
     catalogSelectionId.current += 1;
     setCatalogPlaces([]);
     setPhotoLocation(null);
@@ -1097,6 +1114,7 @@ export function AddEntryModal({
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (mapOpen) return;
       if (event.key === 'Tab') {
         const container =
           document.querySelector<HTMLElement>(
@@ -1155,6 +1173,7 @@ export function AddEntryModal({
     cancelPhotoCrop,
     draftToResume,
     exitConfirmOpen,
+    mapOpen,
     open,
     pendingBurgerSource,
     photoCropSrc,
@@ -2168,19 +2187,29 @@ export function AddEntryModal({
     const matches = await fetchRestaurantOptions(canonicalName);
     if (selectionId !== catalogSelectionId.current) return;
     const exact = matches.find(option => normalizeName(option.name) === normalizeName(canonicalName));
+    const preserveBurger = normalizeName(canonicalCatalogRestaurantName(restaurantInput)) === normalizeName(canonicalName);
     if (exact) {
-      selectRestaurant(exact);
+      selectRestaurant(exact, preserveBurger);
     } else {
       setRestaurantInput(canonicalName);
       setSelectedRestaurant(null);
       setRestaurantApprovedName(canonicalName);
-      setSelectedBurger(null);
-      setBurgerInput('');
-      setBurgerSuggestions([]);
+      if (!preserveBurger) {
+        setSelectedBurger(null);
+        setBurgerInput('');
+        setBurgerSuggestions([]);
+      }
+      setStepErrors(current => ({ ...current, restaurant: undefined }));
       setRestaurantSuggestions([]);
     }
     setVisit(current => visitFromPlace(current, place));
   };
+  const renderMapButton = () => visitReady && (
+    <Button type="button" variant="outlined" size="small" startIcon={<MapRounded />} disabled={isBusy}
+      onClick={() => setMapOpen(true)} sx={{ alignSelf: 'flex-start' }}>
+      {t('addEntry.mapOpen')}
+    </Button>
+  );
   const renderCatalogSuggestions = () => visitReady && !selectedRestaurant && !restaurantApprovedName && catalogPlaces.length > 0 ? (
     <ul className="bw-suggestions bw-location-results" aria-label={t('addEntry.catalogResults')}>
       {catalogPlaces.slice(0, 8).map(place => <li key={place.id}>
@@ -2413,6 +2442,7 @@ export function AddEntryModal({
               </ul>
             ) : null}
             {renderCatalogSuggestions()}
+            {renderMapButton()}
           </div>
           {renderLocation()}
 
@@ -2770,6 +2800,7 @@ export function AddEntryModal({
               </ul>
             ) : null}
             {renderCatalogSuggestions()}
+            {renderMapButton()}
           </div>
           {renderLocation()}
           <div className="bw-field">
@@ -3435,6 +3466,16 @@ export function AddEntryModal({
           </div>
         </div>
       ) : null}
+      {mapOpen && <Suspense fallback={<Dialog open onClose={() => setMapOpen(false)}><DialogContent>
+        <LoadingSpinner inline label={t('addEntry.mapLoading')} />
+        <Button onClick={() => setMapOpen(false)}>{t('common.cancel')}</Button>
+      </DialogContent></Dialog>}>
+        <RestaurantMapDialog visit={visit} restaurantName={restaurantInput} photo={visit.is_delivery === false && !photoLocationDismissed ? photoLocation : null}
+          onClose={() => setMapOpen(false)} onSelect={place => {
+            setMapOpen(false);
+            void selectCatalogRestaurant(place);
+          }} />
+      </Suspense>}
     </ThemeProvider>
   );
 }

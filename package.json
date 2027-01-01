@@ -39,6 +39,7 @@
     "heic-to": "1.5.2",
     "html2canvas": "1.4.1",
     "i18next": "^25.8.0",
+    "maplibre-gl": "6.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-easy-crop": "^4.7.5",

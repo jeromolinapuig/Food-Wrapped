@@ -175,7 +175,15 @@ vi.mock('react-image-crop', async (importOriginal) => {
   };
 });
 
+vi.mock('../RestaurantMap/RestaurantMapDialog', () => ({
+  default: ({ onClose, onSelect }: { onClose: () => void; onSelect: (place: unknown) => void }) => <div data-testid="restaurant-map">
+    <button onClick={onClose}>Close map</button>
+    <button onClick={() => onSelect({ id: 'map-branch', name: 'Hundred Burgers', city: 'Valencia', country_code: 'ES', address: 'Example street', latitude: 39.47, longitude: -0.37, category: 'burger_restaurant' })}>Confirm branch</button>
+  </div>,
+}));
 vi.mock('@mui/material', () => ({
+  Dialog: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  DialogContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Button: ({
     children,
     onClick,
@@ -287,6 +295,7 @@ vi.mock('@mui/icons-material', () => {
     CameraAltRounded: Icon,
     CloseRounded: Icon,
     HomeRounded: Icon,
+    MapRounded: Icon,
     PhotoLibraryRounded: Icon,
     RestaurantRounded: Icon,
     Star: Icon,
@@ -496,6 +505,32 @@ describe('AddEntryModal wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'addEntry.publish' }));
     await waitFor(() => expect(supabaseMock.state.entriesInsert).toHaveBeenCalledWith(expect.objectContaining({
       is_delivery: false, restaurant_city: 'Madrid', restaurant_country_code: 'ES', restaurant_place_id: 'venue-123',
+    })));
+  });
+
+  it('opens the optional map, preserves the burger on cancel and confirms a chain branch', async () => {
+    supabaseMock.state.visitEnabled = true;
+    renderModal();
+    await goToRestaurantIdentity();
+    await selectRestaurantAndFillBurger();
+    const openMap = () => fireEvent.click(screen.getByRole('button', { name: 'addEntry.mapOpen' }));
+    openMap();
+    fireEvent.click(await screen.findByRole('button', { name: 'Close map' }));
+    expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('Hundred');
+    expect(screen.getByLabelText('addEntry.burgerLabel')).toHaveValue('Classic');
+    openMap();
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm branch' }));
+    await waitFor(() => expect(screen.getByLabelText('addEntry.locationCity')).toHaveValue('Valencia'));
+    expect(screen.getByLabelText('addEntry.restaurantLabel')).toHaveValue('Hundred');
+    expect(screen.getByLabelText('addEntry.burgerLabel')).toHaveValue('Classic');
+    clickContinue();
+    await screen.findByText('addEntry.steps.4.title');
+    fillRatingAndPrice();
+    clickContinue();
+    await screen.findByText('addEntry.steps.5.title');
+    fireEvent.click(screen.getByRole('button', { name: 'addEntry.publish' }));
+    await waitFor(() => expect(supabaseMock.state.entriesInsert).toHaveBeenCalledWith(expect.objectContaining({
+      restaurant_place_id: 'map-branch', restaurant_city: 'Valencia', restaurant_country_code: 'ES', is_delivery: false,
     })));
   });
 
