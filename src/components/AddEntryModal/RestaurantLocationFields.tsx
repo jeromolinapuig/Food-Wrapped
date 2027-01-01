@@ -4,13 +4,19 @@ import { Autocomplete, Button, Checkbox, FormControlLabel, TextField } from '@mu
 import { useTranslation } from 'react-i18next';
 import { COUNTRY_CODES, type RestaurantVisit, type CatalogPlace } from '../../utils/restaurantVisit';
 
-export function DeliveryCheckbox({ visit, onChange }: { visit: RestaurantVisit; onChange: (value: RestaurantVisit) => void }) {
+export function DeliveryCheckbox({ visit, onChange, disabled }: { visit: RestaurantVisit; onChange: (value: RestaurantVisit) => void; disabled: boolean }) {
   const { t } = useTranslation();
-  return <div><FormControlLabel
+  return <div className="bw-delivery-field"><FormControlLabel
     className="bw-delivery-toggle"
-    control={<Checkbox checked={visit.is_delivery === true} indeterminate={visit.is_delivery === null} onChange={(_, checked) => onChange({ ...visit, is_delivery: checked })} />}
+    disabled={disabled}
+    control={<Checkbox
+      disabled={disabled}
+      checked={!disabled && visit.is_delivery === true}
+      indeterminate={!disabled && visit.is_delivery === null}
+      onChange={(_, checked) => { if (!disabled) onChange({ ...visit, is_delivery: checked }); }}
+    />}
     label={t('addEntry.delivery')}
-  />{visit.is_delivery === null && <div className="bw-helper">{t('addEntry.deliveryUnknown')}</div>}</div>;
+  />{!disabled && visit.is_delivery === null && <div className="bw-helper">{t('addEntry.deliveryUnknown')}</div>}</div>;
 }
 
 export function RestaurantLocationFields({ visit, onChange, places, photoInferred, restaurantName, selectedPlace, photoHint, onDismissPhoto, disabled }: {

@@ -865,13 +865,25 @@
   background: rgb(0 0 0 / 65%);
 }
 
+.bw-delivery-field {
+  width: 100%;
+  min-width: 0;
+}
 .bw-delivery-toggle {
+  width: 100%;
+  box-sizing: border-box;
   align-self: stretch;
   margin: 0 !important;
   padding: 4px 12px;
   min-height: 48px;
   border: 1px solid var(--bw-border, rgba(128, 128, 128, 0.3));
   border-radius: 14px;
+}
+.bw-delivery-toggle.Mui-disabled {
+  cursor: not-allowed;
+}
+.bw-delivery-toggle.Mui-disabled .MuiFormControlLabel-label {
+  color: var(--bw-text-muted);
 }
 .bw-restaurant-location {
   align-items: stretch;

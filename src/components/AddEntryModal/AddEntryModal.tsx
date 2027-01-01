@@ -2404,7 +2404,7 @@ export function AddEntryModal({
         </div>
       </div>
 
-      {visitReady && burgerSource === 'restaurant' && <DeliveryCheckbox visit={visit} onChange={updateVisit} />}
+      <DeliveryCheckbox visit={visit} onChange={updateVisit} disabled={!visitReady || burgerSource !== 'restaurant'} />
       {burgerSource === 'homemade' ? (
         <div className="bw-field">
           <TextField
@@ -2604,7 +2604,7 @@ export function AddEntryModal({
             </p>
           ) : null}
         </div>
-        {visitReady && burgerSource === 'restaurant' && <DeliveryCheckbox visit={visit} onChange={updateVisit} />}
+        <DeliveryCheckbox visit={visit} onChange={updateVisit} disabled={!visitReady || burgerSource !== 'restaurant'} />
         </>
       );
     }

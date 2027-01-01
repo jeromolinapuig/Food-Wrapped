@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.19.1
+
+- Keep the full-width delivery option visible for all burger origins when creating or editing a post, enabled only for restaurant burgers.
+
 ## 1.19.0
 
 - Show the Home year selector immediately from 2027 onward, without waiting for historical entries; older years remain unavailable until their availability is verified.
