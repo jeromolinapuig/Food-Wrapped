@@ -1,5 +1,4 @@
-import { UserBlockPanel } from '../UserBlockPanel/UserBlockPanel';
-import { UserReportPanel } from '../UserReportPanel/UserReportPanel';
+import { ProfileSafetyMenu } from '../UserReportPanel/ProfileSafetyMenu';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
@@ -279,9 +278,15 @@ export function UserProfileModal({
     <ModalBase onClose={onClose} modalClassName="bw-modal bw-user-profile-modal">
         <div className="bw-modal-header" style={{ justifyContent: 'space-between' }}>
           <div className="bw-modal-title" style={{ margin: 0 }}>{t('userProfileModal.title')}</div>
-          <button type="button" className="bw-icon-button" onClick={onClose} aria-label={t('common.close')}>
-            <Close fontSize="small" />
-          </button>
+          <div className="bw-user-profile-header-actions">
+            {session && !loading && profile && session.user.id !== profile.id && (
+              <ProfileSafetyMenu key={`${session.user.id}:${profile.id}`} viewerId={session.user.id} targetId={profile.id}
+                label={profile.username ?? profile.display_name} onBlocked={() => { onFollowChange?.(profile.id, false); onClose(); }} />
+            )}
+            <button type="button" className="bw-icon-button" onClick={onClose} aria-label={t('common.close')}>
+              <Close fontSize="small" />
+            </button>
+          </div>
         </div>
 
         {loading && <LoadingSpinner label={t('userProfileModal.loadingProfile')} />}
@@ -362,12 +367,6 @@ export function UserProfileModal({
                 </p>
               )}
             </div>
-            {session && session.user.id !== profile.id && (
-              <div className="bw-profile-safety-actions bw-profile-safety-actions--center">
-                <UserReportPanel key={`${session.user.id}:${profile.id}`} reportedUserId={profile.id} viewerId={session.user.id} />
-                <UserBlockPanel key={`block:${session.user.id}:${profile.id}`} viewerId={session.user.id} targetId={profile.id} label={profile.username ?? profile.display_name} onBlocked={() => { onFollowChange?.(profile.id, false); onClose(); }} />
-              </div>
-            )}
           </div>
         )}
       </ModalBase>

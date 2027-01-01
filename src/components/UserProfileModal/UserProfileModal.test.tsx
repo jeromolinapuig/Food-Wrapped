@@ -84,12 +84,15 @@ describe('UserProfileModal', () => {
       />
     );
 
-    const report = await screen.findByRole('button', { name: 'legal.reportUser' });
-    const block = screen.getByRole('button', { name: 'legal.blockUser' });
-    const actions = report.closest('.bw-profile-safety-actions');
-    expect(actions).toContainElement(block);
-    expect(report).toHaveClass('bw-safety-button');
-    expect(block).toHaveClass('bw-safety-button');
+    const options = await screen.findByRole('button', { name: 'legal.profileOptions' });
+    expect(screen.queryByRole('button', { name: 'legal.reportUser' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'legal.blockUser' })).not.toBeInTheDocument();
+    fireEvent.click(options);
+    expect(await screen.findByRole('menuitem', { name: 'legal.reportUser' })).toBeVisible();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'legal.blockUser' }));
+    expect(await screen.findByRole('dialog', { name: 'legal.blockUser' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'userProfileModal.follow' }));
 
     await waitFor(() => {

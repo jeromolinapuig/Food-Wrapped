@@ -7,19 +7,22 @@ import { LoadingSpinner } from '../common/LoadingSpinner';
 import { notifyUserBlocksChanged } from '../../lib/userBlockEvents';
 import '../UserReportPanel/UserReportPanel.css';
 
-export function UserBlockPanel({ viewerId, targetId, label, onBlocked }: Readonly<{
+export function UserBlockPanel({ viewerId, targetId, label, onBlocked, dialogControl }: Readonly<{
   viewerId: string; targetId: string; label?: string | null; onBlocked: () => void;
+  dialogControl?: { open: boolean; onClose: () => void };
 }>) {
   const { t } = useTranslation();
   const dialogId = useId();
   const submitting = useRef(false);
-  const [confirm, setConfirm] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const confirm = dialogControl?.open ?? internalOpen;
+  const close = () => { if (dialogControl) dialogControl.onClose(); else setInternalOpen(false); };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   if (!viewerId || viewerId === targetId) return null;
   const cancel = () => {
     if (submitting.current) return;
-    setConfirm(false);
+    close();
     setError(false);
   };
   const block = async () => {
@@ -32,17 +35,17 @@ export function UserBlockPanel({ viewerId, targetId, label, onBlocked }: Readonl
         blocked_user_id: targetId, label: label?.trim().slice(0, 80) || null,
       });
       if (result.error && result.error.code !== '23505') throw result.error;
-      setConfirm(false);
+      close();
       onBlocked();
       notifyUserBlocksChanged('blocked');
     } catch { setError(true); }
     finally { submitting.current = false; setBusy(false); }
   };
-  return <div className="bw-profile-safety-action">
-    <button type="button" className="bw-btn bw-btn-ghost bw-safety-button" aria-haspopup="dialog" onClick={() => setConfirm(true)}>
+  return <>
+    {!dialogControl && <div className="bw-profile-safety-action"><button type="button" className="bw-btn bw-btn-ghost bw-safety-button" aria-haspopup="dialog" onClick={() => setInternalOpen(true)}>
       <BlockOutlined aria-hidden="true" fontSize="small" />
       <span>{t('legal.blockUser')}</span>
-    </button>
+    </button></div>}
     <Dialog
       open={confirm}
       onClose={cancel}
@@ -65,5 +68,5 @@ export function UserBlockPanel({ viewerId, targetId, label, onBlocked }: Readonl
         </div>
       </div>
     </Dialog>
-  </div>;
+  </>;
 }

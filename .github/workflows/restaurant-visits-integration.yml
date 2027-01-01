@@ -1,0 +1,30 @@
+name: Restaurant visit migration
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/test-restaurant-visits.sql'
+      - '.github/workflows/restaurant-visits-integration.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable-test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify migration, legacy compatibility, permissions and catalog references
+        env:
+          PGPASSWORD: disposable-test
+        run: psql -h localhost -U postgres -d postgres -f scripts/test-restaurant-visits.sql

@@ -7,12 +7,14 @@ import { ReportDialog } from './ReportDialog';
 import './UserReportPanel.css';
 
 type ReportTarget = { reportedUserId: string; commentId?: never } | { commentId: string; reportedUserId: string };
-type ReportProps = ReportTarget & { viewerId: string };
+type ReportProps = ReportTarget & { viewerId: string; dialogControl?: { open: boolean; onClose: () => void } };
 
-export function UserReportPanel({ reportedUserId, viewerId, commentId }: Readonly<ReportProps>) {
+export function UserReportPanel({ reportedUserId, viewerId, commentId, dialogControl }: Readonly<ReportProps>) {
   const titleKey = commentId ? 'legal.reportComment' : 'legal.reportUser';
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = dialogControl?.open ?? internalOpen;
+  const close = () => { if (dialogControl) dialogControl.onClose(); else setInternalOpen(false); };
   if (!reportedUserId || !viewerId || reportedUserId === viewerId) return null;
 
   const submit = async (reason: ReportReason, details: string | null): Promise<ReportOutcome> => {
@@ -28,12 +30,13 @@ export function UserReportPanel({ reportedUserId, viewerId, commentId }: Readonl
   };
 
   return (
-    <div className={commentId ? 'bw-comment-report' : 'bw-profile-safety-action'}>
-      <button type="button" className="bw-btn bw-btn-ghost bw-safety-button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+    <>
+      {!dialogControl && <div className={commentId ? 'bw-comment-report' : 'bw-profile-safety-action'}>
+      <button type="button" className="bw-btn bw-btn-ghost bw-safety-button" aria-haspopup="dialog" onClick={() => setInternalOpen(true)}>
         <FlagOutlined aria-hidden="true" fontSize="small" />
         <span>{t(titleKey)}</span>
-      </button>
-      <ReportDialog key={`${commentId ?? reportedUserId}:${viewerId}`} open={open} onClose={() => setOpen(false)} titleKey={titleKey} includeDetails onSubmit={submit} />
-    </div>
+      </button></div>}
+      <ReportDialog key={`${commentId ?? reportedUserId}:${viewerId}`} open={open} onClose={close} titleKey={titleKey} includeDetails onSubmit={submit} />
+    </>
   );
 }

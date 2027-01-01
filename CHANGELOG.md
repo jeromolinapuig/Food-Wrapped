@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 1.19.0
+
+- Show the Home year selector immediately from 2027 onward, without waiting for historical entries; older years remain unavailable until their availability is verified.
+
+- Simplified optional restaurant location to a compact expandable card with a selected venue summary and a map shortcut integrated into the restaurant search field. Manual details and GPS guidance stay available on demand. Report and block actions now live in a single profile options menu, preserving the existing confirmation dialogs and feedback.
+
+- Mark restaurant burgers as delivery orders in the first step, retaining the existing large restaurant/homemade choices. Older entries retain unknown delivery status until edited.
+- Optional restaurant city, country and specific venue; find real places from an independently imported Overture Maps catalog alongside existing restaurants without changing burger rankings.
+- Search imported restaurant venues across Spain (plus the existing Tokyo catalog). For non-delivery restaurant entries, read GPS from the original photo and look up a rounded geographic area before a restaurant name is entered; rank nearby venues on the device and prefill an editable estimated city/country when nearby catalog records agree. Require confirmation for a specific venue, explain missing GPS and allow dismissing the suggestions. Location fields persist in drafts and can be edited; raw photo GPS is never stored in entry data. New photo uploads continue to be re-encoded.
+- Prioritize Overture burger and fast-food venues in GPS and catalog suggestions, keeping the existing radius, exact name matches, city preferences and all other restaurant categories searchable.
+- Added an optional, lazy-loaded restaurant map powered by MapLibre and OpenFreeMap. Select a physical venue from the catalog, search by city or name, and confirm the selection without changing the existing restaurant/homemade steps. Burger and fast-food markers are prioritized; the map starts from an approximate photo area or selected locality, and manual search remains available if the map cannot load.
+- Polished the map search placeholder and added optional foreground device location to center on nearby restaurants, with a manual recenter control and manual search fallback. Use approximate location on Android and round coordinates locally; no background tracking or device GPS storage. Preserve a confirmed venue when reopening an existing selection.
+- Prepared visit data for a future Burger Passport without adding a passport screen or required location step. Privacy information now describes optional venue data and on-device GPS processing in all seven languages.
+
 ## 1.18.9
 
 - Restored ordinary vertical touch scrolling on internal mobile pages while retaining viewport-level overscroll and pull-to-refresh suppression, sticky headers, and floating navigation.
