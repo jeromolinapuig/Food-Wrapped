@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowBackRounded, LocationOnRounded, SearchRounded } from '@mui/icons-material';
+import { ArrowBackRounded, LocationOnRounded, MyLocationRounded, SearchRounded } from '@mui/icons-material';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, List, ListItemButton, ListItemText, TextField, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Map as LibreMap, NavigationControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
@@ -7,6 +7,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { findCatalogPlaces, type CatalogPlace, type PhotoLocation, type RestaurantVisit } from '../../utils/restaurantVisit';
 import { findMapCity, findMapNames, findMapPlace, findMapPlaces, initialMapView, mapGeoJson, visibleMapBounds, type MapBounds } from '../../utils/restaurantMap';
+import { requestMapLocation, type MapLocationResult } from '../../utils/mapDeviceLocation';
 import './RestaurantMapDialog.css';
 
 setWorkerUrl(workerUrl);
@@ -33,6 +34,10 @@ export default function RestaurantMapDialog({ visit, photo, restaurantName, onCl
   const [term, setTerm] = useState(() => restaurantName?.trim() ?? '');
   const [search, setSearch] = useState<{ city: CatalogPlace | null; places: CatalogPlace[] } | null>(null);
   const [searchStatus, setSearchStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [locationStatus, setLocationStatus] = useState<'idle' | 'locating' | MapLocationResult['status']>('idle');
+  const initialLocation = useRef<Promise<MapLocationResult> | null>(null);
+  const locationRequestId = useRef(0);
+  const cameraInteractionId = useRef(0);
   const searchId = useRef(0);
   const placesRef = useRef<CatalogPlace[]>([]);
   const selectedRef = useRef<CatalogPlace | null>(null);
@@ -81,6 +86,7 @@ export default function RestaurantMapDialog({ visit, photo, restaurantName, onCl
           } });
         instance.on('click', LAYER, event => {
           searchUsed.current = true;
+          cameraInteractionId.current += 1;
           const id = event.features?.[0]?.properties?.id;
           const place = placesRef.current.find(p => p.id === id) ?? (selectedRef.current?.id === id ? selectedRef.current : null);
           if (place) { setSelected(place); setSearch(null); }
@@ -91,7 +97,9 @@ export default function RestaurantMapDialog({ visit, photo, restaurantName, onCl
         updateBounds();
       });
       instance.on('moveend', updateBounds);
-      instance.on('dragstart', () => { searchUsed.current = true; });
+      const onUserMove = () => { searchUsed.current = true; cameraInteractionId.current += 1; };
+      instance.on('dragstart', onUserMove);
+      instance.on('zoomstart', event => { if (event.originalEvent) onUserMove(); });
       if (typeof ResizeObserver !== 'undefined') {
         observer = new ResizeObserver(() => instance.resize());
         observer.observe(mapContainer);
@@ -118,6 +126,36 @@ export default function RestaurantMapDialog({ visit, photo, restaurantName, onCl
     };
   }, [accent, dark, initial, mapContainer]);
 
+  // Only when opening the picker. Keep a confirmed venue visible when editing;
+  // otherwise location takes precedence over the photo/city fallback if granted.
+  useEffect(() => {
+    if (!mapContainer || !mapRef.current || initial.visit.restaurant_place_id) return;
+    let active = true;
+    const id = ++locationRequestId.current;
+    setLocationStatus('locating');
+    initialLocation.current ??= requestMapLocation();
+    void initialLocation.current.then(result => {
+      if (!active || id !== locationRequestId.current) return;
+      setLocationStatus(result.status);
+      if (result.status === 'located' && !searchUsed.current) {
+        searchUsed.current = true; // Don't allow a slower initial-city lookup to overwrite this camera.
+        mapRef.current?.jumpTo(result.view);
+      }
+    });
+    return () => { active = false; };
+  }, [initial, mapContainer]);
+
+  const recenterOnDevice = async () => {
+    searchUsed.current = true;
+    const interaction = ++cameraInteractionId.current;
+    const id = ++locationRequestId.current;
+    setLocationStatus('locating');
+    const result = await requestMapLocation(true);
+    if (id !== locationRequestId.current) return;
+    setLocationStatus(result.status);
+    if (result.status === 'located' && interaction === cameraInteractionId.current) mapRef.current?.jumpTo(result.view);
+  };
+
   useEffect(() => {
     if (mapStatus !== 'ready' || !bounds) {
       setPlaces([]);
@@ -143,11 +181,12 @@ export default function RestaurantMapDialog({ visit, photo, restaurantName, onCl
     if (source) void source.setData(mapGeoJson(places, selected));
   }, [places, selected, mapStatus]);
 
-  useEffect(() => () => { searchId.current += 1; }, []);
+  useEffect(() => () => { searchId.current += 1; locationRequestId.current += 1; }, []);
 
   const runSearch = async () => {
     if (term.trim().length < 2) return;
     searchUsed.current = true;
+    cameraInteractionId.current += 1;
     const id = ++searchId.current;
     setSearchStatus('loading');
     setSearch(null);
@@ -163,6 +202,8 @@ export default function RestaurantMapDialog({ visit, photo, restaurantName, onCl
     setSearchStatus('idle');
   };
   const focusPlace = (place: CatalogPlace, city = false) => {
+    searchUsed.current = true;
+    cameraInteractionId.current += 1;
     setSearch(null);
     if (!city) setSelected(place);
     else setSelected(null);
@@ -191,9 +232,11 @@ export default function RestaurantMapDialog({ visit, photo, restaurantName, onCl
     </DialogTitle>
     <DialogContent className="bw-map-content" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, px: { xs: 2, sm: 3 } }}>
       <Box component="form" onSubmit={(event) => { event.preventDefault(); void runSearch(); }} sx={{ display: 'flex', gap: 1 }}>
-        <TextField fullWidth size="small" label={t('addEntry.mapSearchPlaceholder')} value={term} onChange={event => {
+        <TextField fullWidth size="small" placeholder={t('addEntry.mapSearchPlaceholder')} value={term} onChange={event => {
+          searchUsed.current = true; cameraInteractionId.current += 1;
           setTerm(event.target.value); searchId.current += 1; setSearch(null); setSearchStatus('idle');
-        }} inputProps={{ maxLength: 100 }} />
+        }} slotProps={{ htmlInput: { maxLength: 100, 'aria-label': t('addEntry.mapSearchPlaceholder') } }}
+          sx={{ '& .MuiInputBase-input::placeholder': { color: 'text.secondary', opacity: 1 } }} />
         <Button type="submit" variant="contained" disabled={term.trim().length < 2 || searchStatus === 'loading'} aria-label={t('addEntry.mapSearch')} sx={{ minWidth: 48, px: 1.5 }}><SearchRounded /></Button>
       </Box>
       <Typography variant="caption" color="text.secondary">{t('addEntry.mapPrivacy')}</Typography>
@@ -209,6 +252,12 @@ export default function RestaurantMapDialog({ visit, photo, restaurantName, onCl
         '& .maplibregl-ctrl-group .maplibregl-ctrl-icon': { filter: dark ? 'invert(1)' : 'none' } }}>
         <div ref={setMapContainer} className="bw-map-canvas" aria-label={t('addEntry.mapTitle')} />
         {mapStatus !== 'ready' && <div className="bw-map-status"><Typography variant="body2">{statusText}</Typography></div>}
+        {mapStatus === 'ready' && <IconButton title={t('addEntry.mapMyLocation')} aria-label={t('addEntry.mapMyLocation')}
+          onClick={() => void recenterOnDevice()} disabled={locationStatus === 'locating'}
+          sx={{ position: 'absolute', top: 100, right: 10, borderRadius: '14px', bgcolor: 'background.paper',
+            color: 'primary.main', width: 40, height: 40, boxShadow: 2, '&:hover': { bgcolor: 'background.paper' } }}>
+          <MyLocationRounded fontSize="small" />
+        </IconButton>}
       </Box>
       <div className="bw-map-legend">
         <span><i style={{ background: accent }} />{t('addEntry.mapBurger')}</span>
@@ -216,6 +265,9 @@ export default function RestaurantMapDialog({ visit, photo, restaurantName, onCl
         <span><i style={{ background: '#7d8593' }} />{t('addEntry.mapOther')}</span>
       </div>
       {mapStatus === 'ready' && <Typography variant="caption" color="text.secondary" role="status">{statusText}</Typography>}
+      {locationStatus !== 'idle' && locationStatus !== 'located' && <Typography variant="caption" color="text.secondary" role="status">
+        {t(locationStatus === 'locating' ? 'addEntry.mapLocating' : locationStatus === 'denied' ? 'addEntry.mapLocationDenied' : 'addEntry.mapLocationUnavailable')}
+      </Typography>}
       <Typography variant="caption" color="text.secondary"><a className="bw-map-attribution" href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer">© Overture Maps Foundation · © 2024 Foursquare Labs, Inc.</a></Typography>
     </DialogContent>
     <DialogActions sx={{ flexDirection: 'column', borderTop: '1px solid', borderColor: 'divider', px: { xs: 2, sm: 3 }, pt: 1.5, pb: 'max(16px, env(safe-area-inset-bottom))', gap: 1, '& > :not(:first-of-type)': { ml: 0 } }}>

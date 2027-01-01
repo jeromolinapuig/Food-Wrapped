@@ -33,6 +33,10 @@
     </array>
     <key>NSCameraUsageDescription</key>
     <string>Take photos of your burgers and profile.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Use your location while the restaurant map is open to show nearby restaurants.</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>Use your location while the restaurant map is open to show nearby restaurants.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Select photos for your burger posts and profile.</string>
 	<key>LSRequiresIPhoneOS</key>
